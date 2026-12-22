@@ -128,7 +128,7 @@ test('a loop drawn around something is a cage', async () => {
   world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.3).setDensity(30), crate);
   world.step();
   const { body, fill } = createStroke(physics, shapeStroke(ellipse(0, 1.5, 1, 1)));
-  assert.equal(fill, null);
+  assert.ok(!fill.takes(ink) && fill.takes(dip('helium')), 'only gas goes around what is inside');
   run(physics, 3);
   const gap = Math.hypot(body.translation().x - crate.translation().x, body.translation().y - crate.translation().y);
   assert.ok(gap < 0.75, `crate is ${gap} m from the middle`);

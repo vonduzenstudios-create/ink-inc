@@ -37,6 +37,8 @@ Every level lists which `brushes` it has. The pencil only sketches, and is alway
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. It is in the test area, `?playground`.
 
+A loop around the player can be filled too, and carries them up if it lifts 60 kg more than it weighs. The label counts them in. Nothing outside can be pushed off from in there, so hopping doesn't make it climb any faster. They can't breathe helium: a ring around the head shows the breath they have left, which lasts 6 seconds in a full shape and longer the less helium is in it, such as 12 seconds in a half full one. In air it comes back within 2 seconds. The numbers are `BREATH` in `src/player/tuning.js`.
+
 ## Watercolor
 
 Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm kills the player, but a splash does no harm. It is in the test area, `?playground`, and a level gets it by listing `watercolor` in its `ink`.
@@ -65,6 +67,7 @@ The player starts over after each death, while drawings and used ink stay. Any k
 - **Squashed:** something heavy falls on them, or presses them against a wall. They are flattened, and their ink splatters.
 - **Rolled over:** something heavy and round rolls over them and flattens them bit by bit.
 - **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
+- **Out of breath:** in helium for too long. They turn blue, drop to their knees and fade into bubbles.
 - **Thorns and falling off the page:** they burst into flicks of ink. Thorns poke through anything drawn, also a loop around the player, so only feet above the tips are safe.
 
 Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of, nor their own push when they run into a narrow gap, as under a seesaw. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.

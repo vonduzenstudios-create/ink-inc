@@ -38,7 +38,7 @@ export class Recorder {
       frames: 0,
       ticks: 0,
       exit: 0,
-      player: emptyTracks(PLAYER_TRACKS),
+      player: emptyTracks([...PLAYER_TRACKS, 'breath']),
       movers: this.#game.level.movers.map(() => emptyTracks(BODY_TRACKS)),
       bodies: [],
       lines: [],
@@ -85,6 +85,7 @@ export class Recorder {
     run.water = run.water.filter(({ at }) => at < run.frames);
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
+    if (run.player.breath.every((share) => share === 100)) delete run.player.breath;
     return run;
   }
 
@@ -155,6 +156,7 @@ export class Recorder {
       right: ground(FOOT_REACH),
     };
     for (const name of PLAYER_TRACKS) row.push([this.#run.player[name], now[name]]);
+    row.push([this.#run.player.breath, Math.round(motor.breath * 100)]);
   }
 
   /** Follow every drawing. Returns true if one is new or gone. */

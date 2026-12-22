@@ -3,7 +3,8 @@ import { combineMass, containsPoint, dist, lineMass, pathLength, signedArea } fr
 /*
  * A drawing is made of parts, one for each stroke of the pen that joined it:
  * { points, closed, ink, art, fill, cage }. An open part is a chain of straight pieces, one
- * between each pair of points. A closed part is a single piece.
+ * between each pair of points. A closed part is a single piece. It is a cage if something is
+ * inside it, such as the player: then only its outline is solid, and only gas can fill it.
  *
  * Welds hold parts together: { a, b, pairs, over }. Each pair [i, j] fixes point i of a to
  * point j of b. `over` means that a was drawn along b, rather than across or away from it.

@@ -41,6 +41,7 @@ const SPLASH_SPEED = 1.6; // metres per second at which something hits the water
  * - art is the three.js object that shows it, already placed for the frame being drawn. Without
  *   one it is drawn at its pose.
  * - lifts lists the helium in it: { kg, centre, spread, owner }. It can be left out.
+ * - carries is true while the player's weight is on it, which the physics adds after this
  * - solid is true if nothing can be inside it, not even water, such as for a crate
  * - onCargo(cargo) is told when the water it carries changes: { area, centre, inertia, density }
  * - onLoad(loads) is told what pushes on each part: a Map from owner to { fx, fy, torque }
@@ -230,7 +231,7 @@ export class Weather {
       this.#float(shape, pool, push);
     }
     this.#rub(shape, pool, push);
-    if (body) for (const lift of object.lifts ?? []) this.#lift(pose, lift, push);
+    if (body) for (const lift of object.lifts ?? []) this.#lift(object, lift, push);
     if (silhouette.water) this.#carry(shape, push);
     for (const each of this.#pushesOfPaint(shape, dt)) push.add(each);
     if (body && object.solid && push.painted > 0) this.#steady(body, silhouette.reach / 2, push);
@@ -316,13 +317,14 @@ export class Weather {
    * balloon comes to rest there instead of leaving. Something that light feels the air far more
    * than ink does, or it would shoot up like a rocket and swing forever.
    */
-  #lift(pose, { kg, centre, spread, owner }, push) {
+  #lift({ pose, carries }, { kg, centre, spread, owner }, push) {
     const at = toWorld(pose, centre.x, centre.y);
     const [rx, ry] = [at.x - pose.x, at.y - pose.y];
     const newtons = kg * this.gravity;
     push.force(rx, ry, 0, newtons * Math.min(1, Math.max(0, (this.top - at.y) / THIN)), owner);
     const wind = this.#windPast(at, spread * Math.SQRT2 + FEEL_GAS);
-    for (const side of [-spread, spread]) {
+    if (carries) push.dragMoved(rx, ry, newtons / DRIFT, newtons / RISE, spread, wind, owner);
+    else for (const side of [-spread, spread]) {
       push.drag(rx + side, ry, 0, 1, newtons / RISE / 2, wind.x, wind.y, owner);
       push.drag(rx, ry + side, 1, 0, newtons / DRIFT / 2, wind.x, wind.y, owner);
     }
@@ -497,6 +499,8 @@ class Push {
 
   constructor(pose, body, last, dt) {
     this.body = body;
+    this.dt = dt;
+    this.moved = last && { x: (pose.x - last.x) / dt, y: (pose.y - last.y) / dt };
     if (!body) {
       // In a recording, speeds have to be read from how far things moved.
       const turn = last ? pose.angle - last.angle : 0;
@@ -557,6 +561,20 @@ class Push {
     k.yt += c * ny * turn;
     k.tt += c * turn * turn;
     this.#drags.push({ rx, ry, nx, ny, c, speed, turn, owner });
+  }
+
+  /**
+   * Resist how fast the body really moved in the last step. For something with a load, that is
+   * slower than its speed right now, because the load is only felt when the step is worked out. Going by that
+   * speed, a balloon that can just carry the player would never leave the ground.
+   */
+  dragMoved(rx, ry, cx, cy, spread, { x: ux, y: uy }, owner) {
+    const { x, y } = this.moved ?? this.v;
+    const most = this.body.mass() / this.dt / 2; // more would shake it
+    this.force(rx, ry, -Math.min(most, cx) * (x - ux), -Math.min(most, cy) * (y - uy), owner);
+    const turning = (cx + cy) * spread ** 2;
+    this.#torque -= turning * this.spin;
+    this.#k.tt += turning;
   }
 
   /** Note what a part has to bear, without pushing the body. */

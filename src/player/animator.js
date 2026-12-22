@@ -1,5 +1,5 @@
 import { BODY, MOVE } from './tuning.js';
-import { airborne, climb, crossing, crouch, crouchStride, crouchWalk, hang, idle, mix, onRope, push, run, skid, slide, smooth, strideLength, tuck, wallSlide } from './poses.js';
+import { airborne, choke, climb, crossing, crouch, crouchStride, crouchWalk, hang, idle, mix, onRope, push, run, skid, slide, smooth, strideLength, tuck, wallSlide } from './poses.js';
 
 const TURN_TIME = 0.1;
 const BLEND_TIME = { ground: 0.1, air: 0.13, wall: 0.12, hang: 0.12, climb: 0.1, rope: 0.12, cross: 0.12, skid: 0.08, push: 0.16, crouch: 0.11, slide: 0.1, tuck: 0.1 };
@@ -45,6 +45,7 @@ export class Animator {
     this.shown = null;
     this.offset = null;
     this.wallKick = 0;
+    this.need = 0; // how badly they want air, from 0 to 1
     this.squash = new Spring(330, 21);
     this.tilt = new Spring(190, 17);
     this.sway = new Spring(42, 3.2);
@@ -103,7 +104,10 @@ export class Animator {
       }
     }
     this.shown = pose;
-    return this.layer(pose, motor, dt, groundAt);
+    // Hands that hold on to something stay there.
+    const need = HOLDING.has(this.clip) ? 0 : smooth((0.8 - motor.breath) / 0.7);
+    this.need += (need - this.need) * (1 - Math.exp(-dt * 9));
+    return choke(this.layer(pose, motor, dt, groundAt), this.need < 0.01 ? 0 : this.need, this.time);
   }
 
   pose(dt, motor, root, speed) {

@@ -54,6 +54,32 @@ export function build({ hipX = 0, hipY = 0.8, lean = 0, bend = 0, nod = 0, near,
   return { ...pose, nearHandX: n.x, nearHandY: n.y, farHandX: f.x, farHandY: f.y };
 }
 
+/**
+ * Someone who is running out of air, over whatever else they do. `need` goes from 0 to 1: first one
+ * hand goes to the throat, then the other too, and they sway and sink at the knees.
+ */
+export function choke(pose, need, time) {
+  if (need <= 0) return pose;
+  const sway = Math.sin(time * 4.3) * need;
+  const shiver = Math.sin(time * 31) * need ** 3;
+  const out = {
+    ...pose,
+    hipX: pose.hipX + sway * 0.03,
+    hipY: pose.hipY - need * 0.07 - Math.abs(sway) * 0.02,
+    lean: pose.lean + need * 0.16 + sway * 0.07,
+    bend: pose.bend + need * 0.12,
+    nod: pose.nod - need * 0.3 + shiver * 0.07,
+  };
+  const s = shoulder(out);
+  const grab = (key, share, x, y) => {
+    out[`${key}HandX`] = lerp(pose[`${key}HandX`], s.x + x + shiver * 0.012, share);
+    out[`${key}HandY`] = lerp(pose[`${key}HandY`], s.y + y, share);
+  };
+  grab('near', smooth(need / 0.45), 0.13, 0.06);
+  grab('far', smooth((need - 0.4) / 0.4), 0.1, 0.01);
+  return out;
+}
+
 export function idle(time, sinceStill) {
   const breath = Math.sin(time * 2.1);
   // After a while, wait impatiently: a few foot taps every so often.
