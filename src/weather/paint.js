@@ -168,6 +168,16 @@ export class Paint {
     return true;
   }
 
+  /** True if a line, crate or loose piece of land is within this many metres. */
+  isBeside(x, y, reach) {
+    for (const { shell, to } of this.#shells.values()) {
+      const cos = Math.cos(to.angle);
+      const sin = Math.sin(to.angle);
+      if (shell.touches((x - to.x) * cos + (y - to.y) * sin, (y - to.y) * cos - (x - to.x) * sin, reach)) return true;
+    }
+    return false;
+  }
+
   /** True if a drop fits between the ground here, whatever else there is. */
   isFree(x, y) {
     return !this.ground.touches(x, y, RADIUS * 0.7) && !this.isInGround(x, y);

@@ -7,6 +7,7 @@ const MOST_CELLS = 6000;
 const WAIT = 6; // steps between two looks at how full a hole is
 const FASTEST = 5; // metres per second
 const PACKED = 1.12; // how full it can be behind an opening before no more water is pressed in
+const REACH = 0.2; // metres
 const SLACK = 4; // empty cells that don't count, because drops never lie quite evenly
 
 /**
@@ -46,6 +47,8 @@ export class Gate {
         const isFree = !paint.isTaken(x, y);
         if (!isFree && paint.fullnessAt(x, y) > PACKED) continue;
         if (!isFree && paint.isMoving && this.#wait % 3) continue;
+        // A gap beside a loose object never looks full. Pressed in there, water would throw it out.
+        if (!isFree && paint.isBeside(x, y, REACH)) continue;
         if (!paint.isOpen(x, y)) continue;
         const speed = isFree ? Math.min(FASTEST, Math.sqrt(2 * pool.gravity * (pool.mean - y))) : 0;
         if (paint.isFull || !takeDrop(pool, this.x - side * 0.3)) return;

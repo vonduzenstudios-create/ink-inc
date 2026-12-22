@@ -4,6 +4,7 @@ const DEEPEST = 4; // waves in deeper water go no faster than this deep, which k
 const FRICTION = 0.3; // share of the flow lost per second
 const SMOOTHING = 0.03; // evens out ripples too short to draw
 const SEEP = 0.25; // share of the width that water still gets through beside something in the way
+const STEEPEST = 0.35; // slope of a wave that floating things still feel; steeper ones break
 const DETAIL = 0.05; // metres between the places where the ground under it is measured
 const FILM = 0.02; // metres; a thinner layer of water counts as dry
 const UNDER = 0.1; // metres below the bed that still count as in the pool, because things sink in a little
@@ -106,7 +107,7 @@ export class Pool {
   slopeAt(x) {
     const a = this.surfaceAt(x - this.step);
     const b = this.surfaceAt(x + this.step);
-    return Number.isFinite(a) && Number.isFinite(b) ? Math.min(1, Math.max(-1, (b - a) / (2 * this.step))) : 0;
+    return Number.isFinite(a) && Number.isFinite(b) ? Math.min(STEEPEST, Math.max(-STEEPEST, (b - a) / (2 * this.step))) : 0;
   }
 
   /** Speed of the water to the right. */

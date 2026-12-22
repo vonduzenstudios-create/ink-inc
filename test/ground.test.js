@@ -7,6 +7,7 @@ import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { containsPoint, signedArea } from '../src/ink/geometry.js';
 import { playground } from '../src/levels/playground.js';
 import { Player } from '../src/player/player.js';
+import { levelThing } from '../src/weather/things.js';
 import { Weather } from '../src/weather/weather.js';
 
 const DT = 1 / 60;
@@ -264,4 +265,43 @@ test('water runs into a hole, and none is lost', () => {
   assert.ok(Math.abs(pool.volume - before) < 0.01);
   assert.ok(pool.surfaceAt(6) < 0.9 && pool.surfaceAt(8.5) < 0.9, `${pool.surfaceAt(6)}`);
   assert.ok(Math.abs(pool.surfaceAt(6) - pool.surfaceAt(8.5)) < 0.05);
+});
+
+/** Cut a block out of the ground around the playground's pond, and see how it moves in the water that runs in. */
+function cutByPond(x, y, w, h) {
+  const { physics, level } = build(playground);
+  const weather = new Weather(playground, 20);
+  const stop = on('ground', () => weather.setGround(level.solids));
+  const things = () => level.movers.filter(({ gone }) => !gone).map(levelThing);
+  const crates = level.movers.length;
+  level.ground.erase(box(x, y, w, h).concat({ x, y }), BRUSH);
+  const { body } = level.movers[crates];
+  let highest = 0;
+  let last = 0;
+  for (let i = 0; i < 600; i++) {
+    weather.update(DT, things());
+    physics.step(DT);
+    level.ground.settle();
+    weather.flow(DT, things());
+    const { x: vx, y: vy } = body.linvel();
+    highest = Math.max(highest, vy);
+    if (i > 480) last = Math.max(last, Math.hypot(vx, vy));
+  }
+  const { y: end } = body.translation();
+  stop();
+  physics.dispose();
+  return { highest, last, y: end };
+}
+
+test('water never throws a loose piece of land about', () => {
+  for (const block of [[95, -4.4, 2.8, 2.6], [92.7, -7.5, 3.6, 2.4], [95, -4.2, 2.6, 2.4]]) {
+    const { highest, last } = cutByPond(...block);
+    assert.ok(highest < 1.5, `${block} jumps up at ${highest} m/s`);
+    assert.ok(last < 1.5, `${block} still moves at ${last} m/s`);
+  }
+});
+
+test('land sinks, also in small pieces', () => {
+  const { y } = cutByPond(58.6, -3.8, 2.6, 2.2);
+  assert.ok(y < -3.2, `${y}`);
 });
