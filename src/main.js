@@ -48,7 +48,7 @@ const drawing = new Drawing({
 });
 systems.push(drawing);
 
-const visuals = new Visuals({ physics, view, loop, getPlayer: () => player.position });
+const visuals = new Visuals({ physics, view, loop, getPlayer: () => player });
 systems.push(visuals);
 
 function restart() {

@@ -50,6 +50,17 @@ export const DRAIN_GLSL = /* glsl */ `
     return mix(c, vec3(mix(0.1, 0.93, pow(light, 0.8))), drain);
   }`;
 
+/** Make one of three.js's own materials turn gray along with the page. */
+export function drainWithPage(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.drain = page.drain;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${DRAIN_GLSL}`)
+      .replace('#include <colorspace_fragment>', 'gl_FragColor.rgb = drained(gl_FragColor.rgb);\n#include <colorspace_fragment>');
+  };
+  return material;
+}
+
 /** paperAt(world position): the notebook page itself, in linear colour. */
 export const PAPER_GLSL = /* glsl */ `
   uniform vec2 corner;
