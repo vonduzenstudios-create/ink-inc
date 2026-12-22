@@ -163,7 +163,7 @@ function pointAt({ points, distances, length }, along) {
 }
 
 /** A ballpoint pen standing on its tip. */
-function penArt() {
+export function penArt() {
   const group = new THREE.Group();
   const shape = (points, fill, z) => {
     const p = points.map(([x, y]) => ({ x, y }));

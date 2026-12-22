@@ -2,6 +2,8 @@
  * Things that happen in the game that something else may want to show, such as:
  *   land  {x, y, speed}   the player touches down
  *   snap  {x, y, color}   a line breaks
+ *   line  {points, ink, art}   a line of ink is finished and paid for
+ *   pour  {part, ink}     no more ink is being poured into a shape
  */
 const listeners = new Map();
 

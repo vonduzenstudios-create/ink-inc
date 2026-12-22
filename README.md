@@ -23,6 +23,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
+- `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level.
 
 ## Deployment

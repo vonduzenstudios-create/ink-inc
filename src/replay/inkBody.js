@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import { StrokeArt } from '../ink/art.js';
+import { dist, pathLength, resample } from '../ink/geometry.js';
+import { dip, INKS } from '../ink/inks.js';
+import { ANGLE, BEND_POINTS } from './format.js';
+
+const SPACING = 0.12; // metres between the points of a line that is drawn again
+
+export function toPoints(flat) {
+  return Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
+}
+
+/** Ink as it looked then. Kinds of ink that are gone from the game look like the pen. */
+export const inkOf = ({ ink, width }) => ({ ...dip(Object.hasOwn(INKS, ink) ? ink : 'black'), width: width / 100 });
+
+/** A finished drawing in a replay. */
+export class InkBody {
+  group = new THREE.Group();
+  #parts;
+
+  /**
+   * @param saved a body from the replay
+   * @param pours when shapes in it were filled: { pour, start, length }
+   * @param fresh true if a line that was just drawn is the last part
+   */
+  constructor(saved, pours, fresh) {
+    this.saved = saved;
+    this.group.position.z = saved.hubs.length ? 2.1 : 2;
+    this.#parts = saved.parts.map((part, i) => {
+      const art = new StrokeArt(inkOf(part));
+      const points = resample(toPoints(part.points), SPACING, part.closed);
+      art.setShape({ points, closed: part.closed }, { local: true });
+      art.group.position.z = 0;
+      this.group.add(art.group);
+      const stages = [{ blots: part.blots }, ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ blots: stop.pour.blots, stop }))];
+      const reach = part.closed ? Math.max(...points.map((p) => dist(p, points[0]))) : 0;
+      return { art, points, closed: part.closed, stages, reach, bends: saved.bends[i], shown: '', filled: '' };
+    });
+    for (const at of toPoints(saved.hubs)) {
+      const gap = ({ points }) => Math.min(...points.map((p) => dist(p, at)));
+      this.#parts.reduce((a, b) => (gap(b) < gap(a) ? b : a)).art.addHub(at);
+    }
+    this.wet = fresh ? this.#parts.at(-1).art : null;
+    this.wet?.dry(0);
+  }
+
+  /** Take the place and shape of a frame. progressOf tells how far each pour has come. */
+  show(frame, progressOf) {
+    const { from, x, y, angle } = this.saved;
+    const i = Math.floor(frame) - from;
+    const next = Math.min(i + 1, x.length - 1);
+    const mix = (track) => track[i] + (track[next] - track[i]) * (frame % 1);
+    this.group.position.x = mix(x) / 100;
+    this.group.position.y = mix(y) / 100;
+    this.group.rotation.z = mix(angle) * ANGLE;
+    for (const part of this.#parts) {
+      if (part.bends) bendTo(part, part.bends.map(mix));
+      if (part.closed) fillTo(part, progressOf);
+    }
+  }
+
+  /** Let fresh ink dry. */
+  dry(dt) {
+    if (this.wet && !this.wet.dry(dt)) this.wet = null;
+  }
+
+  /** Points along the drawing in the world, for ink that flies off it. */
+  get outline() {
+    this.group.updateMatrixWorld();
+    return this.#parts.flatMap(({ art, points }) =>
+      points.filter((_, i) => i % 2 === 0).map((p) => art.group.localToWorld(new THREE.Vector3(p.x, p.y, 0))),
+    );
+  }
+
+  dispose() {
+    for (const { art } of this.#parts) art.dispose();
+    this.group.removeFromParent();
+  }
+}
+
+function bendTo(part, values) {
+  const key = values.map((v) => v.toFixed(1)).join();
+  if (key === part.shown) return;
+  part.shown = key;
+  const { art, points, closed } = part;
+  if (closed) {
+    art.group.position.x = values[0] / 100;
+    art.group.position.y = values[1] / 100;
+    art.group.rotation.z = values[2] * ANGLE;
+    return;
+  }
+  const last = points.length - 1;
+  const bent = points.map((p, i) => ({
+    x: p.x + along(values, 0, i / last) / 100,
+    y: p.y + along(values, 1, i / last) / 100,
+  }));
+  art.setShape({ points: bent, closed: false }, { local: true });
+}
+
+/** A smooth curve through the saved bend at some place from 0 to 1 along the line. */
+function along(values, axis, t) {
+  const at = t * (BEND_POINTS - 1);
+  const i = Math.min(Math.floor(at), BEND_POINTS - 2);
+  const k = at - i;
+  const value = (n) => values[Math.min(BEND_POINTS - 1, Math.max(0, n)) * 2 + axis];
+  const [a, b, c, d] = [value(i - 1), value(i), value(i + 1), value(i + 2)];
+  return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
+}
+
+function fillTo(part, progressOf) {
+  let blots = [];
+  for (const stage of part.stages) {
+    const progress = stage.stop ? progressOf(stage.stop) : 1;
+    if (progress <= 0) break;
+    const before = blots;
+    blots = Array.from({ length: stage.blots.length / 3 }, (_, i) => {
+      const [x, y, r] = stage.blots.slice(i * 3, i * 3 + 3).map((v) => v / 100);
+      if (progress === 1) return { x, y, r };
+      // Ink that filled the shape was saved as reaching far past it.
+      const [start, end] = [before[i]?.r ?? 0, r].map((radius) => Math.min(radius, part.reach * 1.1));
+      return { x, y, r: Math.sqrt(start ** 2 + (end ** 2 - start ** 2) * progress) };
+    });
+  }
+  const key = JSON.stringify(blots);
+  if (key === part.filled) return;
+  part.filled = key;
+  const empty = Array.from({ length: 8 }, () => ({ x: 0, y: 0, r: 0 }));
+  part.art.showFill({ blots: empty.map((none, i) => blots[i] ?? none) });
+}
+
+/** A line while the pen draws it, and until it becomes part of a drawing. */
+export class InkLine {
+  #shown = 0;
+
+  constructor(saved) {
+    this.saved = saved;
+    this.points = toPoints(saved.points);
+    this.length = pathLength(this.points);
+    this.art = new StrokeArt(inkOf(saved));
+    this.art.dry(0);
+    this.tip = this.points[0];
+  }
+
+  /** Draw the first part of the line. progress runs from 0 to 1. */
+  show(progress) {
+    if (progress === this.#shown) return;
+    this.#shown = progress;
+    let left = this.length * progress;
+    const drawn = [this.points[0]];
+    for (let i = 1; i < this.points.length && left > 0; i++) {
+      const a = this.points[i - 1];
+      const b = this.points[i];
+      const t = Math.min(1, left / (dist(a, b) || 1e-6));
+      drawn.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      left -= dist(a, b);
+    }
+    this.tip = drawn.at(-1);
+    this.art.setShape({ points: drawn, closed: false });
+  }
+
+  dispose() {
+    this.art.dispose();
+  }
+}

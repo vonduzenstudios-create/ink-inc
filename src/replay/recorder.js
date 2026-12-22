@@ -1,0 +1,242 @@
+import { on } from '../core/events.js';
+import { moveBy } from '../ink/bend.js';
+import { simplify } from '../ink/geometry.js';
+import { pieceAt } from '../ink/parts.js';
+import { BODY } from '../player/tuning.js';
+import { ANGLE, BEND_POINTS, BODY_TRACKS, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION } from './format.js';
+
+const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
+const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
+const MAX_BLOT = 20; // metres; a full shape's ink is spread far past its edges
+
+const cm = (metres) => Math.round(metres * 100);
+
+/**
+ * Watches a run and writes down what can be seen, in the format described in format.js.
+ * It never changes the game.
+ */
+export class Recorder {
+  #run = null;
+  #game;
+
+  /** game has the current level, player, drawing and state. */
+  constructor(game) {
+    this.#game = game;
+    on('line', (line) => this.#onLine(line));
+    on('pour', (pour) => this.#onPour(pour));
+    on('snap', ({ x, y }) => this.#event('snap', cm(x), cm(y)));
+  }
+
+  /** Forget the last run and start a new one. Call it when the level is in place. */
+  start(level) {
+    const { name, hint, ...rest } = level;
+    this.#run = {
+      v: VERSION,
+      level: rest,
+      share: 1,
+      frames: 0,
+      ticks: 0,
+      exit: 0,
+      player: emptyTracks(PLAYER_TRACKS),
+      movers: this.#game.level.movers.map(() => emptyTracks(BODY_TRACKS)),
+      bodies: [],
+      lines: [],
+      pours: [],
+      events: [],
+    };
+    this.full = false;
+    this.quiet = 0;
+    this.live = new Map(); // drawings in the world, and what is saved about each
+    this.unborn = new Map(); // art of lines that aren't part of the world yet
+    this.left = { ...this.#game.drawing.reserves.left };
+    this.heard = new WeakSet();
+  }
+
+  stop() {
+    this.#run = null;
+  }
+
+  /** The player has reached the exit. */
+  markExit(share) {
+    if (!this.#run) return;
+    this.#run.exit = this.#now;
+    this.#run.share = share;
+  }
+
+  /** The finished run, or null if it was too long to keep. */
+  finish() {
+    const run = this.#run;
+    this.#run = null;
+    if (!run?.frames || this.full) return null;
+    for (const { body } of this.live.values()) body.to = run.frames;
+    for (const line of this.unborn.values()) line.until = run.frames;
+    run.events = run.events.filter(([at]) => at < run.frames);
+    return run;
+  }
+
+  /** Call after every physics step. */
+  frame() {
+    const run = this.#run;
+    if (!run || this.full) return;
+    run.ticks++;
+    const row = []; // pairs of a track and its next value
+    let news = this.#watchDrawings(row);
+    this.#readPlayer(row);
+    this.#game.level.movers.forEach(({ body }, i) => readBody(run.movers[i], body, row));
+    for (const event of this.#game.player.motor.events) {
+      if (this.heard.has(event)) continue;
+      this.heard.add(event);
+      this.#event(event.type, cm(event.speed ?? event.side ?? 0), cm(event.vx ?? 0));
+    }
+    news ||= run.events.at(-1)?.[0] === run.frames || row.some(([track, value]) => track.at(-1) !== value);
+    this.quiet = news ? 0 : this.quiet + 1;
+    if (this.quiet > WAIT) return;
+    for (const [track, value] of row) track.push(value);
+    run.frames++;
+    this.full = run.frames >= MAX_FRAMES;
+  }
+
+  /** The newest frame. */
+  get #now() {
+    return Math.max(0, this.#run.frames - 1);
+  }
+
+  /** Something that belongs to the step that is being simulated now. */
+  #event(type, a = 0, b = 0) {
+    if (!this.#run || !EVENTS.includes(type)) return;
+    this.#run.events.push([this.#run.frames, EVENTS.indexOf(type), a, b]);
+  }
+
+  #readPlayer(row) {
+    const { player, state } = this.#game;
+    const { motor, stepOffset } = player;
+    const body = motor.body.translation();
+    const at = { x: body.x, y: body.y + stepOffset };
+    const feet = { x: at.x, y: at.y - BODY.halfHeight };
+    const grounded = motor.state === 'ground';
+    const point = ['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at;
+    const ground = (x) => (grounded ? cm(player.groundAt(feet, x)?.height ?? 0) : 0);
+    const now = {
+      x: cm(at.x),
+      y: cm(at.y),
+      pose: packPose(state === 'hurt' ? { ...motor, state: 'gone' } : motor),
+      speed: grounded ? Math.round(motor.surfaceSpeed * 10) : 0,
+      ledgeX: cm(point.x - at.x),
+      ledgeY: cm(point.y - at.y),
+      climb: motor.state === 'climb' ? Math.round(motor.climbProgress * 100) : 0,
+      left: ground(-FOOT_REACH),
+      right: ground(FOOT_REACH),
+    };
+    for (const name of PLAYER_TRACKS) row.push([this.#run.player[name], now[name]]);
+  }
+
+  /** Follow every drawing. Returns true if one is new or gone. */
+  #watchDrawings(row) {
+    const { bodies, frames } = this.#run;
+    const { strokes, axles } = this.#game.drawing;
+    let news = false;
+    for (const [stroke, { body }] of this.live) {
+      if (strokes.includes(stroke)) continue;
+      body.to = frames;
+      this.live.delete(stroke);
+      news = true;
+    }
+    for (const stroke of strokes) {
+      if (!this.live.has(stroke)) {
+        news = true;
+        const hubs = axles.filter(({ frame }) => frame === stroke).flatMap(({ anchor }) => [cm(anchor.x), cm(anchor.y)]);
+        const body = { from: frames, to: frames, parts: stroke.parts.map(savePart), hubs, ...emptyTracks(BODY_TRACKS), bends: {} };
+        bodies.push(body);
+        this.live.set(stroke, { body, index: bodies.length - 1 });
+        for (const { art } of stroke.parts) {
+          const line = this.unborn.get(art);
+          if (line) line.until = frames;
+          this.unborn.delete(art);
+        }
+      }
+      const { body } = this.live.get(stroke);
+      readBody(body, stroke.body, row);
+      if (stroke.bend) readBends(body, stroke, row);
+    }
+    return news;
+  }
+
+  #onLine({ points, ink, art }) {
+    if (!this.#run) return;
+    const line = { at: this.#now, until: 0, ...saveInk(ink), points: savePoints(points), spent: this.#charge(ink) };
+    this.#run.lines.push(line);
+    this.unborn.set(art, line);
+    this.quiet = 0;
+  }
+
+  #onPour({ part, ink }) {
+    if (!this.#run) return;
+    const spent = this.#charge(ink);
+    if (!spent) return;
+    const [, saved] = [...this.live].find(([stroke]) => stroke.parts.includes(part)) ?? [];
+    const { ink: id, brush } = saveInk(ink);
+    const at = this.#now;
+    const blots = saveBlots(part);
+    const place = saved ? { body: saved.index, part: saved.body.parts.findIndex((p) => p.source === part) } : { body: -1, part: 0 };
+    this.#run.pours.push({ at, ...place, blots, ink: id, brush, spent });
+    this.quiet = 0;
+  }
+
+  /** Thousandths of a unit that were used since the last time this was asked. */
+  #charge({ id }) {
+    const now = this.#game.drawing.reserves.left[id];
+    const spent = Math.max(0, Math.round((this.left[id] - now) * 1000));
+    this.left[id] -= spent / 1000;
+    return spent;
+  }
+}
+
+const emptyTracks = (names) => Object.fromEntries(names.map((name) => [name, []]));
+
+const saveInk = ({ id, brush, width }) => ({ ink: id, brush, width: cm(width) });
+
+const savePoints = (points) => simplify(points, DETAIL).flatMap(({ x, y }) => [cm(x), cm(y)]);
+
+const saveBlots = ({ fill }) => (fill?.blots ?? []).flatMap(({ x, y, r }) => [cm(x), cm(y), cm(Math.min(r, MAX_BLOT))]);
+
+function savePart(part) {
+  const { closed, points, ink } = part;
+  const half = points.length >> 1;
+  // A loop is simplified in two halves, because its ends are the same place.
+  const outline = closed ? [...savePoints(points.slice(0, half)), ...savePoints(points.slice(half))] : savePoints(points);
+  const saved = { ...saveInk(ink), closed, points: outline, blots: saveBlots(part) };
+  Object.defineProperty(saved, 'source', { value: part }); // hidden, so it isn't saved
+  return saved;
+}
+
+function readBody(tracks, body, row) {
+  const { x, y } = body.translation();
+  // Count whole turns, so the angle never jumps.
+  const before = (tracks.angle.at(-1) ?? 0) * ANGLE;
+  const turn = body.rotation() - before;
+  const angle = before + Math.atan2(Math.sin(turn), Math.cos(turn));
+  row.push([tracks.x, cm(x)], [tracks.y, cm(y)], [tracks.angle, Math.round(angle / ANGLE)]);
+}
+
+function readBends(body, { bend, parts }, row) {
+  parts.forEach((part, i) => {
+    let now;
+    if (part.closed) {
+      const { x, y, angle } = bend.poseOf(part);
+      now = [cm(x), cm(y), Math.round(angle / ANGLE)];
+    } else {
+      now = Array.from({ length: BEND_POINTS }, (_, k) => {
+        const at = Math.round((k / (BEND_POINTS - 1)) * (part.points.length - 1));
+        const p = part.points[at];
+        const moved = moveBy(bend.poseOf(part, 1, pieceAt(part, at)), p);
+        return [cm(moved.x - p.x), cm(moved.y - p.y)];
+      }).flat();
+    }
+    if (!body.bends[i]) {
+      if (now.every((value) => value === 0)) return;
+      // It was straight until now.
+      body.bends[i] = now.map(() => new Array(body.x.length).fill(0));
+    }
+    now.forEach((value, k) => row.push([body.bends[i][k], value]));
+  });
+}
