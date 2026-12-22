@@ -43,6 +43,7 @@ export class Chain {
   /**
    * One step of the game.
    * @param ends what each end is tied to, or null: { x, y, vx, vy, gravity, give(nx, ny) }, where
+   *   gravity is { x, y }, or zero for something that doesn't fall, and
    *   give is how easily it moves in a direction (0 for something fixed, otherwise 1 / kg)
    * @param load something that hangs on it: { s, mass, push }, where push speeds it up sideways
    * @param flow(x, y) the air or water there: { x, y, thickness, lift }
@@ -82,11 +83,15 @@ export class Chain {
     for (let step = 0; step < SMALL_STEPS; step++) {
       nodes.forEach((p, i) => {
         const end = tied(i);
-        if (end) p.vy -= end.gravity * h;
-        else {
+        if (end) {
+          p.vx += end.gravity.x * h;
+          p.vy += end.gravity.y * h;
+        } else {
           const { x, y, thickness, lift } = flows[i];
           const share = (extra[i] / (mass + extra[i])) || 0;
-          p.vy -= gravity * (1 - lift * (1 - share)) * h;
+          const weight = 1 - lift * (1 - share);
+          p.vx += gravity.x * weight * h;
+          p.vy += gravity.y * weight * h;
           p.vx += (load?.push ?? 0) * share * h;
           const calm = 1 - (CALM * (1 - share) + CALM_LOADED * share) * h;
           p.vx *= calm;

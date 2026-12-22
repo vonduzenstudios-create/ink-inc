@@ -69,6 +69,14 @@ It is the only way to erase ink, and the only way out of a shape that players dr
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
+## Tipping the page
+
+Hold Q or E, or a trigger on a gamepad, to tip the whole page to the left or right by up to 20°. Let go and it swings back. What is drawn on the page keeps its place on it, and gravity turns instead: crates slide, wheels roll, ponds slosh until they lie level again, ropes and balloons lean, buckets spill, and glue holds the weight from another side. A tipped page is also slippery for loose things. Wind keeps its way in the room, as far as the ground lets it. The player runs and jumps on the page exactly as always (`src/core/tilt.js`).
+
+A level gets it with `tilt: true`, or `tilt: { max: 12 }` for another limit in degrees, up to 45. The test area, `?playground`, has it with `optional: true`: it is off until a click on the sheet in the corner of the game turns it on.
+
+The desk under the page never moves, and the page turns no faster than 30° per second, so that it doesn't make anyone dizzy. In browsers that are set to reduce motion the view stays level, and only the sheet in the corner shows the tilt.
+
 ## Dying
 
 The player starts over after each death, while drawings and used ink stay. Any key press skips the rest of the animation.

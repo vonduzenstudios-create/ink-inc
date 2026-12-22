@@ -43,6 +43,8 @@ export class Air {
     this.openV = this.solidV.slice();
     this.goalU = this.#goals(cols + 1, rows, 0, 0.5, 'vx');
     this.goalV = this.#goals(cols, rows + 1, 0.5, 0, 'vy');
+    this.steady = [this.goalU.speed, this.goalV.speed];
+    this.angle = 0;
     this.reset();
   }
 
@@ -51,6 +53,22 @@ export class Air {
     const { cols, rows } = this;
     this.solidU = this.#mask(cols + 1, rows, 0, 0.5, solids, this.pools); // 1 where there is no ground
     this.solidV = this.#mask(cols, rows + 1, 0.5, 0, solids, this.pools);
+  }
+
+  /**
+   * The page is tipped by some radians. The wind doesn't blow on the page but over it, so it keeps
+   * its way in the room, and turns on the page.
+   */
+  lean(angle) {
+    if (angle === this.angle) return;
+    this.angle = angle;
+    const { cols, rows, steady } = this;
+    // How fast each wind is across the sides that the other half of the grid has.
+    this.across ??= [this.#goals(cols + 1, rows, 0, 0.5, 'vy').speed, this.#goals(cols, rows + 1, 0.5, 0, 'vx').speed];
+    const { across } = this;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    this.goalU.speed = angle ? steady[0].map((speed, i) => speed * cos - across[0][i] * sin) : steady[0];
+    this.goalV.speed = angle ? steady[1].map((speed, i) => speed * cos + across[1][i] * sin) : steady[1];
   }
 
   /** Start with the wind already blowing. */
