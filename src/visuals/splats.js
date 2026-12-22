@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { blobGeometry } from '../art/blob.js';
 import { lineMaterial } from '../art/lines.js';
+import { shapedSplat, SMALLEST } from '../looks/splatShapes.js';
 
 const MAX = 80; // the oldest splats fade from the page after this many
 const SPREAD = 0.14; // seconds to reach full size
@@ -12,11 +13,13 @@ export class Splats {
   #splats = [];
   root = new THREE.Group();
 
-  add(x, y, size, color) {
+  /** `shape` is the id of a splat that the player wears, if any. */
+  add(x, y, size, color, shape) {
     const material = lineMaterial(color, { shimmer: 0.006 });
-    const mesh = new THREE.Mesh(splatter(), material);
+    const shaped = size >= SMALLEST ? shapedSplat(shape) : null;
+    const mesh = new THREE.Mesh(shaped ? blobGeometry(shaped, 0.04) : splatter(), material);
     mesh.position.set(x, y, DEPTH + this.#splats.length * 1e-5);
-    mesh.rotation.z = Math.random() * Math.PI * 2;
+    mesh.rotation.z = shaped ? Math.random() - 0.5 : Math.random() * Math.PI * 2;
     this.root.add(mesh);
     this.#splats.push({ mesh, size, age: 0 });
     if (this.#splats.length > MAX) remove(this.#splats.shift());

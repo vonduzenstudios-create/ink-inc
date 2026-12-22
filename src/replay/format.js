@@ -66,6 +66,8 @@
  *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
  *              if the player never tipped it
  *   events     [[frame, type, a, b]]  see EVENTS
+ *   look       { slot: item }  what the player wore, see src/looks/items.js. Left out if that was
+ *              nothing. Items that this version of the game doesn't know are not shown
  * }
  *
  * Lengths are whole centimetres, points are flat lists [x, y, x, y, ...], blots are [x, y, r, ...],
@@ -246,11 +248,17 @@ function readRun(run) {
       check(points.length <= MAX_DROPS * 2 && budget.left >= 0, 'water');
       return { at: frame(drops.at), all: drops.all, points, ...(drops.pools && { pools: list(drops.pools, 10).map((area) => whole(area, 0, 1e9)) }) };
     })),
+    ...(run.look === undefined ? {} : { look: readLook(run.look) }),
     events: list(run.events, 20000).map((event) => {
       const [at, type, a, b] = list(event, 4, 4);
       return [frame(at), whole(type, 0, EVENTS.length - 1), whole(a), whole(b)];
     }),
   };
+}
+
+function readLook(look) {
+  check(isObject(look), 'look');
+  return Object.fromEntries(list(Object.entries(look), 20).map(([slot, item]) => [text(slot), text(item)]));
 }
 
 function readPace(saved, frames) {

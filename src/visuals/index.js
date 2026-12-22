@@ -2,6 +2,7 @@ import { createPaper, page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { on } from '../core/events.js';
 import { PRINTED } from '../core/view.js';
+import { worn } from '../looks/worn.js';
 import { Cursor } from './cursor.js';
 import { Doodles } from './doodles.js';
 import { Knocks } from './knocks.js';
@@ -72,7 +73,7 @@ export class Visuals {
   fixedUpdate() {
     this.knocks.watch(this.#getPlayer().body, ({ x, y, speed }) => {
       this.knocks.spread(x, y, Math.min(1.2, speed / 11));
-      if (speed > SPLAT_KNOCK) this.splats.add(x, y, Math.min(1.5, speed / 12), INK);
+      if (speed > SPLAT_KNOCK) this.splats.add(x, y, Math.min(1.5, speed / 12), INK, worn().splat);
     });
   }
 
@@ -96,12 +97,12 @@ export class Visuals {
 
   #onSplat(x, y, size, color) {
     if (size > 1) this.knocks.spread(x, y, 1);
-    this.splats.add(x, y, size, color);
+    this.splats.add(x, y, size, color, worn().splat);
   }
 
   #onLand({ x, y, speed }) {
     if (speed > 6) this.knocks.spread(x, y, speed / 15);
-    if (speed > SPLAT_LANDING) this.splats.add(x, y, 1.2, INK);
+    if (speed > SPLAT_LANDING) this.splats.add(x, y, 1.2, INK, worn().splat);
   }
 }
 

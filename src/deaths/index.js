@@ -6,8 +6,9 @@ import { Suffocate } from './suffocate.js';
 
 /**
  * Every way to die. To add one:
- * - write its effect. It is made with { root, feet, pose, turn, a, b, solids, isUnderWater, follow }: a group to
+ * - write its effect. It is made with { root, feet, pose, turn, a, b, solids, isUnderWater, follow, getLook }: a group to
  *   draw in, where the player's feet are, how they were drawn last, and two numbers of its own.
+ *   getLook is for new Figure(getLook), so that it is dressed like they are.
  *   follow() tells where their feet are now, or null once they are back.
  *   update(dt) moves it on, `done` tells when nothing of it is left, and dispose() removes it.
  * - list it here. `seconds` is how long the player is gone. The effect can go on after that.
@@ -29,17 +30,18 @@ export const SKIP_AFTER = 0.25; // seconds until a key press brings the player b
 export class Deaths {
   #effects = [];
 
-  constructor({ scene, getSolids = () => [], isUnderWater = () => false }) {
+  constructor({ scene, getSolids = () => [], isUnderWater = () => false, getLook }) {
     this.scene = scene;
     this.getSolids = getSolids;
     this.isUnderWater = isUnderWater;
+    this.getLook = getLook;
   }
 
   play(kind, { feet, pose, turn, a, b, follow }) {
     const root = new THREE.Group();
     this.scene.add(root);
     const { Effect } = DEATHS[kind];
-    this.#effects.push(new Effect({ root, feet, pose, turn, a, b, follow, solids: this.getSolids(), isUnderWater: this.isUnderWater }));
+    this.#effects.push(new Effect({ root, feet, pose, turn, a, b, follow, solids: this.getSolids(), isUnderWater: this.isUnderWater, getLook: this.getLook }));
   }
 
   /** dt is game time, so it slows down while the player draws. */

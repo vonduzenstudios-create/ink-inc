@@ -105,6 +105,17 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
+## Good boy points and the catalog
+
+Finishing pages earns good boy points, and the catalog (the open book in the bar, or the slip on the report) sells looks for them: ink colors, hats, things to wear, trails and splats. There is no real money anywhere, and pens are not sold.
+
+- **Earning:** a page pays 50 for the first finish and 1 for every 10 points of the best score on it. A better run pays the difference, and any finished run pays at least 3. Best runs from before there were points are paid too. The numbers are at the top of `src/catalog/wallet.js`.
+- **Prices:** 60 to 400, about 3,300 for everything. Twenty pages at a score of 850 pay 2,700. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels.
+- **Only for looks:** nothing worn touches anything. The player's outline is black in every ink, trails and splats lie under the lines of the level, and a low roof presses a hat flat.
+- **Saving:** everything is kept in the browser. After the first order the game asks the browser not to clear it. The last page of the catalog gives a copy as text, which also works in another browser. Bringing one back only ever adds things.
+- **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
+- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. Never reuse or rename an id, because browsers and replays have them.
+
 ## Racing a ghost
 
 "Race" under a replay, or the ghost beside a run in the top 100, puts that run on the page while you play: the player and all they drew, at 10% opacity. The ghost starts with your clock and starts over whenever you do. It keeps the pace that the run had on the clock, so it also goes on while you draw or plan. It touches nothing, makes no sound and isn't in your own replay. It stays until you press the × beside the clock or go to another level. Crates, erased walls and painted water of the other run are not shown.
@@ -116,7 +127,7 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
 - `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing. `poles.js` tells which half of a magnet line is red and which is blue, `magnets.js` how magnets pull and push, and `filingsArt.js` draws the iron filings around them.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/toolbar.js` is the bar at the top of the page, and `src/ink/hud.js` puts the level's tools in it. The game fills `View.stage`, the room that the bar leaves. To lay the bar over the game instead, see the top of `toolbar.css`.
@@ -125,6 +136,8 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
+- `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
+- `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
 

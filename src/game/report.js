@@ -21,6 +21,7 @@ export class Report {
         </table>
         <p class="race"></p>
         <p class="best"></p>
+        <div class="earned"></div>
         <div class="buttons">
           <button type="button" class="retry">Try again <kbd>R</kbd></button>
           <button type="button" class="watch">Watch</button>

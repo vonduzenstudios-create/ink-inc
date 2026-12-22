@@ -34,6 +34,10 @@ export const BRUSHES = {
  * tool of its own (see `tools` in drawing.js), as wide as `width`. If a stroke costs a
  * fixed `dab` of units and then `cost` per metre like a line, the score server checks that.
  *
+ * An ink with a `brush` is a pen of its own, which draws lines as wide and as strong as that brush of
+ * the BRUSHES. With `poles`, its lines are magnets: they start in the first colour and end in the other
+ * (see magnets.js).
+ *
  * Correction fluid costs `cost` units for each square metre of ground or ink that it erases.
  */
 export const INKS = {
@@ -101,10 +105,26 @@ export const INKS = {
     core: 0xffb3c2,
     cost: 1,
   },
+  magnet: {
+    name: 'Magnet: starts red and ends blue. Red and blue pull together, the same colors push apart, and both stick to steel',
+    icon: 'magnet',
+    brush: 'pen',
+    poles: [0xe0322b, 0x2f74e0],
+    line: 0x141416,
+    core: 0xe0322b,
+    density: 42,
+    friction: 0.8,
+    restitution: 0.1,
+    cost: 1,
+    fillCost: 2,
+  },
 };
 
 /** The brushes that a level has, from thin to thick. It lists their ids in `brushes`. */
 export const brushesOf = ({ brushes = ['pen'] }) => Object.keys(BRUSHES).filter((id) => brushes.includes(id));
+
+/** The ink that comes out of a pen: one of the BRUSHES, or an ink that is a pen of its own. */
+export const penInk = (id) => (BRUSHES[id] ? dip('black', id) : dip(id, INKS[id].brush));
 
 /** Draws sketches, which are free and have no physics. */
 export const PENCIL = {
