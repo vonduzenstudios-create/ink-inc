@@ -1,4 +1,4 @@
-import { INKS, METRES_PER_UNIT } from './inks.js';
+import { METRES_PER_UNIT } from './inks.js';
 
 /** A separate reserve for each ink in the level. Ink that became real never comes back. */
 export class Reserves {
@@ -12,29 +12,29 @@ export class Reserves {
     this.left = { ...this.capacity };
   }
 
-  /** How many metres of line this ink can still draw. */
-  metresLeft(id) {
-    return (this.left[id] * METRES_PER_UNIT) / INKS[id].cost;
+  /** How many metres of line this ink, on this brush, can still draw. */
+  metresLeft(ink) {
+    return (this.left[ink.id] * METRES_PER_UNIT) / ink.cost;
   }
 
   /** Use up ink for a line of this length. */
-  spend(id, metres) {
-    this.left[id] = Math.max(0, this.left[id] - (metres * INKS[id].cost) / METRES_PER_UNIT);
+  spend(ink, metres) {
+    this.left[ink.id] = Math.max(0, this.left[ink.id] - (metres * ink.cost) / METRES_PER_UNIT);
   }
 
   /** How many square metres of a closed shape this ink can still fill. */
-  areaLeft(id) {
-    return (this.left[id] * METRES_PER_UNIT ** 2) / INKS[id].fillCost;
+  areaLeft(ink) {
+    return (this.left[ink.id] * METRES_PER_UNIT ** 2) / ink.fillCost;
   }
 
   /** Use up ink for filling this many square metres. */
-  spendOnFill(id, area) {
-    this.left[id] = Math.max(0, this.left[id] - (area * INKS[id].fillCost) / METRES_PER_UNIT ** 2);
+  spendOnFill(ink, area) {
+    this.left[ink.id] = Math.max(0, this.left[ink.id] - (area * ink.fillCost) / METRES_PER_UNIT ** 2);
   }
 
   /** Give back ink for a line that never became real. */
-  refund(id, metres) {
-    this.left[id] = Math.min(this.capacity[id], this.left[id] + (metres * INKS[id].cost) / METRES_PER_UNIT);
+  refund(ink, metres) {
+    this.left[ink.id] = Math.min(this.capacity[ink.id], this.left[ink.id] + (metres * ink.cost) / METRES_PER_UNIT);
   }
 
   /** Share of the level's ink that is still left, from 0 to 1. */

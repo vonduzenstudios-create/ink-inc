@@ -54,7 +54,7 @@ test('the pen stops at coffee, also with a filter that looks at bodies', () => {
   const { RAPIER, world } = physics;
   const stain = new Stain({ x: 2, y: -2, w: 4, h: 4 }, { RAPIER, world });
   physics.step(1 / 60);
-  const pen = new Pen(physics);
+  const pen = new Pen(physics, 0.18);
   const blocks = (collider) => collider.parent()?.handle !== undefined;
   const end = pen.move({ x: 0, y: 0 }, { x: 8, y: 0 }, blocks).at(-1);
   assert.ok(end.x > 1.5 && end.x < 2.2, `stopped at ${end.x}`);

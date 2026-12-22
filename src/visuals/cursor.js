@@ -1,7 +1,7 @@
-import { LINE_WIDTH } from '../ink/inks.js';
+import { BRUSHES } from '../ink/inks.js';
 
-const SIZE = 48;
-const TIP = 14; // the tip's distance from the left and bottom of the picture
+const SIZE = 56;
+const TIP = 20; // the tip's distance from the left and bottom of the picture
 
 const OUTLINE = '#141416';
 const TOOLS = {
@@ -16,7 +16,7 @@ const TOOLS = {
 export class Cursor {
   #view;
   #tool = 'pen';
-  #width = LINE_WIDTH;
+  #width = BRUSHES.medium.width;
 
   constructor(view) {
     this.#view = view;

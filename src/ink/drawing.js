@@ -6,7 +6,7 @@ import { aimsAtWheel, axlePoint, pin, toLocal, toWorld, wheelRadius } from './ax
 import { Bits } from './bits.js';
 import { containsPoint, dist, pathLength } from './geometry.js';
 import { InkHud } from './hud.js';
-import { INKS, LINE_WIDTH, PENCIL } from './inks.js';
+import { BRUSHES, dip, PENCIL } from './inks.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
@@ -42,9 +42,9 @@ export class Drawing {
   #view;
   #loop;
   #getPlayerCollider;
-  #pen;
+  #pens; // one for each brush, because a wider line fits through less
   #selected; // an ink, or 'pencil'
-  #inkId; // the ink that sketches are priced in
+  #ink; // the ink on the brush, which sketches are priced in
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch or in a closed shape, which may still become a line
   #inking = null; // the sketch being turned into ink
@@ -59,12 +59,13 @@ export class Drawing {
     this.#view = view;
     this.#loop = loop;
     this.#getPlayerCollider = getPlayerCollider;
-    this.#pen = new Pen(physics);
+    this.#pens = Object.fromEntries(Object.entries(BRUSHES).map(([id, { width }]) => [id, new Pen(physics, width)]));
     this.killY = killY;
     this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
-    this.#selected = this.#inkId = Object.keys(ink)[0];
-    this.hud = new InkHud(this.reserves, (id) => this.select(id));
+    this.#ink = dip(Object.keys(ink)[0]);
+    this.#selected = this.#ink.id;
+    this.hud = new InkHud(this.reserves, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id) });
     this.joinRing = this.#makeJoinRing();
     this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
@@ -73,7 +74,7 @@ export class Drawing {
 
   #reportTool() {
     const pencil = this.#selected === 'pencil';
-    this.onSelect({ tool: pencil ? 'pencil' : 'pen', width: pencil ? SKETCH_WIDTH : LINE_WIDTH });
+    this.onSelect({ tool: pencil ? 'pencil' : 'pen', width: pencil ? SKETCH_WIDTH : this.#ink.width });
   }
 
   /** True while the mouse button is held to draw, fill or ink something. */
@@ -83,10 +84,27 @@ export class Drawing {
 
   select(id) {
     if (this.drawing) return;
-    if (id in this.reserves.capacity) this.#inkId = id;
+    if (id in this.reserves.capacity) this.#dip(id, this.#ink.brush);
     else if (id !== 'pencil') return;
     this.#selected = id;
     this.#reportTool();
+  }
+
+  /** Change how thick ink lines are. Sketches show what they would cost with this brush. */
+  selectBrush(id) {
+    if (this.drawing || !(id in BRUSHES)) return;
+    this.#dip(this.#ink.id, id);
+    this.#reportTool();
+  }
+
+  #stepBrush(by) {
+    const ids = Object.keys(BRUSHES);
+    this.selectBrush(ids[ids.indexOf(this.#ink.brush) + by]);
+  }
+
+  #dip(inkId, brushId) {
+    this.#ink = dip(inkId, brushId);
+    for (const sketch of this.sketches) sketch.ink = this.#ink;
   }
 
   /** Clear the page and refill every reserve. */
@@ -164,7 +182,7 @@ export class Drawing {
       if (!stroke.wet) stroke.art.showStrain(stroke.bend.strain);
     }
     this.bits.update(realDt * this.#loop.timeScale);
-    this.hud.update(this.#selected, this.drawing);
+    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing });
   }
 
   #listen(canvas) {
@@ -200,27 +218,28 @@ export class Drawing {
     on(window, 'keydown', (e) => {
       const id = [...Object.keys(this.reserves.capacity), 'pencil'][Number(e.key) - 1];
       if (id) this.select(id);
+      if (e.code === 'KeyQ') this.#stepBrush(-1);
+      if (e.code === 'KeyE') this.#stepBrush(1);
     });
   }
 
   #begin(at) {
     const pencil = this.#selected === 'pencil';
-    const inkId = this.#inkId;
-    if (!pencil && this.reserves.left[inkId] <= 0) return;
-    const ink = INKS[inkId];
+    const ink = this.#ink;
+    if (!pencil && this.reserves.left[ink.id] <= 0) return;
     // Starting at the end of a line continues it. A sketch can continue ink or another sketch.
     const old = pencil ? this.#sketchEnd(at) : null;
-    const end = old ? null : this.#strokeEnd(at, inkId);
-    const line = { inkId, ink, points: [], base: old?.path ?? [], through: this.#wheelsAt(at), changed: true, joins: false };
+    const end = old ? null : this.#strokeEnd(at, ink);
+    const line = { ink, points: [], base: old?.path ?? [], through: this.#wheelsAt(at), changed: true, joins: false };
     line.blocks = this.#blocks(line.through, end?.stroke);
     const tip = (old ?? end)?.path.at(-1);
     // The end of a line usually rests on something, so lift the pen clear of that first.
-    const start = this.#pen.findStart(tip ?? at, line.blocks);
+    const start = this.#pens[ink.brush].findStart(tip ?? at, line.blocks);
     if (!start) return;
     if (tip && tip !== start) line.points.push(tip);
     line.points.push(start);
     if (pencil) {
-      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, inkId });
+      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink });
       this.sketches = this.sketches.filter((sketch) => sketch !== line.sketch);
     } else {
       line.art = new StrokeArt(ink);
@@ -246,11 +265,11 @@ export class Drawing {
     };
   }
 
-  /** The open ink line that has an end here, with its path in the world leading up to that end. */
-  #strokeEnd(at, inkId, reach = END_REACH) {
+  /** The open line of this ink and thickness that has an end here, with its path in the world leading up to that end. */
+  #strokeEnd(at, ink, reach = END_REACH) {
     let best = null;
     for (const stroke of this.strokes) {
-      if (stroke.closed || stroke.inkId !== inkId) continue;
+      if (stroke.closed || stroke.ink.id !== ink.id || stroke.ink.brush !== ink.brush) continue;
       const first = toWorld(stroke.body, stroke.points[0]);
       const last = toWorld(stroke.body, stroke.points.at(-1));
       for (const [end, flip] of [[first, true], [last, false]]) {
@@ -293,20 +312,20 @@ export class Drawing {
     const line = this.#line;
     if (!line || dist(line.points.at(-1), to) < MIN_STEP) return;
     for (const stroke of this.strokes) if (aimsAtWheel(stroke, to)) line.through.add(stroke);
-    for (const p of this.#pen.move(line.points.at(-1), to, line.blocks)) {
+    for (const p of this.#pens[line.ink.brush].move(line.points.at(-1), to, line.blocks)) {
       const from = line.points.at(-1);
       const step = dist(from, p);
       if (step < 1e-3) continue;
-      const afford = line.sketch ? Infinity : this.reserves.metresLeft(line.inkId);
+      const afford = line.sketch ? Infinity : this.reserves.metresLeft(line.ink);
       const t = Math.min(1, afford / step);
       line.points.push({ x: from.x + (p.x - from.x) * t, y: from.y + (p.y - from.y) * t });
       line.changed = true;
       if (t < 1) {
-        this.reserves.left[line.inkId] = 0;
+        this.reserves.left[line.ink.id] = 0;
         this.#finish();
         return;
       }
-      if (!line.sketch) this.reserves.spend(line.inkId, step);
+      if (!line.sketch) this.reserves.spend(line.ink, step);
     }
   }
 
@@ -326,7 +345,7 @@ export class Drawing {
     const path = this.#path(line);
     if (line.sketch) line.sketch.set(path, { points: path, closed: false });
     else line.art.setShape({ points: line.points, closed: false });
-    line.joins = path.length > 2 && loopOf(path, line.ink) !== null;
+    line.joins = path.length > 2 && loopOf(path) !== null;
   }
 
   /** Circles the start of a line that would close if let go, or an end that can be continued. */
@@ -336,7 +355,7 @@ export class Drawing {
     else if (!this.drawing && this.enabled && this.#hover) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
       const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
-      at = (sketch || this.#strokeEnd(cursor, this.#inkId))?.path.at(-1);
+      at = (sketch || this.#strokeEnd(cursor, this.#ink))?.path.at(-1);
     }
     this.joinRing.visible = Boolean(at);
     if (at) this.joinRing.position.set(at.x, at.y, 3);
@@ -346,10 +365,10 @@ export class Drawing {
     for (const sketch of this.sketches) {
       // While it is being inked, its ink has already been taken out of the reserve.
       const paid = this.#inking?.sketch === sketch ? sketch.cost : 0;
-      sketch.updateLabel(this.#view, this.reserves.left[sketch.inkId] + paid);
+      sketch.updateLabel(this.#view, this.reserves.left[sketch.ink.id] + paid);
     }
-    const { sketch, points, inkId } = this.#line ?? {};
-    if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[inkId], points.at(-1));
+    const { sketch, points, ink } = this.#line ?? {};
+    if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[ink.id], points.at(-1));
   }
 
   /** Handle a press on a sketch, or inside a closed shape with room for ink. False if neither. */
@@ -357,8 +376,8 @@ export class Drawing {
     if (this.#selected === 'pencil') return false;
     const sketch = this.#nearestSketch(at, SKETCH_REACH);
     const stroke = this.strokes.find(
-      ({ fill, points, body, inkId }) =>
-        fill && fill.share < 1 && this.reserves.left[inkId] > 0 && containsPoint(points, toLocal(body, at)),
+      ({ fill, points, body, ink }) =>
+        fill && fill.share < 1 && this.reserves.left[ink.id] > 0 && containsPoint(points, toLocal(body, at)),
     );
     if (!sketch && !stroke) return false;
     this.#pressed = { sketch, stroke, at, local: stroke && toLocal(stroke.body, at), age: 0 };
@@ -392,21 +411,21 @@ export class Drawing {
 
   /** Start turning a sketch into ink, if there is enough ink and nothing is in the way. */
   #beginInking(sketch) {
-    const { raw, inkId } = sketch;
-    const end = this.#strokeEnd(raw[0], inkId, 0.12);
-    const other = end ? null : this.#strokeEnd(raw.at(-1), inkId, 0.12);
+    const { raw, ink } = sketch;
+    const end = this.#strokeEnd(raw[0], ink, 0.12);
+    const other = end ? null : this.#strokeEnd(raw.at(-1), ink, 0.12);
     const path = other ? [...raw].reverse() : raw;
     const joined = end ?? other;
     const through = new Set(this.strokes.filter((stroke) => raw.some((p) => aimsAtWheel(stroke, p))));
     const blocks = this.#blocks(through, joined?.stroke);
     const player = this.#getPlayerCollider()?.handle;
-    const clear = path.every((p) => this.#pen.fits(p, (c) => c.handle !== player && blocks(c)));
-    if (!clear || sketch.cost > this.reserves.left[inkId] + 1e-6) {
+    const clear = path.every((p) => this.#pens[ink.brush].fits(p, (c) => c.handle !== player && blocks(c)));
+    if (!clear || sketch.cost > this.reserves.left[ink.id] + 1e-6) {
       sketch.refuse();
       this.#loop.targetTimeScale = 1;
       return;
     }
-    const line = { inkId, ink: INKS[inkId], points: path, base: [], through };
+    const line = { ink, points: path, base: [], through };
     if (joined) this.#hold(line, joined);
     if (other) sketch.set(path, sketch.shape);
     this.#inking = { sketch, line, metres: 0, speed: Math.max(INKING_SPEED, sketch.length / INKING_TIME) };
@@ -415,7 +434,7 @@ export class Drawing {
   #inkMore(realDt) {
     const { sketch, line, metres, speed } = this.#inking;
     const step = Math.min(speed * realDt, sketch.length - metres);
-    this.reserves.spend(line.inkId, step);
+    this.reserves.spend(line.ink, step);
     this.#inking.metres += step;
     sketch.showInked(this.#inking.metres);
     if (this.#inking.metres < sketch.length - 1e-6) return;
@@ -433,7 +452,7 @@ export class Drawing {
   #stopInking() {
     const { sketch, line, metres } = this.#inking;
     this.#inking = null;
-    this.reserves.refund(line.inkId, metres);
+    this.reserves.refund(line.ink, metres);
     sketch.showInked(0);
     if (line.extends) this.#letGo(line.extends);
   }
@@ -454,10 +473,10 @@ export class Drawing {
   }
 
   #pour(area) {
-    const { fill, inkId, ink, body, art } = this.#pouring;
-    const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(inkId));
+    const { fill, ink, body, art } = this.#pouring;
+    const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(ink));
     fill.pour(poured);
-    this.reserves.spendOnFill(inkId, poured);
+    this.reserves.spendOnFill(ink, poured);
     applyFill(body, fill, ink);
     art.showFill(fill);
     if (poured < area) this.#finish();
@@ -479,13 +498,13 @@ export class Drawing {
       // Too short to be meant: put back the sketch it continued, if any.
       const path = length < MIN_LENGTH ? line.base : this.#path(line);
       if (path.length) {
-        line.sketch.set(path, shapeStroke(path, line.ink));
+        line.sketch.set(path, shapeStroke(path));
         this.sketches.push(line.sketch);
       } else line.sketch.dispose();
       return;
     }
     if (length < MIN_LENGTH) {
-      this.reserves.refund(line.inkId, length);
+      this.reserves.refund(line.ink, length);
       line.art.dispose();
       if (line.extends) this.#letGo(line.extends);
       return;
@@ -496,7 +515,7 @@ export class Drawing {
   /** Make a finished ink line part of the world. */
   #complete(line) {
     line.length = pathLength(line.points);
-    line.shape = shapeStroke(this.#path(line), line.ink);
+    line.shape = shapeStroke(this.#path(line));
     // Until it is solid, a continued line shows only its new part. The old part is still there.
     line.art.setShape(line.extends ? { points: line.points, closed: false } : line.shape);
     if (!this.#tryToSolidify(line)) this.#waiting.push(line);
@@ -504,10 +523,10 @@ export class Drawing {
 
   /** Give the line a body, unless the player is in the way. It hangs in the air until they move. */
   #tryToSolidify(line) {
-    if (this.#touchesPlayer(line.points)) return false;
+    if (this.#touchesPlayer(line)) return false;
     if (this.strokes.includes(line.extends?.stroke)) this.#replace(line);
     // The line it continued may be gone by now, such as into a stain.
-    else this.#solidify(line.extends ? { ...line, shape: shapeStroke(line.points, line.ink) } : line);
+    else this.#solidify(line.extends ? { ...line, shape: shapeStroke(line.points) } : line);
     return true;
   }
 
@@ -529,7 +548,7 @@ export class Drawing {
     stroke.body.setAngvel(spin, true);
   }
 
-  #solidify({ shape, ink, inkId, art, length, through = [], axles: kept = [] }) {
+  #solidify({ shape, ink, art, length, through = [], axles: kept = [] }) {
     const added = [...through]
       .filter((wheel) => this.strokes.includes(wheel))
       .map((wheel) => ({ wheel, at: axlePoint(shape.points, wheel) }))
@@ -539,7 +558,7 @@ export class Drawing {
     const { body, points, closed, bend, fill } = createStrokeBody(this.#physics, shape, ink, wheels);
     art.setShape({ points, closed }, { local: true });
     this.#physics.track(body, art.group);
-    const stroke = { body, art, ink, inkId, closed, points, bend, fill, length, wet: true, axles: [] };
+    const stroke = { body, art, ink, closed, points, bend, fill, length, wet: true, axles: [] };
     stroke.wheel = fill ? wheelRadius(points) : 0;
     for (const { wheel, at } of axles) this.#attach(stroke, wheel, at);
     this.strokes.push(stroke);
@@ -562,7 +581,7 @@ export class Drawing {
   }
 
   #snap(stroke, at) {
-    const { body, ink, inkId, bend } = stroke;
+    const { body, ink, bend } = stroke;
     const origin = body.translation();
     const v = body.linvel();
     const spin = body.angvel();
@@ -579,8 +598,7 @@ export class Drawing {
       if (pathLength(half) < MIN_LENGTH) continue;
       const art = new StrokeArt(ink);
       this.#view.scene.add(art.group);
-      // Snapped pieces are worth nothing, so erasing them gives no refund.
-      const piece = this.#solidify({ shape: { points: half, closed: false }, ink, inkId, art, length: 0 });
+      const piece = this.#solidify({ shape: { points: half, closed: false }, ink, art, length: pathLength(half) });
       piece.wet = false;
       const c = piece.body.translation();
       piece.body.setLinvel({ x: v.x - spin * (c.y - origin.y), y: v.y + spin * (c.x - origin.x) }, true);
@@ -605,10 +623,10 @@ export class Drawing {
     this.#removeSketch(sketch);
   }
 
-  #touchesPlayer(points) {
+  #touchesPlayer({ points, ink }) {
     const player = this.#getPlayerCollider();
     if (!player) return false;
-    const ball = new this.#physics.RAPIER.Ball(LINE_WIDTH / 2);
+    const ball = new this.#physics.RAPIER.Ball(ink.width / 2);
     return points.some((p) => player.intersectsShape(ball, p, 0));
   }
 

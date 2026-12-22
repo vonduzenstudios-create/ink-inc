@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { dist, pathLength } from './geometry.js';
-import { INKS, LINE_WIDTH, METRES_PER_UNIT, PENCIL } from './inks.js';
+import { METRES_PER_UNIT, PENCIL } from './inks.js';
 
 const DROP = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 11 7 11 10.5a5 5 0 0 1-10 0C1 7 6 1 6 1z"/></svg>';
 
@@ -13,11 +13,12 @@ export const SKETCH_WIDTH = 0.09;
 export class Sketch {
   #group = new THREE.Group();
   #lead = lineMaterial(PENCIL.line, { vivid: true });
-  #ink;
+  #inkMaterial;
 
-  constructor({ scene, inkId }) {
-    this.inkId = inkId;
-    this.#ink = lineMaterial(INKS[inkId].line, { vivid: true });
+  /** @param ink what it would be inked with, which can be changed later */
+  constructor({ scene, ink }) {
+    this.ink = ink;
+    this.#inkMaterial = lineMaterial(ink.line, { vivid: true });
     this.#group.position.z = 1.5;
     scene.add(this.#group);
     this.label = document.createElement('div');
@@ -42,7 +43,7 @@ export class Sketch {
 
   /** Units of ink it takes to ink this. */
   get cost() {
-    return (this.length * INKS[this.inkId].cost) / METRES_PER_UNIT;
+    return (this.length * this.ink.cost) / METRES_PER_UNIT;
   }
 
   /** Show the first part of the line in ink, up to this many metres. */
@@ -60,7 +61,8 @@ export class Sketch {
       part.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
       left -= dist(a, b);
     }
-    this.inked = this.#add(lineGeometry(part, LINE_WIDTH), this.#ink);
+    this.#inkMaterial.uniforms.color.value.set(this.ink.line);
+    this.inked = this.#add(lineGeometry(part, this.ink.width), this.#inkMaterial);
     this.inked.position.z = 0.01;
   }
 
@@ -86,7 +88,7 @@ export class Sketch {
     this.#clear();
     this.#group.removeFromParent();
     this.#lead.dispose();
-    this.#ink.dispose();
+    this.#inkMaterial.dispose();
     this.label.remove();
   }
 

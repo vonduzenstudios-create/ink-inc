@@ -1,8 +1,6 @@
-import { LINE_WIDTH } from './inks.js';
-
 const LOAD_SMOOTHING = 0.2; // seconds, so a landing counts for more than standing, but not endlessly
 const SPRING = 24; // how fast the line springs to its bent shape, in radians per second
-const SPRING_DAMPING = 0.6; // below 1, so it wobbles a little
+const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
 
 /**
@@ -18,8 +16,8 @@ export class Bend {
   constructor({ RAPIER, world }, body, points, ink) {
     this.world = world;
     this.body = body;
-    this.stiffness = ink.bendy.stiffness;
-    this.strength = ink.bendy.strength;
+    this.stiffness = ink.stiffness;
+    this.strength = ink.strength;
     this.rest = points;
     this.points = points.map((p) => ({ ...p }));
     this.before = points.map((p) => ({ ...p })); // the same points one step ago
@@ -38,7 +36,7 @@ export class Bend {
     for (let i = 0; i < n - 1; i++) {
       const length = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
       this.lengths.push(length);
-      const desc = RAPIER.ColliderDesc.capsule(length / 2, LINE_WIDTH / 2)
+      const desc = RAPIER.ColliderDesc.capsule(length / 2, ink.width / 2)
         .setDensity(0)
         .setFriction(ink.friction)
         .setRestitution(ink.restitution);
@@ -82,6 +80,7 @@ export class Bend {
     if (worst > this.strength) return { changed: false, snapAt };
     if (motion < 1e-3) return { changed: false, snapAt: -1 };
     this.#shape();
+    this.#stayOnSupports();
     this.#placeColliders();
     return { changed: true, snapAt: -1 };
   }
@@ -230,6 +229,31 @@ export class Bend {
     const cos = Math.cos(turn);
     const sin = Math.sin(turn);
     for (const p of points) [p.x, p.y] = [p.x * cos - p.y * sin, p.x * sin + p.y * cos];
+  }
+
+  /**
+   * Bending moves the ends as well as the middle. Shift the body so that the points holding
+   * it up stay where they are, or it would keep hopping off its supports and skid away.
+   */
+  #stayOnSupports() {
+    const angle = this.body.rotation();
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    let total = 0;
+    let dx = 0;
+    let dy = 0;
+    this.points.forEach((p, i) => {
+      const lift = this.fx[i] * sin + this.fy[i] * cos;
+      if (lift <= 0) return;
+      total += lift;
+      dx += lift * (p.x - this.before[i].x);
+      dy += lift * (p.y - this.before[i].y);
+    });
+    if (!total) return;
+    dx /= total;
+    dy /= total;
+    const { x, y } = this.body.translation();
+    this.body.setTranslation({ x: x - (dx * cos - dy * sin), y: y - (dx * sin + dy * cos) }, true);
   }
 
   #placeColliders() {
