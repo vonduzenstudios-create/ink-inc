@@ -1,4 +1,4 @@
-import { BRUSHES } from '../ink/inks.js';
+import { BRUSHES, SKETCHED_FOR } from '../ink/inks.js';
 
 const TIP = 20; // the tip's distance from the left and bottom of the picture, at least
 const PEN = 36; // room for the pen above and to the right of its tip
@@ -29,6 +29,7 @@ export class Cursor {
   #view;
   #tool = 'pen';
   #width = BRUSHES.pen.width;
+  #lead = null;
   #radius = null;
 
   constructor(view) {
@@ -41,8 +42,9 @@ export class Cursor {
     if (this.#measure() !== this.#radius) this.#show();
   }
 
-  /** tool is a key of TOOLS; width is the width of the line in metres. */
-  set({ tool = this.#tool, width = this.#width }) {
+  /** tool is a key of TOOLS; width is the width of the line in metres; lead is the pen that the pencil sketches for. */
+  set({ tool = this.#tool, width = this.#width, lead = null }) {
+    this.#lead = lead;
     this.#tool = tool;
     this.#width = width;
     this.#show();
@@ -54,20 +56,26 @@ export class Cursor {
     return Math.round(Math.min(LARGEST / 2 - MARGIN, Math.max(MARGIN, radius)) * 2) / 2;
   }
 
+  /** The pencil's ring is in the colour of the sketches it makes. */
+  get #look() {
+    const look = TOOLS[this.#tool] ?? TOOLS.pen;
+    return this.#lead ? { ...look, ring: `#${SKETCHED_FOR[this.#lead].tint.toString(16).padStart(6, '0')}` } : look;
+  }
+
   #show() {
     this.#radius = this.#measure();
     const tip = Math.max(TIP, Math.ceil(this.#radius + MARGIN));
     const size = tip + Math.max(PEN, tip);
-    const image = `data:image/svg+xml,${encodeURIComponent(picture(TOOLS[this.#tool] ?? TOOLS.pen, this.#radius, tip, size))}`;
+    const image = `data:image/svg+xml,${encodeURIComponent(picture(this.#look, this.#radius, tip, size))}`;
     this.#view.canvas.style.cursor = `url("${image}") ${tip} ${size - tip}, crosshair`;
   }
 }
 
-function picture({ body, cone, draw = pen }, r, tip, size) {
+function picture({ body, cone, ring = 'none', draw = pen }, r, tip, size) {
   // The white edge keeps it clear of dark ink.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
     <g transform="translate(${tip} ${size - tip})" stroke-linejoin="round" fill="none">
-      <circle r="${r}" stroke="#fff" stroke-width="4.5"/>
+      <circle r="${r}" stroke="#fff" stroke-width="4.5" fill="${ring}"/>
       ${draw(body, cone)}
       <circle r="${r}" stroke="${OUTLINE}" stroke-width="2"/>
     </g>

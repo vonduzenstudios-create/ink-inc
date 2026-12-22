@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, movePin, pin, toWorld, wheelRadius } from '../src/ink/axle.js';
 import { unfold } from '../src/ink/geometry.js';
-import { BRUSHES, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
+import { BRUSHES, dip, INKS, METRES_PER_UNIT, penInk, SKETCHED_FOR, toolOf } from '../src/ink/inks.js';
 import { partMass, split, weldsBetween } from '../src/ink/parts.js';
 import { Pen } from '../src/ink/pen.js';
 import { planWeights } from '../src/ink/plan.js';
@@ -554,4 +554,18 @@ test('a sketch tells what it would weigh in ink, together with what it touches',
   const joined = planWeights(other, [handle], () => [{ parts: [crate], body }]).get(handle);
   assert.ok(joined.kg > partMass(crate).area + 15);
   assert.equal(joined.filled, null);
+});
+
+test('each sketch is paid from the reserve of its own pen', () => {
+  const reserves = new Reserves({ black: 5, magnet: 2 });
+  const item = (tool, cost) => ({ ink: penInk(tool), cost });
+  assert.ok(reserves.covers([item('pen', 2), item('marker', 3), item('magnet', 2)]));
+  assert.ok(!reserves.covers([item('pen', 2), item('fineTip', 3.1)]));
+  assert.ok(!reserves.covers([item('pen', 1), item('magnet', 2.1)]));
+});
+
+test('every pen has its own look in a sketch', () => {
+  for (const id of Object.keys(SKETCHED_FOR)) assert.equal(toolOf(penInk(id)), id);
+  const pens = [...Object.keys(BRUSHES), ...Object.keys(INKS).filter((id) => INKS[id].brush)];
+  assert.deepEqual(Object.keys(SKETCHED_FOR).sort(), pens.sort());
 });
