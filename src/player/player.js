@@ -45,6 +45,7 @@ export class Player {
   reset() {
     this.motor.reset(this.spawn);
     this.previous = { ...this.spawn };
+    Object.assign(this.position, this.spawn);
     this.stepOffset = 0;
   }
 

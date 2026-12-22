@@ -29,6 +29,16 @@ export async function createPhysics({ gravity = -20 } = {}) {
       world.removeRigidBody(body);
     },
 
+    /** Put a body somewhere else at rest, without drawing it sliding there. */
+    place(body, { x, y, angle = 0 }) {
+      body.setTranslation({ x, y }, true);
+      body.setRotation(angle, true);
+      body.setLinvel({ x: 0, y: 0 }, true);
+      body.setAngvel(0, true);
+      const t = tracked.get(body.handle);
+      if (t) t.prev = t.next = readPose(body);
+    },
+
     step(dt) {
       world.timestep = dt;
       world.step();

@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import { fillGeometry, lineGeometry, lineMaterial } from '../art/lines.js';
+import { INK } from '../art/palette.js';
+import { hatch } from './geometry.js';
+import { LINE_WIDTH } from './inks.js';
+
+const CORE_WIDTH = 0.055;
+const DRY_SECONDS = 1.2;
+const WET = new THREE.Color(0xffffff);
+
+/** Artwork for drawn ink: a bold black line with a thin core that shows the kind of ink. */
+export class StrokeArt {
+  group = new THREE.Group();
+  #age = 0;
+
+  constructor(ink) {
+    this.ink = ink;
+    this.dryColor = new THREE.Color(ink.core);
+    this.coreMaterial = lineMaterial(ink.core);
+    this.lineMaterial = lineMaterial(INK);
+    this.group.position.z = 2;
+  }
+
+  setShape({ points, closed }) {
+    this.#clear();
+    if (closed) {
+      this.#add(fillGeometry(points), lineMaterial(this.ink.fill), 0);
+      // Shading makes the shape look solid, and shows how it turns.
+      const shading = lineMaterial(this.ink.core);
+      for (const line of hatch(points, 0.26)) this.#add(lineGeometry(line, 0.03), shading, 0.01);
+    }
+    this.#add(lineGeometry(points, LINE_WIDTH, { closed }), this.lineMaterial, 0.02);
+    this.#add(lineGeometry(points, CORE_WIDTH, { closed }), this.coreMaterial, 0.03);
+  }
+
+  /** Fresh ink glistens, then dries. Returns false once it is dry. */
+  dry(dt) {
+    this.#age += dt;
+    const t = Math.min(1, this.#age / DRY_SECONDS);
+    this.coreMaterial.uniforms.color.value.lerpColors(WET, this.dryColor, t * t);
+    return t < 1;
+  }
+
+  dispose() {
+    this.#clear();
+    this.group.removeFromParent();
+    this.lineMaterial.dispose();
+    this.coreMaterial.dispose();
+  }
+
+  #add(geometry, material, z) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.z = z;
+    this.group.add(mesh);
+  }
+
+  #clear() {
+    for (const { geometry, material } of this.group.children) {
+      geometry.dispose();
+      if (material !== this.lineMaterial && material !== this.coreMaterial) material.dispose();
+    }
+    this.group.clear();
+  }
+}
