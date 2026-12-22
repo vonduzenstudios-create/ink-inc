@@ -38,8 +38,9 @@ export function shapeStroke(raw, ink) {
 /**
  * Make a dynamic body for a shape. Returns the body and the points around its
  * centre, with a Bend if the ink is bendy, or a Fill if the shape is closed and can hold ink.
+ * `pinned` lists bodies that the shape is about to be pinned to, which may overlap it.
  */
-export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
+export function createStrokeBody({ RAPIER, world }, { points, closed }, ink, pinned = []) {
   if (ink.bendy) points = resample(points, BENDY_SPACING);
   const mass = lineMass(points, LINE_WIDTH, closed);
   const local = points.map((p) => ({ x: p.x - mass.centre.x, y: p.y - mass.centre.y }));
@@ -55,7 +56,7 @@ export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
 
   // A loop drawn around something is a cage: only its outline is solid. An empty loop is
   // solid all through, which looks the same from outside and rolls more smoothly.
-  const cage = closed && holdsSomething({ RAPIER, world }, points);
+  const cage = closed && holdsSomething({ RAPIER, world }, points, pinned);
   for (const desc of colliderShapes(RAPIER, local, closed, cage)) {
     // The mass is set on the body, because overlapping pieces would be counted twice.
     desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution);
@@ -70,10 +71,14 @@ export function applyFill(body, fill, ink) {
   body.setAdditionalMassProperties(area * ink.density, centre, inertia * ink.density, true);
 }
 
-function holdsSomething({ RAPIER, world }, points) {
-  return triangles(points).some(
-    ([a, b, c]) => world.intersectionWithShape({ x: 0, y: 0 }, 0, new RAPIER.Triangle(a, b, c)) !== null,
-  );
+function holdsSomething({ RAPIER, world }, points, pinned) {
+  const ignored = new Set(pinned.map((body) => body.handle));
+  const counts = (collider) => !ignored.has(collider.parent()?.handle);
+  const none = undefined;
+  return triangles(points).some(([a, b, c]) => {
+    const triangle = new RAPIER.Triangle(a, b, c);
+    return world.intersectionWithShape({ x: 0, y: 0 }, 0, triangle, none, none, none, none, counts) !== null;
+  });
 }
 
 /** Split a closed outline into triangles, without slivers that have no area. */
