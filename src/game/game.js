@@ -22,6 +22,7 @@ import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
+import { Contents } from './contents.js';
 import { gradeFor } from './grade.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
@@ -39,7 +40,7 @@ export class Game {
   /** The replay on the screen, if any. */
   watching = null;
 
-  constructor({ view, loop, levels }) {
+  constructor({ view, loop, levels, chapters = [{ name: 'Levels', levels }] }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
@@ -51,10 +52,11 @@ export class Game {
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
     });
+    this.contents = new Contents({ chapters, progress: this.progress, onPick: (i) => this.turnTo(i) });
     this.bar = new Toolbar({
       levels,
       progress: this.progress,
-      onPick: (i) => this.turnTo(i),
+      onContents: () => this.contents.open(this.index),
       onUndo: () => this.undo(),
       onRestart: () => this.restart(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),

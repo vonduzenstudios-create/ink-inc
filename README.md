@@ -99,7 +99,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
 
 ## Top 100 boards
 
