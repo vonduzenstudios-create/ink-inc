@@ -13,6 +13,9 @@ const box = (x, y, w, h) => [
  * pillar, and a long hill to roll things down.
  */
 export const playground = {
+  id: 'playground',
+  name: 'Playground',
+  hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
   ink: { black: 40, pencil: 30 },
   bounds: { left: -16, right: 58, bottom: -8, top: 16 },
