@@ -18,7 +18,7 @@ export const playground = {
   name: 'Playground',
   hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
-  ink: { black: 40, helium: 12, glue: 16, whiteout: 14, watercolor: 12, magnet: 16 },
+  ink: { black: Infinity, helium: Infinity, glue: Infinity, whiteout: Infinity, watercolor: Infinity, magnet: Infinity },
   brushes: ['fineTip', 'pen', 'marker'],
   tilt: { optional: true }, // off until the switch in the corner turns it on
   bounds: { left: -61, right: 146, bottom: -8, top: 16 },

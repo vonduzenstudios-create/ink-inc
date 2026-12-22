@@ -9,7 +9,7 @@ import { levels } from '../src/levels/index.js';
 import { decode, encode } from '../src/replay/format.js';
 import { toBytes, toText } from '../src/scores/bytes.js';
 import { boardOf, scoreOf, scoreSql, shareLeft } from '../src/scores/rules.js';
-import { clock, percent } from '../src/scores/text.js';
+import { clock, units } from '../src/scores/text.js';
 
 const [level] = levels;
 const board = boardOf(level);
@@ -73,6 +73,14 @@ test('ink and time both score, and time runs out without costing ink points', ()
   assert.deepEqual(scoreOf({ used: 2000, seconds: 6 }, on), { ink: 800, time: 400, total: 1200 });
   assert.deepEqual(scoreOf({ used: 0, seconds: 500 }, on), { ink: 1000, time: 0, total: 1000 });
   assert.deepEqual(scoreOf({ used: 11000, seconds: 30 }, on), { ink: 0, time: 0, total: 0 });
+});
+
+test('ink scores against par, however much more of it the level gives', () => {
+  const on = { ink: { black: 30 }, par: 10, time: 30 };
+  assert.equal(scoreOf({ used: 2000, seconds: 30 }, on).ink, 800);
+  assert.equal(scoreOf({ used: 25000, seconds: 30 }, on).ink, 0);
+  assert.equal(shareLeft(15000, on), 0.5);
+  for (const { name, ink, par } of levels) assert.ok(Object.values(ink).reduce((a, b) => a + b) >= 2 * par, name);
 });
 
 test('the database gives every run the same score as the game', async () => {
@@ -225,7 +233,7 @@ test('a page from before an update is told so', async () => {
 
 test('changing the ink or time keeps the board, and changing the layout starts a new one', () => {
   assert.equal(new Set(levels.map(boardOf)).size, levels.length);
-  const more = { ...level, ink: { black: 25 }, time: 99, hint: 'New', clouds: [] };
+  const more = { ...level, ink: { black: 25 }, par: 9, time: 99, hint: 'New', clouds: [] };
   assert.equal(boardOf(more), board);
   assert.equal(shareLeft(5000, more), 0.8);
   assert.notEqual(boardOf({ ...level, exit: { x: 29, y: 0 } }), board);
@@ -242,9 +250,8 @@ test('runs from before time counted stay on the board, and a better score replac
 });
 
 test('scores and times are easy to read', () => {
-  assert.equal(percent(1), '100.0%');
-  assert.equal(percent(0.99999), '99.9%');
-  assert.equal(percent(0.83), '83.0%');
+  assert.equal(units(0), '0.0');
+  assert.equal(units(12340), '12.3');
   assert.equal(clock(65.25), '1:05.3');
   assert.equal(clock(9), '0:09.0');
 });

@@ -113,7 +113,7 @@ test('jumping to a time shows the same as playing up to it', async () => {
   jumped.seek(played.time);
   jumped.render(0);
   assert.deepEqual(jumped.ghost.position, played.ghost.position);
-  assert.equal(jumped.inkLeft, played.inkLeft);
+  assert.equal(jumped.inkUsed, played.inkUsed);
 });
 
 test('a replay tells which ink is inside a shape, also one from before there were several', async () => {

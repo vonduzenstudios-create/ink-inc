@@ -9,7 +9,7 @@ import { Timeline } from '../src/replay/timeline.js';
 import { WaterTrack } from '../src/replay/waterTrack.js';
 import { levels } from '../src/levels/index.js';
 import { playground } from '../src/levels/playground.js';
-import { DROP, DROP_AREA } from '../src/weather/paint.js';
+import { DROP, DROP_AREA, MOST_DROPS } from '../src/weather/paint.js';
 import { WATER_DENSITY } from '../src/weather/pool.js';
 import { drawnThing } from '../src/weather/things.js';
 import { Weather } from '../src/weather/weather.js';
@@ -57,6 +57,21 @@ function page(ground, water) {
 }
 
 const heightsOf = ({ count, y }) => [...y.subarray(0, count)].sort((a, b) => a - b);
+
+test('painting goes on when the page is full of water: the farthest drops make room', () => {
+  const { paint, run } = page([[-20, -2], [20, -2], [20, 9], [14, 9], [14, 0], [0, 0], [0, 9], [-20, 9]]);
+  for (let i = 0; i < MOST_DROPS; i++) paint.add(0.1 + (i % 98) * DROP, 0.08 + Math.floor(i / 98) * DROP);
+  for (let i = 0; i < 40 && (paint.isMoving || !i); i++) run(1);
+  run(1);
+  assert.ok(!paint.isMoving);
+  for (let i = 0; i < 50; i++) assert.ok(paint.hang(5 + (i % 10) * DROP, 6 + Math.floor(i / 10) * DROP, 0.5));
+  paint.letGo();
+  assert.equal(paint.count, MOST_DROPS);
+  const above = () => heightsOf(paint).filter((y) => y > 5.9).length;
+  assert.equal(above(), 50);
+  run(1.5);
+  assert.equal(above(), 0, 'they fall, also when all the other water was at rest');
+});
 
 test('painted water settles level and keeps its volume', () => {
   const { paint, pour, run } = page(PIT);

@@ -116,14 +116,14 @@
 
 .score-board .rank,
 .score-board .time,
-.score-board .share,
+.score-board .used,
 .score-board .score {
   text-align: right;
 }
 
 .score-board .rank,
 .score-board .time,
-.score-board .share {
+.score-board .used {
   color: #565b69;
 }
 
@@ -212,7 +212,7 @@
   }
 
   .score-board .time,
-  .score-board .share {
+  .score-board .used {
     display: none;
   }
 }

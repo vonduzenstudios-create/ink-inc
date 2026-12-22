@@ -127,11 +127,27 @@ export class Paint {
     return true;
   }
 
-  /** Add a drop that hangs in place. Returns false if there are too many already. */
+  /**
+   * Add a drop that hangs in place. If there are too many already, the one that is farthest away
+   * dries up to make room, so that painting can go on. Returns false if they all hang.
+   */
   hang(x, y, tint) {
-    if (this.count + this.hanging.length >= MOST_DROPS) return false;
+    if (this.hanging.length >= MOST_DROPS) return false;
+    if (this.count + this.hanging.length >= MOST_DROPS) {
+      this.remove(this.#farthest(x, y));
+      this.#known = -1; // or calm water wouldn't notice, as the new drop brings the count back to what it was
+    }
     this.hanging.push({ x, y, tint });
     return true;
+  }
+
+  #farthest(x, y) {
+    let [farthest, most] = [0, -1];
+    for (let i = 0; i < this.count; i++) {
+      const d = (this.x[i] - x) ** 2 + (this.y[i] - y) ** 2;
+      if (d > most) [farthest, most] = [i, d];
+    }
+    return farthest;
   }
 
   /** Let everything that hangs fall. */

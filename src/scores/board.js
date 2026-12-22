@@ -1,6 +1,6 @@
 import { gradeFor } from '../game/grade.js';
-import { BOARD_SIZE, boardOf, NAME_LENGTH, scoreOf, shareLeft, tidyName } from './rules.js';
-import { clock, percent, points } from './text.js';
+import { BOARD_SIZE, boardOf, NAME_LENGTH, scoreOf, tidyName } from './rules.js';
+import { clock, points, units } from './text.js';
 
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l13 7.5-13 7.5z"/></svg>';
 
@@ -66,7 +66,7 @@ export class Board {
       this.part('ol').replaceChildren(...runs.map((run, i) => this.#row(run, i + 1)));
       if (!runs.length) this.#say('Nobody is on this board yet. Finish the page to be the first!');
       else if (you?.rank > BOARD_SIZE) this.#say(`Your best run is number ${you.rank}.`);
-      else this.#say('Ink left and speed both score. Press play to watch a run, or the ghost to race it.');
+      else this.#say('Little ink and speed both score. Press play to watch a run, or the ghost to race it.');
     });
   }
 
@@ -74,14 +74,14 @@ export class Board {
     const { total } = scoreOf({ used, seconds }, this.level);
     const row = document.createElement('li');
     row.classList.toggle('mine', mine);
-    row.innerHTML = `<span class="rank"></span><span class="name"></span><span class="share"></span>
+    row.innerHTML = `<span class="rank"></span><span class="name"></span><span class="used"></span>
       <span class="time"></span><span class="score"></span><b></b><button type="button" class="watch">${PLAY}</button>
       <button type="button" class="race">${GHOST}</button>`;
     const write = (selector, text) => (row.querySelector(selector).textContent = text);
     write('.rank', rank);
     write('.name', name);
     write('.time', clock(seconds));
-    write('.share', percent(shareLeft(used, this.level)));
+    write('.used', `${units(used)} ink`);
     write('.score', points(total));
     write('b', gradeFor(total).grade);
     const watch = row.querySelector('.watch');

@@ -128,7 +128,7 @@ Every sound and the music are placeholders that the game works out itself, in co
 
 ## Scores
 
-A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
+A run gets up to 1000 points for ink, less for every unit up to the level's `par`, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. A level's `ink` is its supplies, and they are generous: about three times its `par`, so there is room to try things out. `par` is all the inks together, and a good run leaves about three quarters of it. A supply of `Infinity` never runs out, as in the test area. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
 ## Good boy points and the catalog
 
@@ -178,7 +178,7 @@ Each level has a board of the runs with the best scores, and every run on it can
 - **Publish it:** add the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token needs edit access to Workers Scripts and D1. After that, every push to `main` also updates the server, and the first one creates the database.
 - **Scores:** the server works out the ink and time used from the replay, not from a number the browser sends, and refuses replays that can't be real. It can't replay the physics, so a careful fake can still get in. Runs with more than about 4 minutes of activity are too big to post.
 - **Take someone off the boards:** in the Cloudflare dashboard, open the `ink-inc-scores` D1 database, then its console, and run `UPDATE players SET hidden = 1 WHERE name = 'Their name'`. Names aren't unique, so look with `SELECT * FROM players` first. Set it back to 0 to undo.
-- **Changing a level:** moving anything in it, or changing what brushes cost, starts an empty board. Changing how much `ink` or `time` it gives keeps the board, and every run on it is scored again. Old runs stay in the database.
+- **Changing a level:** moving anything in it, or changing what brushes cost, starts an empty board. Changing its `ink`, `par` or `time` keeps the board, and every run on it is scored again. Old runs stay in the database.
 
 ## Deployment
 
