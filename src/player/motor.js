@@ -1,5 +1,4 @@
 import { BODY, MOVE } from './tuning.js';
-import { Balance } from './balance.js';
 import { Senses } from './senses.js';
 
 const approach = (value, target, amount) =>
@@ -68,7 +67,6 @@ export class Motor {
       this.body,
     );
     this.senses = new Senses(RAPIER, world, this.body);
-    this.balance = new Balance(RAPIER, world);
     this.reset(spawn);
   }
 
@@ -89,7 +87,6 @@ export class Motor {
     this.band = null; // which way elastic throws them, while it does
     this.sinceBand = Infinity;
     this.jumpIsHeld = false;
-    this.balance.reset();
     this.pushing = false;
     this.skidding = false;
     this.surfaceSpeed = 0; // along the ground, relative to it
@@ -201,7 +198,7 @@ export class Motor {
   }
 
   moveOnGround(dt, input, pos, vel) {
-    const { normal, velocity: under, body, distance, point } = this.ground;
+    const { normal, velocity: under, body } = this.ground;
     if (input.x) this.facing = input.x;
 
     // Work along the surface, relative to whatever is being stood on.
@@ -209,14 +206,6 @@ export class Motor {
     const before = (vel.x - under.x) * tangent.x + (vel.y - under.y) * tangent.y;
     this.surfaceSpeed = before;
     const carry = this.carry(tangent);
-    const balanced = this.balance.speed(dt, body, pos.x, vel.x, point, input.x);
-    if (balanced !== null) {
-      const target = clamp((balanced - under.x) / tangent.x, -MOVE.balanceTopSpeed, MOVE.balanceTopSpeed);
-      const speed = approach(before, target, MOVE.groundAccel * dt);
-      this.skidding = false;
-      this.standOn(dt, tangent, before, speed, Infinity, { change: 0, taken: 0 }, vel);
-      return;
-    }
 
     const target = input.x * MOVE.runSpeed;
     let rate = MOVE.groundAccel;
@@ -245,7 +234,7 @@ export class Motor {
     if (body?.isDynamic() && input.x && this.senses.blocked(pos, input.x)) rate = Math.min(rate, MAX_KICK / dt);
 
     const start = before + carry.change;
-    this.standOn(dt, tangent, start, approach(start, target, rate * dt), MAX_KICK, carry, vel);
+    this.standOn(dt, tangent, start, approach(start, target, rate * dt), carry, vel);
   }
 
   /**
@@ -272,7 +261,7 @@ export class Motor {
    * Move along the ground with the player's weight on it, going from one speed to another
    * relative to it. `carry` is what the ground's own change of speed did to the player.
    */
-  standOn(dt, tangent, before, speed, maxKick, carry, vel) {
+  standOn(dt, tangent, before, speed, carry, vel) {
     const { normal, velocity: under, body, distance, point } = this.ground;
     const weight = this.weightSpeed(dt);
     // A steady push into the surface carries the part of the weight that it holds up.
@@ -281,7 +270,7 @@ export class Motor {
       // Feet push back on loose ground: running on a log makes it roll away. On a slope they
       // also hold on, which hands over the rest of the weight. Without that part a rider would
       // press a car into the hill without ever pulling it down.
-      const kick = (clamp(before - speed, -maxKick, maxKick) - carry.taken - weight * tangent.y) * BODY.mass;
+      const kick = (clamp(before - speed, -MAX_KICK, MAX_KICK) - carry.taken - weight * tangent.y) * BODY.mass;
       body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, point, true);
     }
 

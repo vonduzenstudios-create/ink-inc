@@ -289,49 +289,20 @@ const rounded = (world, x, r, mass, hollow = false) => {
   }
   return body;
 };
-const onLog = (r = 0.9, mass = 40) =>
-  setup(({ world }) => rounded(world, 0, r, mass), { x: 0, y: 2 * r + REST + 0.02 });
-
-test('running inside a loop rolls it at a steady speed, and letting go stops it', () => {
-  const s = setup(({ world }) => rounded(world, 0, 1.5, 70, true), { x: 0, y: 0.18 + REST + 0.02 });
-  s.run(2, { x: 1 });
-  let slowest = Infinity;
-  let fastest = 0;
-  s.run(3, { x: 1 }, () => {
-    const v = s.extra.linvel().x;
-    slowest = Math.min(slowest, v);
-    fastest = Math.max(fastest, v);
-  });
-  assert.ok(slowest > MOVE.runSpeed * 0.6 && fastest < MOVE.runSpeed * 1.4, `${slowest} to ${fastest} m/s`);
-  s.run(2);
-  assert.ok(Math.abs(s.extra.linvel().x) < 0.5, `still rolls at ${s.extra.linvel().x}`);
-});
-
-test('running left on a log rolls it right, with the player on top', () => {
-  for (const [r, mass] of [[0.5, 25], [0.9, 40], [0.9, 110]]) {
-    const s = onLog(r, mass);
-    s.run(3, { x: -1 });
-    assert.ok(s.extra.translation().x > 1.5, `log at ${s.extra.translation().x}`);
-    assert.ok(s.pos.y > 2 * r + REST - 0.3 && s.motor.state === 'ground', `fell off, y ${s.pos.y}`);
-    assert.ok(s.motor.surfaceSpeed < 0, 'the legs run left');
+test('walks the way that is held on top of anything, and off its far side', () => {
+  const square = ({ world }) => {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 0.8));
+    world.createCollider(RAPIER.ColliderDesc.roundCuboid(0.6, 0.6, 0.2).setMass(50).setFriction(0.8), body);
+    return body;
+  };
+  const log = ({ world }) => rounded(world, 0, 0.8, 40);
+  for (const build of [square, log]) {
+    for (const way of [-1, 1]) {
+      const s = setup(build, { x: 0, y: 1.6 + REST + 0.02 });
+      s.run(1, { x: way });
+      assert.ok(s.pos.x * way > 2 && s.pos.y < 1, `held ${way}, at ${s.pos.x}, ${s.pos.y}`);
+    }
   }
-});
-
-test('stands still on a log, and stays on it after a jump', () => {
-  const s = onLog();
-  s.run(1);
-  s.run(1.5, JUMP);
-  assert.ok(s.pos.y > 1.8 + REST - 0.1, `y ${s.pos.y}`);
-  assert.ok(Math.abs(s.extra.translation().x) < 0.3);
-});
-
-test('walks off a log that something keeps from rolling', () => {
-  const s = setup(({ world, box }) => {
-    box(1.5, 1, 1, 2);
-    return rounded(world, 0, 0.99, 40);
-  }, { x: 0, y: 1.98 + REST + 0.02 });
-  s.run(4, { x: -1 });
-  assert.ok(s.pos.x < -2 && s.pos.y < 1, `at ${s.pos.x}, ${s.pos.y}`);
 });
 
 test('steps up onto a line drawn through the feet, but not through the body', () => {

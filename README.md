@@ -13,7 +13,7 @@ npm run dev
 
 ## Controls
 
-Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. Round drawings roll under your feet: run inside a loop to roll it like a hamster wheel, or run left on top of a log to roll it right. Jump to get off. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
+Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. Drawings move under your weight and the push of your feet, so running inside a loop rolls it like a hamster wheel. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
 
 ## Pens
 
