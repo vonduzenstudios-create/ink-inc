@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPhysics } from '../src/core/physics.js';
+import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
 import { INKS } from '../src/ink/inks.js';
 import { Pen } from '../src/ink/pen.js';
 import { Reserves } from '../src/ink/reserves.js';
@@ -231,4 +232,48 @@ test('pencil can be refunded and does not count toward the grade', () => {
   assert.equal(reserves.share, 1);
   reserves.refund('pencil', 34);
   assert.equal(reserves.left.pencil, 10);
+});
+
+test('round shapes take axles and others do not', () => {
+  const radius = (path) => wheelRadius(shapeStroke(path, ink).points);
+  assert.ok(Math.abs(radius(ellipse(0, 0, 0.7, 0.7)) - 0.7) < 0.02);
+  assert.ok(radius(ellipse(0, 0, 0.9, 0.5)) > 0);
+  const square = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }, { x: 0, y: 0 }];
+  assert.equal(radius(square), 0);
+});
+
+/** Let a car with two wheels of this shape roll down a slope. Returns how far it gets. */
+async function rollCar(rx, ry, offCentre = 0) {
+  const slope = Math.PI / 18;
+  const physics = await worldWithFloor(slope);
+  const wheels = [0, 2.5].map((d) => {
+    const lift = Math.max(rx, ry) + 0.12;
+    const x = d * Math.cos(slope) + lift * Math.sin(slope);
+    const y = -d * Math.sin(slope) + lift * Math.cos(slope);
+    const stroke = createStrokeBody(physics, shapeStroke(ellipse(x, y, rx, ry), ink), ink);
+    return { ...stroke, wheel: wheelRadius(stroke.points) };
+  });
+  const [a, b] = wheels.map(({ body }) => body.translation());
+  const path = [{ x: a.x, y: a.y + offCentre }, { x: b.x, y: b.y + offCentre }];
+  const shape = shapeStroke(path, ink);
+  const at = wheels.map((w) => axlePoint(shape.points, w));
+  const frame = createStrokeBody(physics, shape, ink, wheels.map((w) => w.body)).body;
+  wheels.forEach((w, i) => pin(physics, frame, w.body, at[i]));
+  const start = frame.translation().x;
+  run(physics, 4);
+  const gap = Math.hypot(
+    wheels[0].body.translation().x - wheels[1].body.translation().x,
+    wheels[0].body.translation().y - wheels[1].body.translation().y,
+  );
+  return { distance: frame.translation().x - start, gap, spin: wheels[0].body.angvel() };
+}
+
+test('a car rolls downhill, and round wheels beat oval ones', async () => {
+  const round = await rollCar(0.6, 0.6);
+  const oval = await rollCar(0.85, 0.42);
+  const lopsided = await rollCar(0.6, 0.6, 0.3);
+  assert.ok(Math.abs(round.gap - 2.5) < 0.05, `axles hold: ${round.gap}`);
+  assert.ok(round.distance > 9, `round: ${round.distance} m`);
+  assert.ok(oval.distance < round.distance * 0.3, `oval: ${oval.distance} m`);
+  assert.ok(lopsided.distance > 5 && lopsided.gap < 2.6, `off-centre axles hold: ${lopsided.gap}`);
 });

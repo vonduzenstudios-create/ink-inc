@@ -42,6 +42,7 @@ function blotMaterial(color, blots) {
 export class StrokeArt {
   group = new THREE.Group();
   #age = 0;
+  #hubs = [];
   #blots = { value: Array.from({ length: MAX_BLOTS }, () => new THREE.Vector3()) };
 
   constructor(ink) {
@@ -64,6 +65,16 @@ export class StrokeArt {
     this.#add(lineGeometry(points, CORE_WIDTH, { closed }), this.coreMaterial, 0.03);
   }
 
+  /** Draw an axle at a point on the line, and bring the line in front of its wheels. */
+  addHub(at) {
+    const dot = [at];
+    this.group.position.z = 2.1;
+    this.#hubs.push(
+      this.#add(lineGeometry(dot, 0.34), this.lineMaterial, 0.04),
+      this.#add(lineGeometry(dot, 0.14), this.coreMaterial, 0.05),
+    );
+  }
+
   showFill({ blots }) {
     blots.forEach((b, i) => this.#blots.value[i].set(b.x, b.y, b.r));
   }
@@ -83,6 +94,7 @@ export class StrokeArt {
   }
 
   dispose() {
+    this.#hubs = [];
     this.#clear();
     this.group.removeFromParent();
     this.lineMaterial.dispose();
@@ -93,13 +105,16 @@ export class StrokeArt {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.z = z;
     this.group.add(mesh);
+    return mesh;
   }
 
   #clear() {
-    for (const { geometry, material } of this.group.children) {
+    for (const mesh of [...this.group.children]) {
+      if (this.#hubs.includes(mesh)) continue;
+      const { geometry, material } = mesh;
+      mesh.removeFromParent();
       geometry.dispose();
       if (material !== this.lineMaterial && material !== this.coreMaterial) material.dispose();
     }
-    this.group.clear();
   }
 }
