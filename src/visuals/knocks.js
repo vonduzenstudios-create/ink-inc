@@ -9,9 +9,8 @@ export class Knocks {
   #speeds = new Map();
   #marks = page.impacts.value.map(() => ({ x: 0, y: 0, strength: 0, age: Infinity }));
 
-  constructor({ world }) {
-    this.world = world;
-  }
+  /** The physics world being watched. */
+  world = null;
 
   /** Compare every moving body with a step ago. Calls onHit({x, y, speed}) for each knock. */
   watch(ignoredBody, onHit) {

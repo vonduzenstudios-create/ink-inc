@@ -15,14 +15,12 @@ const SPLAT_KNOCK = 10;
  * It only watches the game. Nothing here changes how the game plays.
  */
 export class Visuals {
-  #physics;
   #view;
   #loop;
   #getPlayer;
 
   /** getPlayer returns the current player, with a position and a body. */
-  constructor({ physics, view, loop, getPlayer }) {
-    this.#physics = physics;
+  constructor({ view, loop, getPlayer }) {
     this.#view = view;
     this.#loop = loop;
     this.#getPlayer = getPlayer;
@@ -32,17 +30,18 @@ export class Visuals {
     this.sketch = new Sketch(view.scene);
     this.splats = new Splats();
     view.scene.add(this.splats.root);
-    this.knocks = new Knocks(physics);
+    this.knocks = new Knocks();
     on('land', (e) => this.#onLand(e));
     on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
 
   /** Call when a level has been built and the camera is in place. The page draws itself in. */
-  openPage(level) {
+  openPage(level, physics) {
     const { bounds } = level;
     this.reset();
     printPage(bounds);
-    this.doodles.place(this.#physics, bounds);
+    this.knocks.world = physics.world;
+    this.doodles.place(physics, bounds);
     // The doodles are drawn along with the level.
     level.root.add(this.doodles.root);
     const { x, y } = this.#view.camera.position;
