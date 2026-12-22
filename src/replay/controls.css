@@ -1,0 +1,104 @@
+.replay {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  box-sizing: border-box;
+  width: min(760px, 100vw - 24px);
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  border: 3px solid #141416;
+  border-radius: 8px;
+  background: #fff;
+  color: #141416;
+  font: 700 16px/1.2 ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay .who {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replay .left {
+  flex: none;
+}
+
+.replay button {
+  height: 36px;
+  padding: 0 12px;
+  border: 3px solid #141416;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.replay .play {
+  width: 44px;
+  padding: 0;
+  background: #141416;
+  color: #fff;
+}
+
+.replay svg {
+  display: block;
+  width: 20px;
+  margin: auto;
+  fill: currentcolor;
+}
+
+.replay input {
+  flex: 1;
+  min-width: 60px;
+  margin: 0;
+  accent-color: #141416;
+  cursor: pointer;
+}
+
+.replay button:focus-visible,
+.replay input:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 2px;
+}
+
+/* The hint is for playing. */
+body:has(.replay) .level-title p {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  .replay {
+    flex-wrap: wrap;
+  }
+
+  .replay .left {
+    margin-left: auto;
+  }
+
+  .replay .play {
+    order: 1;
+  }
+
+  .replay input {
+    order: 2;
+  }
+
+  .replay .speed,
+  .replay .close {
+    order: 3;
+  }
+
+  /* Starts the second row. */
+  .replay::before {
+    flex-basis: 100%;
+    height: 0;
+    order: 1;
+    content: '';
+  }
+}
