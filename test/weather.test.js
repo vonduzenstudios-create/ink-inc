@@ -4,6 +4,7 @@ import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { dip } from '../src/ink/inks.js';
 import { weldsBetween } from '../src/ink/parts.js';
 import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke.js';
+import { windowSeat } from '../src/levels/windowSeat.js';
 import { AIR_DENSITY } from '../src/weather/air.js';
 import { drawnThing } from '../src/weather/things.js';
 import { Weather } from '../src/weather/weather.js';
@@ -282,4 +283,27 @@ test('helium brings up what would sink', () => {
   inflate(weight);
   run(6);
   assert.ok(heightOf(weight) > deep + 0.3, `${deep} to ${heightOf(weight)}`);
+});
+
+test('a pond with something over it has its water and its current all the same', () => {
+  const ground = { points: path([-5, -10], [25, -10], [25, 3], [20, 3], [20, BED], [0, BED], [0, 3], [-5, 3]) };
+  const stone = { points: path([5, 1.5], [15, 1.5], [15, 3], [5, 3]) };
+  const weather = new Weather({ water: [{ x: 0, y: 0, w: 20, current: -1 }], solids: [ground, stone], bounds: { top: 20 } });
+  const [pool] = weather.pools;
+  assert.ok(Math.abs(pool.volume - 20 * -BED) < 1.5, `${pool.volume}`);
+  assert.ok(Math.abs(pool.surfaceAt(10, -1)) < 0.05);
+  assert.ok(pool.speedAt(10, -1) < -0.5, `${pool.speedAt(10, -1)}`);
+});
+
+test('closing the window of Window Seat sends its wind through the cave', () => {
+  const inCave = (closed) => {
+    const weather = new Weather(windowSeat);
+    for (let i = 0; i < 400; i++) {
+      if (closed) weather.air.block(17.8, 0, 17.8, 4.5);
+      weather.air.update(DT);
+    }
+    return weather.air.at(22, -5).x;
+  };
+  assert.ok(Math.abs(inCave(false)) < 3, `${inCave(false)}`);
+  assert.ok(inCave(true) > 6, `${inCave(true)}`);
 });

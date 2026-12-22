@@ -16,6 +16,8 @@ import { recess } from './recess.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { swingSet } from './swingSet.js';
+import { teachersApple } from './teachersApple.js';
+import { windowSeat } from './windowSeat.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
@@ -25,9 +27,9 @@ import { swingSet } from './swingSet.js';
  */
 export const chapters = [
   { name: 'Pencil and pen', levels: [firstStroke, heavyThoughts, rollOut, gymClass, rainyDay] },
-  { name: 'Marker', levels: [boldStrokes, longDivision] },
+  { name: 'Marker', levels: [boldStrokes, longDivision, windowSeat] },
   { name: 'Glue', levels: [craftTime, coffeeBreak] },
-  { name: 'Fine tip', levels: [recess, swingSet] },
+  { name: 'Fine tip', levels: [recess, swingSet, teachersApple] },
   { name: 'Helium', levels: [balloonDay, fieldTrip] },
   { name: 'Watercolor', levels: [paintWater, highTide] },
   { name: 'White-out', levels: [secondDraft, looseLeaf] },

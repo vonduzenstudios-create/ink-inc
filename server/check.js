@@ -3,6 +3,7 @@ import { resample } from '../src/ink/geometry.js';
 import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
 import { placePart, toPoints } from '../src/replay/shapes.js';
+import { appleIndexes, isInBasket } from '../src/core/goal.js';
 import { capacityOf, inkUsed } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
@@ -27,6 +28,7 @@ export function checkRun(run, level) {
   // Playback shows this number.
   demand(Math.abs(run.share - 1 + used / 1000 / capacityOf(level)) < 0.01, 'share');
   checkPath(run, level);
+  checkApples(run, level);
   demand(Number.isInteger(run.ticks) && run.ticks >= run.frames && run.ticks < 86_400 * 60, 'length');
   // Frames leave out long waits, and time slows down or stops while the player
   // draws and plans, so the clock can only be longer than what they show.
@@ -130,6 +132,17 @@ function checkPath({ frames, exit, player }, level) {
   for (let i = 1; i <= exit; i++) {
     // Getting hurt puts the player back at the start.
     demand(gap(at(i - 1), at(i)) < FASTEST || gap(at(i), level.spawn) < NEAR, 'a jump through space');
+  }
+}
+
+/** The exit stays locked until the apples are in the basket. */
+function checkApples({ exit, movers }, level) {
+  if (!level.basket) return;
+  const { x, y, w, h } = level.basket;
+  // Replays round places to centimetres.
+  const basket = { x, y: y - 0.02, w: w + 0.04, h: h + 0.04 };
+  for (const i of appleIndexes(level)) {
+    demand(isInBasket(basket, { x: movers[i]?.x[exit] / 100, y: movers[i]?.y[exit] / 100 }), 'an apple that is not in the basket');
   }
 }
 

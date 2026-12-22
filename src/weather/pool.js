@@ -14,6 +14,7 @@ const UNDER = 0.1; // metres into the ground that still count as in the pool, be
 const LEAST = 0.08; // metres; water doesn't get into lower spaces
 const GIVE = 0.008; // how much water a space takes that is already full, for each metre of its height
 const MOST_PRESSURE = 3; // metres of water over a ceiling
+const HEADROOM = 0.5; // metres of air under a ceiling for the steady stream to run there too
 const FALL = 0.3; // metres; water that comes down further over an edge falls instead of sloping down
 const BASIN = 0.5; // metres; water that differs more in height from one column to the next isn't one surface
 const NEARBY = 20; // columns to each side that count for how high the water stands somewhere on a tipped page
@@ -243,8 +244,11 @@ export class Pool {
     const seeds = [];
     for (let i = 0; i < this.count; i++) {
       const spec = this.#specAt(this.columnX(i));
-      const c = spec ? this.firsts[i + 1] - 1 : -1;
-      if (c >= this.firsts[i] && this.cells[c].floor < spec.y) seeds.push(c);
+      if (!spec) continue;
+      // Usually the space out in the open, but there can be something over the pond.
+      let c = this.firsts[i + 1] - 1;
+      while (c >= this.firsts[i] && this.cells[c].floor >= spec.y) c--;
+      if (c >= this.firsts[i]) seeds.push(c);
     }
     return seeds;
   }
@@ -305,7 +309,7 @@ export class Pool {
     const { column, ceiling, left, right } = this.cells[cell];
     const deep = Math.max(0.3, this.depth[cell] + this.filled[cell]);
     const flow = ((left < 0 ? 0 : this.flow[left]) + (right < 0 ? 0 : this.flow[right])) / 2;
-    return (ceiling === Infinity ? this.stream[column] : 0) + Math.min(FASTEST, Math.max(-FASTEST, flow / deep));
+    return (ceiling > this.level + HEADROOM ? this.stream[column] : 0) + Math.min(FASTEST, Math.max(-FASTEST, flow / deep));
   }
 
   /** Height of the surface without waves in the space at (x, y), or -Infinity if there is no water. */

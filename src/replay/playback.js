@@ -300,6 +300,7 @@ export class Playback {
 
   #openDoor(frame, realDt) {
     const { exit } = this.level;
+    this.level.checkApples(({ art }) => art.position);
     exit.update(realDt, this.ghost.position);
     const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
     if (leaving) exit.shut();
