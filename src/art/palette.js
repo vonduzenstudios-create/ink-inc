@@ -6,3 +6,4 @@ export const WOOD = 0xe0913a;
 export const STONE = 0x9a8fd0;
 export const THORN = 0xd8475b;
 export const DOOR = 0xf2b632;
+export const COFFEE = 0xc9a273;

@@ -37,6 +37,7 @@ export const MOVE = {
   stepHeight: 0.28,
   stickDistance: 0.2,
   stickSpeed: 4,
+  throwSpeed: 5, // rising faster than this, the player leaves a moving object that stops
 
   wallSlideSpeed: 2.2,
   wallSlideFastSpeed: 6.5, // holding down

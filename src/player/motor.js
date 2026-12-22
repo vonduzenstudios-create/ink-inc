@@ -133,7 +133,9 @@ export class Motor {
     const under = hit ? velocityAt(hit.body, hit.point) : still;
     // Speed away from the surface. Rising off it means a jump, not standing.
     const leaving = hit ? (vel.x - under.x) * hit.normal.x + (vel.y - under.y) * hit.normal.y : 0;
-    const grounded = hit && !(this.jumping && vel.y > under.y + 0.5) && (wasGrounded || leaving < 1);
+    // Something that threw the player up has stopped, such as a seesaw: fly, don't stick.
+    const thrown = wasGrounded && hit?.body?.isDynamic() && vel.y > MOVE.throwSpeed && leaving > MOVE.throwSpeed / 2;
+    const grounded = hit && !thrown && !(this.jumping && vel.y > under.y + 0.5) && (wasGrounded || leaving < 1);
 
     if (grounded) {
       this.ground = { ...hit, velocity: under };

@@ -100,6 +100,24 @@ export class Drawing {
     this.reserves.refill();
   }
 
+  /** Dissolve every finished drawing that overlaps one of these colliders. The ink is lost. */
+  dissolve(colliders) {
+    const { world } = this.#physics;
+    const touches = (stroke) => {
+      for (let i = 0; i < stroke.body.numColliders(); i++) {
+        if (colliders.some((c) => world.intersectionPair(stroke.body.collider(i), c))) return true;
+      }
+      return false;
+    };
+    for (const stroke of this.strokes.filter(touches)) {
+      const points = stroke.bend?.points ?? stroke.points;
+      for (let i = 0; i < points.length; i += 3) this.bits.spray(toWorld(stroke.body, points[i]), stroke.ink.line, 1, 1.5);
+      this.#remove(stroke);
+      this.strokes = this.strokes.filter((s) => s !== stroke);
+      if (stroke === this.#pouring) this.#finish();
+    }
+  }
+
   /** Remove everything this added to the page, the scene and the world. */
   dispose() {
     this.reset();
