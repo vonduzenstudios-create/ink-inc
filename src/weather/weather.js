@@ -153,6 +153,11 @@ export class Weather {
     return Boolean(this.poolAt(x, y)) && !this.isInside(x, y);
   }
 
+  /** True if a point is under any water: a pool, or drops that the player painted. */
+  isUnderWater({ x, y }) {
+    return this.isWet({ x, y }) || (this.paint?.count > 0 && this.paint.fullnessAt(x, y) > 0.5);
+  }
+
   /** True if a point is in a space that holds no water, such as the inside of a boat. */
   isInside(x, y) {
     for (const { silhouette, object } of this.#shapes.values()) {
