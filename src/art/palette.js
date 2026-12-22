@@ -8,4 +8,5 @@ export const STONE = 0x9a8fd0;
 export const STEEL = 0x7f9bb3;
 export const THORN = 0xd8475b;
 export const DOOR = 0xf2b632;
+export const APPLE = 0xe5484d;
 export const COFFEE = 0xc9a273;

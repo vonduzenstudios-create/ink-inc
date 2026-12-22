@@ -1,12 +1,15 @@
 import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
-import { on } from '../core/events.js';
+import { emit, on } from '../core/events.js';
 import { Crush } from '../deaths/crush.js';
+import { PageFold } from '../fold/pageFold.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
 import { showTilt, Tilt } from '../core/tilt.js';
+import { Fire } from '../fire/fire.js';
+import { FireArt } from '../fire/fireArt.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
 import { whiteout } from '../ink/whiteout.js';
@@ -21,6 +24,7 @@ import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
+import { Sound } from '../sound/index.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
@@ -55,7 +59,8 @@ export class Game {
     this.recorder = new Recorder(this);
     this.crush = new Crush();
     this.progress = new Progress();
-    this.scores = createScores({
+    // Boards only take runs with a replay.
+    this.scores = levels.some(({ ink }) => ink.fold) ? null : createScores({
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
       onRace: async (level, { name, replay }) => this.startRace(await decode(replay), name),
@@ -78,6 +83,7 @@ export class Game {
     });
     this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
+    this.sound = new Sound(this);
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -104,6 +110,7 @@ export class Game {
     const { RAPIER, world } = this.physics;
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
+    this.fold = data.ink.fold ? new PageFold(this) : null;
     const { bounds, ink, spawn } = this.level;
     /** Lets the player tip the page, in levels that have `tilt`. */
     this.tilt = data.tilt ? new Tilt(data.tilt, this.physics) : null;
@@ -121,21 +128,27 @@ export class Game {
     });
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, bar: this.bar, ink, killY: bounds.bottom - 10,
-      brushes: brushesOf(data),
+      brushes: brushesOf(data), holds: data.holds,
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
       solids: this.level.solids,
       tools: {
         whiteout: whiteout(() => this.level.ground),
+        fold: (kit) => this.fold.tool(kit),
         watercolor: (kit) => new Watercolor({ ...kit, view: this.view, getPaint: () => this.weather.paint }),
       },
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
+    this.fire = data.fires || data.paper
+      ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate) })
+      : null;
+    this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.#start();
     this.visuals.openPage(this.level, this.physics);
+    this.fold?.start();
   }
 
   /** Put the level back to how it began. */
@@ -144,6 +157,8 @@ export class Game {
       this.stopWatching();
       return;
     }
+    emit('restart');
+    this.fold?.reset();
     this.level.reset();
     this.player.body.setEnabled(true);
     this.player.reset();
@@ -152,13 +167,17 @@ export class Game {
     this.tilt?.reset();
     this.weather?.reset();
     this.weatherArt?.reset();
+    this.fire?.reset();
+    this.fireArt?.reset();
     this.visuals.reset();
     this.#start();
   }
 
   /** Take back the last sketch, in plan mode. */
   undo() {
-    if (this.#canUndo) this.drawing.undo();
+    if (!this.#canUndo) return;
+    this.drawing.undo();
+    emit('undo');
   }
 
   get #canUndo() {
@@ -194,6 +213,7 @@ export class Game {
       this.report.hide();
       this.bar.show(this.index);
       this.bar.showTime(null);
+      this.sound.reset();
       playback.open();
     });
   }
@@ -278,7 +298,9 @@ export class Game {
       this.drawing.dissolve(stains.map((stain) => stain.collider));
       this.drawing.dissolveCords(stains.map((stain) => stain.collider));
     }
+    this.fire?.update(dt, this.hasBegun, this.player.motor.box.y - this.player.motor.box.halfHeight);
     this.visuals.fixedUpdate();
+    this.sound.fixedUpdate(dt);
     if (this.state === 'play') this.#check(dt);
     this.recorder.frame();
   }
@@ -288,7 +310,7 @@ export class Game {
     const { ground, ledge, state } = this.player.motor;
     const under = this.player.body.isEnabled() && (state === 'ground' ? ground : ledge)?.body?.handle;
     const drawn = this.drawing.strokes.map((stroke) => ({ ...drawnThing(stroke), carries: stroke.body.handle === under }));
-    return [...drawn, ...this.level.movers.filter(({ gone }) => !gone).map(levelThing)];
+    return [...drawn, ...this.level.movers.filter(({ gone, body }) => !gone && body.isEnabled()).map(levelThing)];
   }
 
   /** Painted water flows around where everything is after the physics step. */
@@ -310,24 +332,29 @@ export class Game {
       showTilt(this.view, this.watching.tilt);
       this.bar.showUndo(false);
       this.visuals.render(alpha, realDt);
+      this.sound.render(realDt);
       return;
     }
+    this.fold?.update(realDt);
     this.physics.render(alpha);
     showTilt(this.view, this.tilt?.shown(alpha) ?? 0);
     this.dial?.show();
     this.bar.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
+    if (this.fold?.isBusy) this.loop.targetTimeScale = 0;
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
+    this.fireArt?.render(this.view, realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit } = this.level;
-    exit?.update(realDt, this.player.position);
+    exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
-    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing });
+    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing || this.fold?.isBusy });
     // Once the player is through the door, their clock stands still, but the ghost runs on.
     const isRunning = this.state === 'play' || this.state === 'hurt';
     this.race?.render(isRunning ? this.clock : this.race.time + realDt, realDt);
+    this.sound.render(realDt);
   }
 
   /** Part of the ground was erased, or all of it is back. */
@@ -339,6 +366,19 @@ export class Game {
     const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
     const { ground } = this.level;
     if (ledge?.body?.isValid() && (ledge.body.isFixed() ? !ground.holds(inside) : ground.isGoneFrom(ledge.body, inside))) motor.letGo();
+  }
+
+  /** A crate has burned to ash. */
+  #burnUp(crate) {
+    const { motor } = this.player;
+    if (motor.ledge?.body?.handle === crate.body.handle) motor.letGo();
+    this.level.burnUp(crate);
+    this.recorder.markBurnUp(crate);
+  }
+
+  /** Where a place was printed on the page, which can be folded. */
+  #onPage(p) {
+    return this.fold?.toFlat(p) ?? p;
   }
 
   get #feet() {
@@ -362,13 +402,17 @@ export class Game {
     this.bar.showTime(0);
     this.race?.restart();
     this.raceSign.show(this.race);
-    this.recorder.start(this.levels[this.index]);
+    this.sound.reset();
+    // Replays can't show a folded page.
+    if (this.fold) this.recorder.stop();
+    else this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
 
   #check(dt) {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
+    this.level.checkApples(({ body }) => body.translation());
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
       this.#drown();
@@ -381,11 +425,13 @@ export class Game {
     const { motor } = this.player;
     const gas = this.drawing.gasAt(motor.mouth);
     motor.balloon = gas?.body ?? null;
+    const burned = this.fire?.burnsPlayer(motor.box, dt);
     const crushed = this.crush.after(this.player.motor, dt);
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt('burst');
+    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
+    else if (burned) this.#hurt('burn');
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
-    else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
+    else if (exit?.contains(this.#onPage(feet)) && this.player.motor.state === 'ground') this.#finish();
   }
 
   /** Their ink bleeds out into the water, for which its height over their feet and its depth below them matter. */
@@ -442,6 +488,7 @@ export class Game {
   #comeBack() {
     this.state = 'play';
     this.crush.reset();
+    this.fire?.startOver();
     this.player.body.setEnabled(true);
     this.player.reset();
     this.player.figure.mesh.visible = true;
@@ -459,7 +506,7 @@ export class Game {
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
   #leave() {
     const { exit } = this.level;
-    if (Math.abs(this.player.position.x - exit.x) < 0.12) exit.shut();
+    if (Math.abs(this.#onPage(this.player.position).x - exit.x) < 0.12) exit.shut();
     if (!exit.isShut) return;
     this.state = 'done';
     this.player.figure.mesh.visible = false;
@@ -471,6 +518,7 @@ export class Game {
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
     const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
+    emit('finish');
     const isRecord = this.progress.record(id, score.total);
     this.bar.show(this.index);
     this.report.show({
@@ -482,8 +530,9 @@ export class Game {
       isRecord,
       race: this.race && resultOf(this.race, this.clock),
       hasNext: this.index + 1 < this.levels.length,
+      hasReplay: !this.fold,
     });
-    this.catalog.finish(this.report.part('earned'), level);
+    if (!this.fold) this.catalog.finish(this.report.part('earned'), level); // a page to try things out pays nothing
     this.scores?.finish(this.report.part('scores'), {
       level,
       ...result,
@@ -499,7 +548,7 @@ export class Game {
       this.hasBegun ||= Boolean(input.x || input.up || input.down || input.jumpPressed || this.lean);
       return input;
     }
-    const off = this.state === 'leaving' ? this.level.exit.x - this.player.body.translation().x : 0;
+    const off = this.state === 'leaving' ? this.level.exit.x - this.#onPage(this.player.body.translation()).x : 0;
     return {
       x: Math.abs(off) < 0.08 ? 0 : Math.sign(off),
       up: false, down: false, jumpHeld: false, jumpPressed: false, upPressed: false,
@@ -515,11 +564,14 @@ export class Game {
     }
     if (!this.level) return;
     this.recorder.stop();
+    this.fold?.reset();
     this.dial?.dispose();
     this.dial = null;
     this.drawing.dispose();
     this.player.dispose();
     this.weatherArt?.dispose();
+    this.fireArt?.dispose();
+    this.fold?.dispose();
     this.level.dispose();
     this.physics.dispose();
   }

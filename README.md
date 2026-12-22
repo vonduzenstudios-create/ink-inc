@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a production build to `dist/`. `npm test` checks the movement, the ink physics and the levels.
+`npm run build` writes a production build to `dist/`. `npm test` checks the movement, the ink physics, the levels and the sounds.
 
 ## Controls
 
@@ -69,6 +69,27 @@ It is the only way to erase ink, and the only way out of a shape that players dr
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
+## Fire
+
+Fire burns drawings, ropes, crates, glue and the page itself, and jumps from one to the next. It runs along a line like a fuse, and what burns through falls apart or drops. Water of any kind puts it out: painted watercolor, pools, and paper that is soaked doesn't burn until it is dry. Burning Page is built around it, and the test area has a fire, crates and a sheet of paper to its left.
+
+- `fires: [{ x, y, w }]` puts fires on the ground. They burn until water puts them out, and light again if something burning touches them.
+- `paper: { x, y, w, h, speed, wait, chases }` is a part of the page that can burn. The fire climbs `speed` metres a second. It starts along the lower edge `wait` seconds after the player begins, or only once something burning touches it if there is no `wait`. With `chases: 3` it gets up to three times faster while the player is far ahead, so it stays close to quick players without being too fast for slow ones. It starts over when the player dies.
+
+`src/fire/paperFire.js` works out how paper burns, `kindling.js` how things that can move do, and `fire.js` brings them together with water, glue and the player. The flames are a small fluid simulation on the graphics card, in `flamesArt.js`. It only draws: nothing in the game depends on it.
+
+## Folding the page
+
+This is a prototype, on a page of its own: add `?fold` to the address. With the fold tool (C), take hold of a far place and drag it over to a near one. The page between them is tucked away with everything on it, and the two places meet. It folds sideways as well as up and down. A paper clip holds the fold, and a click opens the page again.
+
+- Time stands still while the page moves. Whoever stands on the part that moved is carried back with it when the page opens, so a fold is also a way to travel, or a lift.
+- Crates, drawings and painted water in the fold are stored there, and come back as they were. A drawing is never bent or cut: it goes with its middle, or up and down with what it stands on. If it is halfway in the fold, the page springs back.
+- The player, the start and the exit can't be tucked away. The fold stops when it gets to them.
+- A level has as many paper clips as its `ink` gives for `fold`, but only one fold at a time works so far.
+- Ponds, glue, ropes, seesaws, coffee, wind and correction fluid don't fold yet, so don't combine them. Runs aren't recorded, so there is no replay and no board.
+
+The code is in `src/fold/`: `crease.js` is the geometry, `loose.js` is what lies on the page, `pageFold.js` is the tool, and `foldArt.js` draws it.
+
 ## Tipping the page
 
 Hold Q or E, or a trigger on a gamepad, to tip the whole page to the left or right by up to 20°. Let go and it swings back. What is drawn on the page keeps its place on it, and gravity turns instead: crates slide, wheels roll, ponds slosh until they lie level again, ropes and balloons lean, buckets spill, and glue holds the weight from another side. A tipped page is also slippery for loose things. Wind keeps its way in the room, as far as the ground lets it. The player runs and jumps on the page exactly as always (`src/core/tilt.js`).
@@ -84,10 +105,23 @@ The player starts over after each death, while drawings and used ink stay. Any k
 - **Squashed:** something heavy falls on them, or presses them against a wall. They are flattened, and their ink splatters.
 - **Rolled over:** something heavy and round rolls over them and flattens them bit by bit.
 - **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
+- **Burned:** in a fire for more than about an eighth of a second, or a third on something drawn, so a quick jump over a burning line is fine. They burn up from the feet and leave ash.
 - **Out of breath:** in helium for too long. They turn blue, drop to their knees and fade into bubbles.
 - **Thorns and falling off the page:** they burst into flicks of ink. Thorns poke through anything drawn, also a loop around the player, so only feet above the tips are safe.
 
 Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of, nor their own push when they run into a narrow gap, as under a seesaw. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.
+
+## Sound and music
+
+The speaker in the toolbar has a volume for sounds, one for music, and mute, which is also on N. The browser remembers them. Browsers allow no sound before the first key or click.
+
+Every sound and the music are placeholders that the game works out itself, in code, so there are no recordings and no licenses to credit. They are all in one list, `src/sound/sounds.js`. The top of that file tells how to put a recording in the place of any of them, and the top of `music.js` does the same for the music. A recording needs a `source` with its author and license.
+
+- **Add a sound:** add an entry to that list, and play it from anywhere with `emit('sound', { name: 'sizzle', x, y })`, from `src/core/events.js`. A new drawing tool only needs an entry in `TOOL_SOUNDS`, and a new death an entry with its own name. Until then they sound like the pen, and like a plain death.
+- **Knocks** follow the physics: the speed that something loses says how loud and bright a knock is, and its weight how loud and deep. Things in the level name what they are made of with `material` (see `src/core/level.js`).
+- **Time:** what happens in the game slows down with its time, and is silent while that stands still. The pen, the toolbar and the music are in real time, and the music steps back while the player draws or plans.
+- **Crowds:** the more knocks there are at once, the softer each one gets (`crowd.js`), and a limiter keeps the sum from distorting.
+- **Replays** sound the same way. They have no physics, so knocks are found in the saved tracks.
 
 ## Scores
 
@@ -118,16 +152,19 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing. `poles.js` tells which half of a magnet line is red and which is blue, `magnets.js` how magnets pull and push, and `filingsArt.js` draws the iron filings around them.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
+- `src/sound/` has the sounds and the music. Like `src/visuals/`, it only watches the game. `index.js` decides what is heard, and `engine.js` plays it.
 - `src/game/toolbar.js` is the bar at the top of the page, and `src/ink/hud.js` puts the level's tools in it. The game fills `View.stage`, the room that the bar leaves. To lay the bar over the game instead, see the top of `toolbar.css`.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
+- `src/fire/` has fire: how it spreads and what it looks like.
 - `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
 - `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool, or something like fire. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
+- A level can have `apples: [{ x, y, r }]` and a `basket: { x, y, w, h }`, with (x, y) the middle of the basket's floor. The exit is then locked until every apple lies in the basket, which the score server checks too (`src/core/goal.js`). `blocks: [{ x, y, w, h, density, color }]` are heavy boxes that can move.
 
 ## Top 100 boards
 

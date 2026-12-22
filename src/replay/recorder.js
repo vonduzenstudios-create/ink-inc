@@ -50,6 +50,7 @@ export class Recorder {
       water: [],
       cords: [],
       events: [],
+      ...(this.#game.fire && { fire: { page: [], marks: [], hearths: [], gone: [] } }),
     };
     this.full = false;
     this.quiet = 0;
@@ -59,6 +60,10 @@ export class Recorder {
     this.livePaints = new Map(); // what is brushed on the page, and what is saved about each
     this.unborn = new Map(); // art of lines that aren't part of the world yet
     this.drops = 0; // painted ones, at the last look
+    this.liveSpots = new Map(); // what burns, and what is saved about each spot
+    this.liveMarks = new Map(); // drawings, ropes and crates that burn, or did
+    this.hurry = 1; // of the burning page at the last look
+    this.hearths = []; // which fires were out at the last look
     this.lookedAt = -WATER_STEP;
     this.flowed = false;
     this.left = { ...this.#game.drawing.reserves.left };
@@ -90,6 +95,7 @@ export class Recorder {
     run.cords = run.cords.filter(({ from }) => from < run.frames);
     run.water = run.water.filter(({ at }) => at < run.frames);
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
+    if (run.fire) this.#finishFire(run);
     run.events = run.events.filter(([at]) => at < run.frames);
     if (Object.keys(worn()).length) run.look = { ...worn() };
     if (run.tilt.every((angle) => !angle)) delete run.tilt;
@@ -103,6 +109,11 @@ export class Recorder {
     this.#event(kind, cm(a), cm(b));
   }
 
+  /** A crate has burned to ash. */
+  markBurnUp(crate) {
+    this.#run?.fire?.gone.push([this.#run.frames, this.#game.level.movers.indexOf(crate)]);
+  }
+
   /** Call after every physics step. */
   frame() {
     const run = this.#run;
@@ -112,6 +123,7 @@ export class Recorder {
     let news = this.#watchDrawings(row);
     news = this.#watchCords(row) || news;
     news = this.#watchWater() || news;
+    news = this.#watchFire() || news;
     this.#readPlayer(row);
     row.push([run.tilt, Math.round((this.#game.tilt?.angle ?? 0) / TILT)]);
     this.#game.level.movers.forEach(({ body }, i) => {
@@ -238,6 +250,68 @@ export class Recorder {
     return news;
   }
 
+  /** Note what catches fire and what goes out. Returns true while something burns. */
+  #watchFire() {
+    const { fire } = this.#game;
+    if (!fire) return false;
+    const { fire: saved, frames } = this.#run;
+    if (fire.paper) {
+      const { lit, out, fresh } = fire.paper.read();
+      const isFresh = fresh && saved.page.length > 0;
+      const { hurry } = fire.paper;
+      const isFaster = hurry !== this.hurry;
+      this.hurry = hurry;
+      if (lit.length || out.length || isFresh || isFaster) {
+        saved.page.push({ at: frames, lit: lit.sort(up), out: out.sort(up), ...(isFresh && { fresh: true }), ...(isFaster && { hurry: Math.round(hurry * 100) }) });
+      }
+    }
+    let news = fire.isMoving;
+    fire.hearths.forEach(({ out }, i) => {
+      if (out === (this.hearths[i] ?? false)) return;
+      this.hearths[i] = out;
+      saved.hearths.push([frames, i, out ? 1 : 0]);
+      news = true;
+    });
+    const burning = new Set(fire.kindling.spots.filter(({ age, owner }) => age >= 0 && this.#numberOf(owner) >= 0));
+    for (const [spot, entry] of this.liveSpots) {
+      if (burning.has(spot)) continue;
+      entry[3] = frames;
+      this.liveSpots.delete(spot);
+    }
+    for (const spot of burning) {
+      if (this.liveSpots.has(spot)) continue;
+      const { owner, kind, part, along, age } = spot;
+      let mark = this.liveMarks.get(owner);
+      if (!mark) {
+        mark = { on: kind, i: this.#numberOf(owner), spots: [] };
+        this.liveMarks.set(owner, mark);
+        saved.marks.push(mark);
+      }
+      const entry = [part, Math.round(along * 1000), frames, frames, Math.round(age * 60)];
+      mark.spots.push(entry);
+      this.liveSpots.set(spot, entry);
+    }
+    return news;
+  }
+
+  /** The number of a drawing, rope or crate in the run, or -1. */
+  #numberOf(owner) {
+    const cord = this.liveCords.get(owner);
+    return this.live.get(owner)?.index ?? (cord ? this.#run.cords.indexOf(cord) : this.#game.level.movers.indexOf(owner));
+  }
+
+  /** Close what still burns, and leave out what came after the last frame. */
+  #finishFire(run) {
+    const { fire, frames } = run;
+    for (const entry of this.liveSpots.values()) entry[3] = frames;
+    const wasSeen = ([at]) => at < frames;
+    fire.page = fire.page.filter(({ at }) => at < frames);
+    fire.hearths = fire.hearths.filter(wasSeen);
+    fire.gone = fire.gone.filter(wasSeen);
+    for (const mark of fire.marks) mark.spots = mark.spots.filter(([, , from]) => from < frames);
+    fire.marks = fire.marks.filter(({ on, i, spots }) => spots.length && (on !== 'cord' || i < run.cords.length));
+  }
+
   /** Note where all the drops of water are from time to time, while they flow. Returns true while they do. */
   #watchWater() {
     const paint = this.#game.weather?.paint;
@@ -318,6 +392,8 @@ function restingTracks(body, frames) {
   const still = { x: cm(x), y: cm(y), angle: Math.round(body.rotation() / ANGLE) };
   return Object.fromEntries(BODY_TRACKS.map((name) => [name, new Array(frames).fill(still[name])]));
 }
+
+const up = (a, b) => a - b;
 
 const saveInk = ({ id, brush, width }) => ({ ink: id, brush, width: cm(width) });
 

@@ -4,12 +4,15 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { FireArt } from '../fire/fireArt.js';
+import { INKS } from '../ink/inks.js';
 import { wear } from '../looks/worn.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE, TILT } from './format.js';
+import { FireTrack } from './fireTrack.js';
 import { Ghost } from './ghost.js';
 import { InkTrack } from './inkTrack.js';
 import { toPoints } from './shapes.js';
@@ -51,6 +54,8 @@ export class Playback {
     this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
+    this.fire = run.level.fires || run.level.paper ? new FireTrack(run, (on, i) => this.#placesOf(on, i)) : null;
+    this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.ghost = new Ghost({
       run,
       scene: this.#root,
@@ -63,6 +68,12 @@ export class Playback {
     this.pen.rotation.z = -0.62;
     this.pen.visible = false;
     this.#root.add(this.pen);
+  }
+
+  /** What fire can be on: a drawing, a rope or a crate. */
+  #placesOf(on, i) {
+    if (on === 'body') return this.ink.bodyAt(i);
+    return on === 'cord' ? this.ink.cordAt(i) : this.level.movers[i];
   }
 
   /** Put the replay on the page. */
@@ -82,19 +93,43 @@ export class Playback {
 
   /** How far the page is tipped at this moment, in radians. */
   get tilt() {
-    return this.#tiltAt(this.timeline.locate(this.time).frame);
+    return this.tiltAt(this.timeline.locate(this.time).frame);
   }
 
-  #tiltAt(frame) {
+  /** The same at a frame. */
+  tiltAt = (frame) => {
     const { tilt } = this.run;
     if (!tilt) return 0;
     const i = Math.min(Math.floor(frame), tilt.length - 1);
     const next = Math.min(i + 1, tilt.length - 1);
     return (tilt[i] + (tilt[next] - tilt[i]) * (frame - i)) * TILT;
-  }
+  };
 
   get ended() {
     return this.time >= this.duration;
+  }
+
+  /** The frame that is shown. It can lie between two. */
+  get frame() {
+    return this.#frame;
+  }
+
+  /** True while time goes on in it. */
+  get isRunning() {
+    return this.playing && !this.ended;
+  }
+
+  /** What the pen is doing, like Drawing.atWork. */
+  get atWork() {
+    const { stop } = this.isRunning ? this.timeline.locate(this.time) : {};
+    if (!stop) return null;
+    const pourer = stop.pour && (INKS[stop.pour.ink]?.fillOnly ? stop.pour.ink : 'bucket');
+    return { tool: stop.line?.brush ?? stop.paint?.ink ?? pourer, at: this.pen.position };
+  }
+
+  /** How near the weakest glue is to tearing, from 0 to 1. */
+  get strain() {
+    return this.ink.strain;
   }
 
   toggle() {
@@ -127,6 +162,9 @@ export class Playback {
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
     this.#showWeather(frame, gameDt, jumped);
+    if (jumped) this.fireArt?.reset();
+    this.fire?.show(frame, jumped);
+    this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
     else this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed), { still: Boolean(stop) });
@@ -140,6 +178,7 @@ export class Playback {
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
+    this.fireArt?.dispose();
     this.level.dispose();
     this.pen.traverse(({ geometry, material }) => {
       geometry?.dispose();
@@ -203,7 +242,7 @@ export class Playback {
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
         const now = things.map((thing) => this.#onItsWay(thing, i / count));
-        this.weather.lean(this.#tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
+        this.weather.lean(this.tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
         this.weather.update(1 / FRAME_RATE, now);
         if (this.water) this.weather.flow(1 / FRAME_RATE, now);
       }
@@ -221,7 +260,7 @@ export class Playback {
     if (!pools.length || !tilt?.slice(first, Math.floor(frame) + 1).some(Boolean)) return;
     for (const pool of pools) {
       for (let i = first; i <= frame; i++) {
-        pool.lean(this.#tiltAt(i));
+        pool.lean(this.tiltAt(i));
         pool.settle();
         pool.update(1 / FRAME_RATE);
       }
@@ -261,6 +300,7 @@ export class Playback {
 
   #openDoor(frame, realDt) {
     const { exit } = this.level;
+    this.level.checkApples(({ art }) => art.position);
     exit.update(realDt, this.ghost.position);
     const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
     if (leaving) exit.shut();

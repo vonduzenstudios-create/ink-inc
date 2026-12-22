@@ -71,6 +71,7 @@ export class Player {
     const follow = () => (this.dead ? { x: this.position.x, y: this.position.y - BODY.halfHeight } : null);
     this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b, follow });
     this.motor.events = [];
+    emit('die', { kind, x, y });
   }
 
   /** Breathe what is around the head: `gas` is how much of it is helium, from 0 to 1. Returns false once they are out of breath. */
@@ -79,6 +80,16 @@ export class Player {
     const change = gas > BREATH.thin ? -gas / BREATH.lasts : 1 / BREATH.returns;
     motor.breath = Math.min(1, Math.max(0, motor.breath + change * dt));
     return motor.breath > 0;
+  }
+
+  /** Move over with the page, still at the same speed. */
+  shift({ x, y }) {
+    const at = this.body.translation();
+    this.body.setTranslation({ x: at.x + x, y: at.y + y }, true);
+    for (const place of [this.previous, this.position]) {
+      place.x += x;
+      place.y += y;
+    }
   }
 
   /** Let time go by while the player is dead, in place of `fixedUpdate`. */
@@ -124,6 +135,7 @@ export class Player {
 
     for (const event of this.motor.events.splice(0)) {
       this.animator.handle(event);
+      emit('player', { ...event, ...feet, state: this.motor.state });
       this.addPuffs(event, feet);
     }
     this.trailPuffs(dt, feet);

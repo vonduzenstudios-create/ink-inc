@@ -149,7 +149,7 @@ export class Ground {
     const { RAPIER, world } = this.#physics;
     const { fixed, dynamic } = RAPIER.RigidBodyDesc;
     const body = world.createRigidBody((falls ? dynamic() : fixed()).setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
-    const loose = { mover: { body, steel }, color, falls };
+    const loose = { mover: { body, steel, material: steel ? 'steel' : 'stone' }, color, falls };
     this.#shape(loose, piece);
     this.#loose.push(loose);
     this.#movers.push(loose.mover);
@@ -190,6 +190,27 @@ export class Ground {
   #clearStale() {
     for (const collider of this.#stale) this.#physics.world.removeCollider(collider, true);
     this.#stale = [];
+  }
+
+  /** The area of each solid as it was printed, before anything was erased or folded. */
+  get printed() {
+    return this.#terrain.parts.map(({ whole }) => whole);
+  }
+
+  /**
+   * Fold the page, or open it again with null. Only the shape of the ground changes, at once; its
+   * artwork stays as it was printed.
+   * @param fold gives what is left of an area, in pieces
+   */
+  refold(fold) {
+    for (const part of this.#terrain.parts) {
+      const built = this.#built.get(part);
+      this.#stale.push(...built.colliders);
+      part.pieces = fold ? fold(part.whole) : [part.whole];
+      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
+    }
+    this.#clearStale();
+    this.#changed(boundsOf(this.#terrain.parts.flatMap(({ whole }) => whole)));
   }
 
   /** Put back everything that was erased. */

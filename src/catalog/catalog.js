@@ -1,4 +1,5 @@
 import '@fontsource/caveat/latin-700.css';
+import { emit } from '../core/events.js';
 import { ITEMS, itemOf, SLOTS } from '../looks/items.js';
 import { points } from '../scores/text.js';
 import { Book } from './book.js';
@@ -133,7 +134,10 @@ export class Catalog {
       delete this.#kept[item.slot];
       this.#hovered = {};
       if (this.wallet.owns(item.id)) this.wallet.toggle(item.id);
-      else if (this.wallet.buy(item.id)) keepForGood();
+      else if (this.wallet.buy(item.id)) {
+        keepForGood();
+        emit('sound', { name: 'buy' });
+      } else emit('refuse', { tool: null });
     }
     return this.update();
   }

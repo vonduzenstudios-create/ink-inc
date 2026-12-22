@@ -1,3 +1,4 @@
+import { emit } from '../core/events.js';
 import { COAT_STEP, Coats, glueUnder } from '../ink/coats.js';
 import { pathLength, resample } from '../ink/geometry.js';
 import { GlueArt, showGlue } from '../ink/glueArt.js';
@@ -9,6 +10,8 @@ const SHIVER = 0.6; // seconds that glue is seen giving way before it tears
 
 /** All of the glue in a replay. Strokes over glue that is there make it thicker, as in the game. */
 export class GlueTrack {
+  /** How near the weakest patch is to tearing, from 0 to 1. */
+  strain = 0;
   #frames;
   #timeline;
   #parent;
@@ -26,6 +29,7 @@ export class GlueTrack {
   show(time, frame, dt) {
     if (!this.#stops.length) return;
     const isShown = ({ start, paint }) => time >= start && frame < Math.max(paint.until, paint.at + 1);
+    if (dt !== Infinity) for (const [stop, { points }] of this.#patches) if (time >= stop.start && !isShown(stop)) emit('tear', points[points.length >> 1]);
     const progress = this.#stops.map((stop) => (time >= stop.start ? this.#timeline.progressOf(stop, time) : -1));
     const laid = this.#stops.map((stop, i) => `${progress[i]}${isShown(stop)}`).join();
     if (laid !== this.#laid) {
@@ -39,9 +43,12 @@ export class GlueTrack {
       const patches = [...this.#patches.values()];
       for (const patch of patches) showGlue(patch, patches);
     }
+    this.strain = 0;
     for (const [{ paint }, { art }] of this.#patches) {
       const left = paint.until < this.#frames ? (paint.until - frame) / FRAME_RATE : Infinity;
-      art.strain(Math.max(0, 1 - left / SHIVER), dt);
+      const strain = Math.max(0, 1 - left / SHIVER);
+      this.strain = Math.max(this.strain, strain);
+      art.strain(strain, dt);
     }
   }
 

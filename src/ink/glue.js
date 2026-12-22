@@ -101,6 +101,11 @@ export class Glue {
     this.#onTear = onTear;
   }
 
+  /** How near the weakest patch is to tearing, from 0 to 1. */
+  get strain() {
+    return this.patches.reduce((most, { wear }) => Math.max(most, wear), 0);
+  }
+
   press(at) {
     const { dab } = this.#ink;
     const under = glueUnder(this.patches, at, this.#ink.width);
@@ -374,7 +379,13 @@ export class Glue {
     this.#drop(patch);
     for (const stroke of this.#getStrokes()) if (stroke.glue?.has(patch)) this.stick(stroke, [...stroke.glue]);
     emit('paintGone', patch);
+    emit('tear', middleOf(patch));
     this.#onTear(patch);
+  }
+
+  /** These patches let go, as if they had torn. */
+  melt(patches) {
+    for (const patch of patches) this.#tear(patch);
   }
 
   #drop(patch) {
@@ -394,6 +405,8 @@ export class Glue {
     for (const patch of [...this.patches]) this.#drop(patch);
   }
 }
+
+const middleOf = ({ points }) => points[points.length >> 1];
 
 function inBody(body, { x, y, fx, fy, block }) {
   const cos = Math.cos(body.rotation());

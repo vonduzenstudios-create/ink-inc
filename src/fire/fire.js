@@ -1,0 +1,181 @@
+import { emit } from '../core/events.js';
+import { dist } from '../ink/geometry.js';
+import { BODY } from '../player/tuning.js';
+import { Kindling } from './kindling.js';
+import { EDGE, PaperFire } from './paperFire.js';
+
+const HEARTH_HIGH = 1; // metres that the flames of a fire on the ground reach up
+const HEARTH_HEAT = 1.8; // how quickly it burns things, in shares a second
+const PAPER_HEAT = 2.6; // the same for burning paper
+const DROWNS = 0.25; // seconds of water on it until a fire on the ground is out
+const RELIGHTS = 1; // seconds beside something burning until it is lit again
+const MELTS = 0.9; // seconds in a fire until glue lets go
+const GLUE_REACH = 0.35; // metres from glue to a burning line that melts it
+const FULL = 0.3; // how much water there has to be at a place to put out a fire
+
+const FLAME_HIGH = 0.5; // metres above something burning where its flames still hurt
+const FLAME_WIDE = 0.12; // and to the side
+const SINGED = { paper: 0.14, hearth: 0.12, drawing: 0.32 }; // seconds in a fire until the player burns
+const COOLS = 0.7; // seconds until they have recovered from nearly that
+const STILL = { x: 0, y: 0 };
+
+/**
+ * Fire in a level: `fires: [{ x, y, w }]` are fires on the ground that go on until water puts them
+ * out, and `paper` is a part of the page that burns (see paperFire.js). What is drawn, and crates,
+ * catch fire from both and from each other (kindling.js). It is drawn by fireArt.js.
+ */
+export class Fire {
+  /** How badly the player is burned, from 0 to 1. */
+  singe = 0;
+
+  constructor({ fires = [], paper = null }, { drawing, movers, getWeather, burnUp }) {
+    this.hearths = fires.map(({ x, y, w = 1 }) => ({ x, y, w, out: false, change: 0 }));
+    this.paper = paper ? new PaperFire(paper) : null;
+    this.drawing = drawing;
+    this.getWeather = getWeather;
+    this.kindling = new Kindling({
+      getStrokes: () => drawing.strokes,
+      getCords: () => drawing.cords.list,
+      crates: movers.filter(({ burns }) => burns),
+      burnAway: (paths, width) => drawing.eraseAlong(paths, width),
+      burnUp: (crate) => {
+        const { x, y } = crate.body.translation();
+        burnUp(crate);
+        emit('burnUp', { x, y });
+      },
+      onCatch: ({ x, y }) => emit('sound', { name: 'ignite', x, y }),
+      onDouse: (at) => this.#hiss(at),
+    });
+    this.#soft = new WeakMap();
+  }
+
+  #soft; // how much each patch of glue has melted, up to 1
+
+  reset() {
+    for (const hearth of this.hearths) Object.assign(hearth, { out: false, change: 0 });
+    this.paper?.reset();
+    this.kindling.reset();
+    this.#soft = new WeakMap();
+    this.singe = 0;
+  }
+
+  /** The player starts over. A page that burns by itself begins again too, and what is left of the drawings stays. */
+  startOver() {
+    this.singe = 0;
+    if (!this.paper || this.paper.wait === null) return;
+    this.paper.reset();
+    this.kindling.reset();
+  }
+
+  /** True while anything burns that can spread. */
+  get isMoving() {
+    return Boolean(this.paper?.isBurning) || this.kindling.isBurning;
+  }
+
+  /** Everything that burns, apart from the page: [{ x, y, size }]. */
+  get flames() {
+    return [
+      ...this.hearths.filter(({ out }) => !out).flatMap(flamesOf),
+      ...this.kindling.spots.filter(({ age }) => age >= 0).map(({ x, y, age, lasts }) => ({ x, y, size: sizeAt(age, lasts) })),
+    ];
+  }
+
+  /**
+   * One step, after the physics. `hasBegun` is false until the player does something, and `feet` is how
+   * high up they are.
+   */
+  update(dt, hasBegun, feet) {
+    this.#soak();
+    if (hasBegun) this.paper?.update(dt, feet);
+    if (!this.hearths.length && !this.isMoving) return;
+    const weather = this.getWeather();
+    this.kindling.update(dt, {
+      heatAt: (x, y) => this.#heatAt(x, y),
+      isWet: (x, y) => this.#isWet(x, y),
+      windAt: (x, y) => weather?.air?.at(x, y) ?? STILL,
+    });
+    const lit = this.kindling.spots.filter(({ age }) => age >= 0);
+    if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
+    for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
+    this.#melt(lit, dt);
+  }
+
+  /** Water that lies or falls on the page wets it. */
+  #soak() {
+    const { paint } = this.getWeather() ?? {};
+    if (!this.paper || !paint) return;
+    for (let i = 0; i < paint.count; i++) {
+      if (this.paper.soak(paint.x[i], paint.y[i])) this.#hiss({ x: paint.x[i], y: paint.y[i] });
+    }
+  }
+
+  #isWet(x, y) {
+    const weather = this.getWeather();
+    if (!weather) return false;
+    return (weather.paint?.fullnessAt(x, y) ?? 0) > FULL || weather.isWet({ x, y });
+  }
+
+  #heatAt(x, y) {
+    if (this.hearths.some((hearth) => !hearth.out && isOver(hearth, x, y))) return HEARTH_HEAT;
+    return (this.paper?.depthAt(x, y) ?? -1) > 0 ? PAPER_HEAT : 0;
+  }
+
+  /** Put out a fire on the ground, or light it again. */
+  #tend(hearth, lit, dt) {
+    const { x, y, w, out } = hearth;
+    const changes = out
+      ? lit.some((spot) => Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5)
+      : [-0.3, 0, 0.3].some((off) => this.#isWet(x + off * w, y + 0.15));
+    hearth.change = changes ? hearth.change + dt : 0;
+    if (hearth.change < (out ? RELIGHTS : DROWNS)) return;
+    Object.assign(hearth, { out: !out, change: 0 });
+    if (out) return;
+    for (const { x: fx, y: fy } of flamesOf(hearth)) this.#hiss({ x: fx, y: fy });
+  }
+
+  /** Glue lets go in a fire. */
+  #melt(lit, dt) {
+    const { glue } = this.drawing;
+    const gone = glue.patches.filter((patch) => {
+      const inFire = patch.points.some((p) => this.#heatAt(p.x, p.y) || lit.some((spot) => dist(spot, p) < GLUE_REACH));
+      const soft = Math.max(0, (this.#soft.get(patch) ?? 0) + (inFire ? dt : -dt) / MELTS);
+      this.#soft.set(patch, soft);
+      return soft >= 1;
+    });
+    if (gone.length) glue.melt(gone);
+  }
+
+  #hiss({ x, y }) {
+    emit('douse', { x, y });
+  }
+
+  /**
+   * Whether the player has been in a fire for too long: 0, or how bad it is. The page is the worst,
+   * and they can get away with running through what burns on a line.
+   * @param box the player's { x, y, halfWidth, halfHeight }
+   */
+  burnsPlayer({ x, y, halfWidth = BODY.halfWidth, halfHeight = BODY.halfHeight }, dt) {
+    const [low, high] = [y - halfHeight, y + halfHeight];
+    const isIn = (flame, up, wide) => Math.abs(flame.x - x) < halfWidth + wide && flame.y + up > low && flame.y < high;
+    let rate = 0;
+    if (this.kindling.spots.some((spot) => spot.age > 0.15 && isIn(spot, FLAME_HIGH, FLAME_WIDE))) rate = 1 / SINGED.drawing;
+    if (this.hearths.some((h) => !h.out && isIn(h, HEARTH_HIGH * 0.7, h.w / 2 - 0.1))) rate = 1 / SINGED.hearth;
+    if (this.paper && [low + 0.15, y, high - 0.15].some((at) => this.paper.depthAt(x, at) > EDGE * 0.35)) rate = 1 / SINGED.paper;
+    this.singe = Math.max(0, this.singe + (rate || -1 / COOLS) * dt);
+    return this.singe >= 1;
+  }
+}
+
+const isOver = ({ x, y, w }, px, py) => Math.abs(px - x) < w / 2 && py > y - 0.1 && py < y + HEARTH_HIGH;
+
+/** Where the flames of a fire on the ground come from. */
+export function flamesOf({ x, y, w }) {
+  const count = Math.max(3, Math.round(w / 0.16));
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i / (count - 1)) * 2 - 1;
+    return { x: x + t * w * 0.4, y: y + 0.4 + 0.12 * (1 - t * t), size: 0.7 + 0.5 * (1 - t * t) };
+  });
+}
+
+/** A flame grows, and dies down at the end. */
+export const sizeAt = (age, lasts) => Math.min(1, 0.35 + age * 1.6, 0.3 + Math.max(0, lasts - age));
