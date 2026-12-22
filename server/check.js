@@ -1,4 +1,5 @@
 import { BLOT, brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
+import { Terrain } from '../src/core/terrain.js';
 import { capacityOf, inkUsed } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
@@ -54,9 +55,25 @@ function checkInk({ lines, pours, blots = [], paints = [] }, level) {
   for (const { ink, brush, spent } of blots) {
     demand(dip(ink, brush).limp && spent >= BLOT.cost * 1000 - 1, 'a blot');
   }
+  checkErased(paints, level);
   // Each stroke is rounded, so using up all of the ink can come out a little over.
   const spare = lines.length + pours.length + blots.length + paints.length;
   for (const [id, sum] of Object.entries(spent)) demand(sum <= level.ink[id] * 1000 + spare, 'too much ink');
+}
+
+/** Correction fluid is paid for by the ground that it erases, so erase the same ground again. */
+function checkErased(paints, level) {
+  const { width, cost } = INKS.whiteout;
+  const strokes = paints.filter(({ ink }) => ink === 'whiteout');
+  if (!strokes.length) return;
+  const terrain = new Terrain(level);
+  for (const { points: flat, width: brush, spent } of strokes) {
+    demand(brush === Math.round(width * 100), 'a wider brush');
+    const points = Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
+    const least = terrain.sizeUnder(points, width) * cost * 1000;
+    demand(least <= spent * SLACK + 20, `a hole that takes ${least} for ${spent}`);
+    terrain.erase(points, width);
+  }
 }
 
 /** The frame by which the player has surely begun: they have moved or used ink. */

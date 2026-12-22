@@ -6,6 +6,8 @@
  *   pour  {part, ink}     no more ink is being poured into a shape
  *   paint {points, ink}   a tool has brushed ink onto the page (see `tools` in drawing.js)
  *   paintGone             the same object as in `paint`, once it is no longer on the page
+ *   ground {solids, area}   part of the level's ground was erased, or all of it is back. area is a
+ *                         box around what changed: {left, right, bottom, top}
  *   blot  {x, y, ink}     a blot has soaked into the page and is paid for
  */
 const listeners = new Map();
