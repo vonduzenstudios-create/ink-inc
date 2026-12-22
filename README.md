@@ -25,7 +25,7 @@ Pick the balloon and hold inside a closed shape to fill it with helium. The shap
 
 ## Watercolor
 
-Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm sends the player back to the start, but a splash does no harm. It is in the test area, `?playground`, and a level gets it by listing `watercolor` in its `ink`.
+Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm kills the player, but a splash does no harm. It is in the test area, `?playground`, and a level gets it by listing `watercolor` in its `ink`.
 
 ## Glue and the fine tip
 
@@ -40,9 +40,20 @@ These are only in the test area so far, `?playground`. A level gets the fine-tip
 
 Brush it over walls and ground to erase them. Letting go leaves a real hole. One unit erases one square metre, and brushing past the ground costs nothing. Whatever is no longer connected to the edge of the page or to permanent ground falls, so the top of a freestanding wall drops when it is cut through. A solid with `superglue: true` is stuck to the page, with glue showing around its edges: it can be cut, but no piece of it falls. Every wall that floats in the air needs that, and a test checks it. Fallen pieces can be cut further or erased, wherever they lie. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
 
-A hole beside or under a pond fills up: the pond runs into it as the same flowing drops that watercolor is made of, and its surface drops by what left. `src/weather/gates.js` does that.
+A hole beside or under a pond fills up, and the surface of the pond drops by what ran in. Ponds and the holes they reach are one body of water: `src/weather/pool.js` lets it flow wherever the ground is open, also through tunnels and up shafts.
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
+
+## Dying
+
+The player starts over after each death, while drawings and used ink stay. Any key press skips the rest of the animation.
+
+- **Squashed:** something heavy falls on them, or presses them against a wall. They are flattened, and their ink splatters.
+- **Rolled over:** something heavy and round rolls over them and flattens them bit by bit.
+- **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
+- **Thorns and falling off the page:** they burst into flicks of ink.
+
+Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.
 
 ## Scores
 
@@ -60,6 +71,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
+- `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
 
 ## Top 100 boards

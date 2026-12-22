@@ -88,6 +88,11 @@ export class Recorder {
     return run;
   }
 
+  /** The player died in one of the ways in src/deaths. a and b are in metres. */
+  markDeath(kind, a, b) {
+    this.#event(kind, cm(a), cm(b));
+  }
+
   /** Call after every physics step. */
   frame() {
     const run = this.#run;
@@ -107,6 +112,7 @@ export class Recorder {
       this.heard.add(event);
       this.#event(event.type, cm(event.speed ?? event.side ?? 0), cm(event.vx ?? 0));
     }
+    news ||= this.#game.state === 'hurt'; // the player is still while dying is shown
     news ||= run.events.at(-1)?.[0] === run.frames || row.some(([track, value]) => track.at(-1) !== value);
     this.quiet = news ? 0 : this.quiet + 1;
     if (this.quiet > WAIT) return;
@@ -229,7 +235,7 @@ export class Recorder {
     const strip = ([x]) => Math.floor(x / 15);
     places.sort((a, b) => strip(a) - strip(b) || a[1] - b[1]);
     const { pools } = this.#game.weather;
-    const shared = paint.gates.length > 0 && { pools: pools.map(({ volume }) => Math.round(volume * 1e4)) };
+    const shared = pools.length > 0 && { pools: pools.map(({ volume }) => Math.round(volume * 1e4)) };
     water.push({ at: this.#now, all: true, points: places.flat(), ...shared });
     return isMoving;
   }

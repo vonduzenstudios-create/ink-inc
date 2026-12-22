@@ -1,5 +1,3 @@
-import { POND } from '../weather/gates.js';
-
 const NEAR = 0.35; // metres a drop may be from where it was seen before it is put right
 
 /**
@@ -62,6 +60,6 @@ export class WaterTrack {
     }
     // From the highest number down, because the last drop takes the number of one that is removed.
     for (const i of [...free].sort((a, b) => b - a)) paint.remove(i);
-    for (const [x, y] of missing) paint.add(x, y, 0, 0, paint.gates.some((gate) => gate.reaches(paint, x, y)) ? POND : undefined);
+    for (const [x, y] of missing) paint.add(x, y);
   }
 }

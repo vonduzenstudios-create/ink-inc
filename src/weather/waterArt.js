@@ -8,7 +8,9 @@ import { CELL, isFull } from './silhouette.js';
 // spaces, such as the inside of a boat, are first marked in the stencil buffer and left out.
 const DEPTH = 4;
 const ORDER = { dry: 10, water: 11, line: 12, inside: 13 };
-const COLUMN = 0.05; // metres between points of the drawn surface
+const DRY = 0.005; // metres; a thinner layer of water isn't drawn
+const STEEP = 0.25; // metres; ground that rises more from one strip to the next is a wall
+const STEP_UP = 0.6; // metres; water that stands this much higher than next to it isn't joined to that
 const POOL_BIT = 2; // in the stencil buffer
 const LINE = 0.13;
 const INNER_LINE = 0.05;
@@ -63,7 +65,7 @@ function outsideDry(material) {
   return Object.assign(material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
 }
 
-/** Drawn outside dry spaces too, and marks where it is, so that drops in a hole beside it aren't drawn over it. */
+/** Drawn outside dry spaces too, and marks where it is, so that painted water isn't drawn over it. */
 function markPool(material) {
   return Object.assign(outsideDry(material), { stencilRef: 1 | POOL_BIT, stencilFuncMask: 1, stencilWriteMask: POOL_BIT, stencilZPass: THREE.ReplaceStencilOp });
 }
@@ -71,32 +73,24 @@ function markPool(material) {
 /** For what must not cover a pool. */
 export const outsidePools = { stencilWrite: true, stencilRef: POOL_BIT, stencilFuncMask: POOL_BIT, stencilFunc: THREE.NotEqualStencilFunc };
 
-/** One pool: the wash, and a bold line with a thin blue one under it along the surface. */
+/**
+ * All water between the ground: the wash, and a bold line with a thin blue one under it wherever it
+ * has a surface. Each open space in each sample of the ground is one narrow strip from its floor up.
+ */
 class PoolArt {
   constructor(pool, root) {
     this.pool = pool;
-    this.count = Math.ceil((pool.right - pool.x) / COLUMN) + 1;
     this.drift = { value: 0 };
-    const { count } = this;
-    const index = [];
-    for (let i = 0; i + 1 < count; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
-    const strip = (attributes) => {
-      const geometry = new THREE.BufferGeometry();
-      for (const [name, size] of Object.entries(attributes)) {
-        geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * 2 * size), size));
-      }
-      geometry.setIndex(index);
-      return geometry;
-    };
-    const add = (geometry, material, order, z) => {
-      const mesh = new THREE.Mesh(geometry, material);
+    const add = (attributes, material, order, z) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.userData.attributes = attributes;
       mesh.renderOrder = order;
       mesh.position.z = z;
       mesh.frustumCulled = false; // it changes shape all the time
       root.add(mesh);
       return mesh;
     };
-    this.body = add(strip({ position: 3, under: 1 }), markPool(new THREE.ShaderMaterial({
+    this.body = add({ position: 3, under: 1 }, markPool(new THREE.ShaderMaterial({
       ...multiply,
       uniforms: { ...washUniforms(), drift: this.drift },
       vertexShader: /* glsl */ `
@@ -118,61 +112,124 @@ class PoolArt {
     })), ORDER.water, DEPTH);
     const line = (color) => Object.assign(outsideDry(lineMaterial(color, { shimmer: 0.014 })), { transparent: true });
     const ribbon = { position: 3, along: 1, offset: 2 };
-    this.inner = add(strip(ribbon), line(CLOUD), ORDER.line, DEPTH + 0.05);
-    this.line = add(strip(ribbon), line(INK), ORDER.line, DEPTH + 0.06);
+    this.inner = add(ribbon, line(CLOUD), ORDER.line, DEPTH + 0.05);
+    this.line = add(ribbon, line(INK), ORDER.line, DEPTH + 0.06);
   }
 
   /** lips are the edges that this pool runs over into a boat: { x, y, side, width }, with a boat's opening on that side. */
   update(alpha, dt, lips) {
-    const { pool, count } = this;
-    this.drift.value += pool.current * dt;
-    const xs = [];
-    const tops = [];
-    const beds = [];
-    const lowered = []; // how far the surface is bent down
-    for (let i = 0; i < count; i++) {
-      const x = Math.min(pool.right, pool.x + i * COLUMN);
-      xs.push(x);
-      const bed = pool.floorAt(x);
-      beds.push(bed);
-      const surface = pool.surfaceAt(Math.min(x, pool.right - 1e-6), alpha);
-      let top = surface;
-      for (const lip of lips) {
-        const away = (lip.x - x) * lip.side;
-        // The other half of the opening is left alone, for the sea at the far side. It isn't drawn there.
-        if (away > -lip.width / 2 && away < RUN_UP && top > lip.y) top = lip.y + (top - lip.y) * smooth(away / RUN_UP);
-      }
-      tops.push(Math.max(top, bed));
-      lowered.push(surface - top);
-    }
-    const { position, under } = this.body.geometry.attributes;
-    for (let i = 0; i < count; i++) {
-      position.setXYZ(i * 2, xs[i], tops[i], 0);
-      position.setXYZ(i * 2 + 1, xs[i], beds[i], 0);
-      under.setX(i * 2, lowered[i]); // so that the shade below stays the same
-      under.setX(i * 2 + 1, lowered[i] + tops[i] - beds[i]);
-    }
-    position.needsUpdate = under.needsUpdate = true;
-    this.#ribbon(this.line, xs, tops, beds, LINE, 0);
-    this.#ribbon(this.inner, xs, tops, beds, INNER_LINE, INNER_GAP);
+    const { pool } = this;
+    this.drift.value += pool.stream.reduce((fastest, v) => (Math.abs(v) > Math.abs(fastest) ? v : fastest), 0) * dt;
+    const strips = this.#strips(alpha, lips);
+    this.#makeSpace(strips.length);
+    this.#fill(strips);
+    this.#ribbon(this.line, strips, LINE, 0);
+    this.#ribbon(this.inner, strips, INNER_LINE, INNER_GAP);
   }
 
-  #ribbon({ geometry }, xs, tops, beds, width, below) {
-    const { position, along, offset } = geometry.attributes;
-    for (let i = 0; i < xs.length; i++) {
-      const a = Math.max(0, i - 1);
-      const b = Math.min(xs.length - 1, i + 1);
-      const l = Math.hypot(xs[b] - xs[a], tops[b] - tops[a]) || 1;
-      // Thins out to nothing where the water meets a beach.
-      const half = (width / 2) * Math.min(1, Math.max(0, (tops[i] - beds[i] - below) / 0.12));
-      const nx = (-(tops[b] - tops[a]) / l) * half;
-      const ny = ((xs[b] - xs[a]) / l) * half;
-      for (const [k, side] of [[0, 1], [1, -1]]) {
-        position.setXYZ(i * 2 + k, xs[i] + nx * side, tops[i] - below + ny * side, 0);
-        along.setX(i * 2 + k, xs[i] - xs[0]);
-        offset.setXY(i * 2 + k, nx * side, ny * side);
+  /**
+   * Every open space that has water in it: { x, bed, top, surface, isOpen, left, right }. surface is
+   * how high the water stands without a ceiling, and left and right are the strips it goes on in.
+   */
+  #strips(alpha, lips) {
+    const { pool } = this;
+    const strips = [];
+    let last = [];
+    pool.samples.forEach((spans, k) => {
+      const x = pool.x + (k + 0.5) * pool.detail;
+      const here = [];
+      for (const { floor, ceiling, cell } of spans) {
+        if (pool.depth[cell] < DRY && pool.filled[cell] < DRY) continue;
+        const surface = pool.surfaceIn(cell, x, alpha);
+        let top = surface;
+        if (ceiling === Infinity) {
+          for (const lip of lips) {
+            const away = (lip.x - x) * lip.side;
+            // The other half of the opening is left alone, for the sea at the far side. It isn't drawn there.
+            if (away > -lip.width / 2 && away < RUN_UP && top > lip.y) top = lip.y + (top - lip.y) * smooth(away / RUN_UP);
+          }
+        }
+        top = Math.min(top, ceiling);
+        if (top <= floor) continue;
+        here.push({ x, bed: floor, top, surface, isOpen: surface < ceiling, left: null, right: null });
       }
+      for (const strip of here) {
+        const before = last.filter(({ bed, top, right }) => !right && Math.min(top, strip.top) > Math.max(bed, strip.bed) - 0.1);
+        // The surface goes on first of all, and then whatever is widest.
+        const both = ({ bed, top, isOpen }) => Math.min(top, strip.top) - Math.max(bed, strip.bed) + (isOpen && strip.isOpen ? HIGHEST : 0);
+        strip.left = before.reduce((best, each) => (!best || both(each) > both(best) ? each : best), null);
+        if (strip.left && Math.abs(strip.left.top - strip.top) > STEP_UP) strip.left = null;
+        if (strip.left) strip.left.right = strip;
+        strips.push(strip);
+      }
+      last = here;
+    });
+    return strips;
+  }
+
+  /** Make the buffers larger if there are more strips than ever before. */
+  #makeSpace(count) {
+    if (count <= (this.space ?? 0)) return;
+    this.space = Math.ceil(count * 1.3) + 200;
+    const corners = this.space * 4;
+    const index = [];
+    for (let o = 0; o < corners; o += 4) index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+    for (const mesh of [this.body, this.inner, this.line]) {
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.BufferGeometry();
+      for (const [name, size] of Object.entries(mesh.userData.attributes)) {
+        mesh.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(corners * size), size).setUsage(THREE.DynamicDrawUsage));
+      }
+      mesh.geometry.setIndex(index);
     }
+  }
+
+  #fill(strips) {
+    const { geometry } = this.body;
+    const { position, under } = geometry.attributes;
+    const half = this.pool.detail / 2;
+    strips.forEach((strip, i) => {
+      [strip.left, strip.right].forEach((next, k) => {
+        const x = strip.x + (k ? half : -half);
+        // Halfway to the next one, unless there is a wall.
+        const between = (key) => (next && Math.abs(next[key] - strip[key]) < STEEP ? (strip[key] + next[key]) / 2 : strip[key]);
+        const [top, bed, surface] = [between('top'), between('bed'), between('surface')];
+        position.setXYZ(i * 4 + k * 2, x, top, 0);
+        position.setXYZ(i * 4 + k * 2 + 1, x, bed, 0);
+        // The shade goes by the depth, also where the surface bends down or there is a ceiling.
+        under.setX(i * 4 + k * 2, surface - top);
+        under.setX(i * 4 + k * 2 + 1, surface - bed);
+      });
+    });
+    geometry.setDrawRange(0, strips.length * 6);
+    position.needsUpdate = under.needsUpdate = true;
+  }
+
+  /** A line along every stretch of surface. */
+  #ribbon({ geometry }, strips, width, below) {
+    const { position, along, offset } = geometry.attributes;
+    let count = 0;
+    const corner = (o, strip) => {
+      const a = strip.left?.isOpen ? strip.left : strip;
+      const b = strip.right?.isOpen ? strip.right : strip;
+      const l = Math.hypot(b.x - a.x, b.top - a.top) || 1;
+      // Thins out to nothing where the water meets a beach.
+      const half = (width / 2) * Math.min(1, Math.max(0, (strip.top - strip.bed - below) / 0.12));
+      const nx = a === b ? 0 : (-(b.top - a.top) / l) * half;
+      const ny = a === b ? half : ((b.x - a.x) / l) * half;
+      for (const [k, side] of [[0, 1], [1, -1]]) {
+        position.setXYZ(o + k, strip.x + nx * side, strip.top - below + ny * side, 0);
+        along.setX(o + k, strip.x - this.pool.x);
+        offset.setXY(o + k, nx * side, ny * side);
+      }
+    };
+    for (const strip of strips) {
+      if (!strip.isOpen || !strip.right?.isOpen) continue;
+      corner(count * 4, strip);
+      corner(count * 4 + 2, strip.right);
+      count++;
+    }
+    geometry.setDrawRange(0, count * 6);
     position.needsUpdate = along.needsUpdate = offset.needsUpdate = true;
   }
 }
@@ -208,7 +265,7 @@ class InsideArt {
       const x = at.x + hollow.lip.x * silhouette.cos - hollow.lip.y * silhouette.sin;
       const pool = weather.poolAt(x, at.y + hollow.spill);
       material.uniforms.edge.value = pool && isFull(hollow) ? 0 : 1;
-      material.uniforms.sunk.value = pool ? pool.surfaceAt(x, alpha) - material.uniforms.level.value : 0;
+      material.uniforms.sunk.value = pool ? pool.surfaceAt(x, at.y + hollow.spill, alpha) - material.uniforms.level.value : 0;
     }
   }
 
@@ -317,7 +374,7 @@ const smooth = (t) => {
   return k * k * (3 - 2 * k);
 };
 
-const MOST_STREAMS = 6;
+const MOST_STREAMS = 8;
 const STREAM_POINTS = 16;
 const STREAM_STEP = 0.045; // seconds of falling between two points
 const STREAM_SPEED = 1.4; // metres per second at which water goes over a lip
@@ -402,7 +459,7 @@ export class WaterArt {
   render(alpha, dt) {
     const lips = this.#lips();
     for (const pool of this.pools) pool.update(alpha, dt, lips);
-    this.streams.update(lips.filter(({ rate }) => rate > 0.03));
+    this.streams.update([...lips.filter(({ rate }) => rate > 0.03), ...this.#falls()]);
     const gone = new Set(this.#insides.keys());
     for (const shape of this.weather.shapes) {
       if (!shape.silhouette.revision) continue; // not placed in the world yet
@@ -442,6 +499,15 @@ export class WaterArt {
       }
     }
     return lips;
+  }
+
+  /** Where the pool itself falls over an edge, such as into a hole in its bank. */
+  #falls() {
+    return this.weather.pools.flatMap((pool) => pool.falls().map((fall) => ({
+      ...fall,
+      isIn: (y) => y < fall.to,
+      isWall: (x, y) => !pool.holds(x, y),
+    })));
   }
 
   reset() {
