@@ -2,6 +2,7 @@ import { BODY, MOVE } from './tuning.js';
 
 const SKIN = 0.04;
 const WALL_NORMAL = 0.9;
+const LEDGE_RISE = 0.6; // metres that the ground behind a ledge's edge may rise for the player to climb it
 export const WALKABLE = Math.cos(MOVE.maxSlope);
 
 /** Questions the player asks about the world around it. */
@@ -105,7 +106,43 @@ export class Senses {
     const over = hit.point.y + 0.06;
     if (this.ray(pos, { x: 0, y: 1 }, over - pos.y)) return null;
     if (this.ray({ x: pos.x, y: over }, { x: side, y: 0 }, Math.abs(face.point.x - pos.x))) return null;
-    return { point: { x: face.point.x, y: hit.point.y }, body: hit.body, side };
+    const ledge = { point: { x: face.point.x, y: hit.point.y }, body: hit.body, side };
+    // A nick in a rough wall is no ledge: there the wall goes on right behind it.
+    const behind = { x: pos.x, y: hit.point.y + 0.3 };
+    const wall = this.ray(behind, { x: side, y: 0 }, Math.abs(face.point.x - pos.x) + BODY.halfWidth * 2);
+    return wall && !this.footing(pos, ledge) ? null : ledge;
+  }
+
+  /**
+   * Where the middle of the body ends up when the player climbs a ledge from `pos`, or null if there
+   * is no room. The ground behind a rough edge can rise a little further, or be bumpy. `out` is how
+   * far they have to lean back on their way up, because the edge sticks out over them.
+   */
+  footing(pos, { point, side }) {
+    const flat = { x: point.x + side * (BODY.halfWidth + 0.05), y: point.y + BODY.halfHeight + 0.04 };
+    if (this.isFree(flat)) return { ...flat, out: this.wayUp(pos, flat, side) ?? 0 };
+    for (const inward of [0.05, 0.2, 0.35, 0.5]) {
+      const above = { x: point.x + side * (BODY.halfWidth + inward), y: flat.y + LEDGE_RISE };
+      if (!this.isFree(above)) continue;
+      const landing = this.cast(this.full, above, { x: 0, y: -1 }, LEDGE_RISE + 0.1);
+      if (!landing || landing.normal.y < WALKABLE) continue;
+      const stand = { x: above.x, y: above.y - landing.distance + 0.03 };
+      const out = this.wayUp(pos, stand, side);
+      if (out !== null) return { ...stand, out };
+    }
+    return null;
+  }
+
+  /** How far back the body has to lean to go straight up and then over to `stand`, or null. */
+  wayUp(pos, stand, side) {
+    const clear = (from, dir, distance) => !this.cast(this.clear, from, dir, distance);
+    for (const out of [0, 0.1, 0.2, 0.3, 0.4, 0.5]) {
+      const from = { x: pos.x - side * out, y: pos.y };
+      if (out && !clear(pos, { x: -side, y: 0 }, out)) return null;
+      const top = { x: from.x, y: stand.y };
+      if (clear(from, { x: 0, y: 1 }, stand.y - pos.y) && clear(top, { x: side, y: 0 }, Math.abs(stand.x - top.x))) return out;
+    }
+    return null;
   }
 
   /** The height of a small step just ahead that the player can walk up. */
