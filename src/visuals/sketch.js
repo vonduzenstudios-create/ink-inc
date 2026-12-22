@@ -46,7 +46,6 @@ export class Sketch {
       if (uniforms.soak) {
         job.kind = 'soak';
         uniforms.soak.value = 0;
-        mesh.visible = false;
         mesh.geometry.boundingBox.getSize(at);
         job.begin = (at.x > view.width ? DELAY : job.begin) + 0.6;
       } else if (path && path.length > 1.2 && users.get(mesh.material) === 1) {
@@ -65,8 +64,8 @@ export class Sketch {
         else if (path.length > (this.#lead?.path.length ?? view.width)) this.#lead = job;
       } else {
         job.kind = 'pop';
-        mesh.visible = false;
       }
+      mesh.visible = false;
       this.#jobs.push(job);
     });
     this.#age = 0;
@@ -93,13 +92,13 @@ export class Sketch {
   }
 
   #advance(job, t) {
+    job.mesh.visible = true;
     if (job.kind === 'line') {
       const { drawn, length } = job.uniforms;
       drawn.value = distanceAt(job, t);
       if (drawn.value < length.value) return false;
     } else if (job.kind === 'soak') {
       const k = Math.min(1, t / SOAK);
-      job.mesh.visible = true;
       job.uniforms.soak.value = 1 - (1 - k) ** 2;
       if (k < 1) return false;
     }
