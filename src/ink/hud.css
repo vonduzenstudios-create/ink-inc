@@ -103,10 +103,6 @@
   color: #d23b2e;
 }
 
-.ink-hud .ink-all.refused {
-  animation: ink-refused 0.35s;
-}
-
 .ink-hud .glass,
 .ink-hud .cap {
   fill: none;

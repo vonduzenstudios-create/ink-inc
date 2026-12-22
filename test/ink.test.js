@@ -104,6 +104,21 @@ test('weight comes from the amount of ink, in a line or poured into a loop', asy
   assert.ok(Math.abs(body.localCom().x) < 0.02, 'balanced again');
 });
 
+test('a shape holds one kind of ink', async () => {
+  const physics = await worldWithFloor();
+  const { body, fill, ...rest } = createStroke(physics, shapeStroke(ellipse(5, 5, 1, 1)));
+  const helium = dip('helium');
+  const hollow = body.mass();
+  assert.ok(fill.takes(ink) && fill.takes(helium));
+  assert.equal(fill.lift, null);
+  fill.pourAt({ x: 0, y: 0 }, helium);
+  fill.pour(fill.areaLeft / 2);
+  assert.ok(fill.takes(helium) && !fill.takes(ink));
+  updateMass({ body, fill, ...rest });
+  assert.ok(body.mass() < hollow + 2, 'helium weighs next to nothing');
+  assert.ok(Math.abs(fill.lift.kg - (fill.area / 2) * helium.lift) < 0.5, `${fill.lift.kg}`);
+});
+
 test('a loop drawn around something is a cage', async () => {
   const physics = await worldWithFloor();
   const { RAPIER, world } = physics;

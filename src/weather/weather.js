@@ -14,6 +14,7 @@ const FEEL_LOSS = 1.65; // and how much faster it would be there on a finer grid
 
 const RISE = 5; // metres per second at which helium with nothing to carry stops speeding up
 const DRIFT = 40; // the same sideways: how fast the air would have to go by to push as hard as helium lifts
+const FEEL_GAS = 0.6; // metres outside a balloon at which the wind that carries it is measured
 const THIN = 4; // metres below the top of the page where helium starts to lift less
 
 const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
@@ -223,12 +224,20 @@ export class Weather {
     const [rx, ry] = [at.x - pose.x, at.y - pose.y];
     const newtons = kg * this.gravity;
     push.force(rx, ry, 0, newtons * Math.min(1, Math.max(0, (this.top - at.y) / THIN)), owner);
-    const wind = this.air?.at(at.x, at.y) ?? STILL;
+    const wind = this.#windPast(at, spread * Math.SQRT2 + FEEL_GAS);
     for (const side of [-spread, spread]) {
       push.drag(rx + side, ry, 0, 1, newtons / RISE / 2, wind.x, wind.y, owner);
       push.drag(rx, ry + side, 1, 0, newtons / DRIFT / 2, wind.x, wind.y, owner);
     }
     this.#afloat.add(push.body.handle);
+  }
+
+  /** The wind that blows past something: the air inside it is still, so look above and below it. */
+  #windPast({ x, y }, reach) {
+    if (!this.air) return STILL;
+    const above = this.air.at(x, y + reach);
+    const below = this.air.at(x, y - reach);
+    return { x: (above.x + below.x) / 2, y: (above.y + below.y) / 2 };
   }
 
   /** Water inside already counts as part of the body's weight. This tells which parts it rests on. */
