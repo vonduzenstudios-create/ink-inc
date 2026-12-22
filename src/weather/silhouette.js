@@ -1,4 +1,4 @@
-import { dist, distToSegment, resample } from '../ink/geometry.js';
+import { containsPoint, dist, distToSegment, resample } from '../ink/geometry.js';
 
 export const CELL = 0.08; // metres; finer than the thinnest brush, so every line is watertight
 const FACET = 0.25; // metres between the places where water and air push on an outline
@@ -28,8 +28,9 @@ export class Silhouette {
   /**
    * @param outlines [{ points, closed, width, owners }], where owners lists, for each piece
    * between two points, which part of a bending object it belongs to
+   * @param solid true if the outlines go around something solid, whatever their width
    */
-  constructor(outlines) {
+  constructor(outlines, solid = false) {
     const all = outlines.flatMap(({ points }) => points);
     const pad = Math.max(...outlines.map(({ width }) => width / 2)) + CELL * 2;
     this.left = Math.min(...all.map((p) => p.x)) - pad;
@@ -40,7 +41,10 @@ export class Silhouette {
     this.kind = new Uint8Array(count);
     this.owner = new Int32Array(count).fill(-1);
     this.hollowOf = new Int16Array(count).fill(-1);
-    for (const outline of outlines) this.#drawWalls(outline);
+    for (const outline of outlines) {
+      if (solid) this.#fillIn(outline);
+      else this.#drawWalls(outline);
+    }
     this.#spreadOwners();
     this.#seal();
     this.solid = []; // cells that never let water in
@@ -160,6 +164,14 @@ export class Silhouette {
     return [open(front), open(back)];
   }
 
+  #fillIn({ points }) {
+    for (let cell = 0; cell < this.kind.length; cell++) {
+      if (!containsPoint(points, { x: this.xOf(cell), y: this.yOf(cell) })) continue;
+      this.kind[cell] = WALL;
+      this.owner[cell] = 0;
+    }
+  }
+
   #drawWalls({ points, closed, width, owners }) {
     const r = width / 2;
     const n = points.length;
@@ -244,7 +256,7 @@ export class Silhouette {
         x, y, nx, ny, length, half,
         front: this.cellAt(x + nx * out, y + ny * out),
         back: this.cellAt(x - nx * out, y - ny * out),
-        owner: this.owner[this.cellAt(x, y)],
+        owner: Math.max(0, this.owner[this.cellAt(x, y)]),
         wet: null,
       });
     }

@@ -51,9 +51,22 @@ export function drawnThing(stroke) {
   };
 }
 
+const EMPTY = { area: 0, centre: { x: 0, y: 0 }, inertia: 0, density: 0 };
+
 /** Something solid that belongs to the level: { body, outline, art }, with the outline around its body. */
 export function levelThing({ body, outline, art }) {
-  return { ...levelScenery({ outline, art }), key: body.handle, pose: poseOf(body), body };
+  return {
+    ...levelScenery({ outline, art }),
+    key: body.handle,
+    pose: poseOf(body),
+    body,
+    // Water in a dent of a piece of land.
+    onCargo(cargo) {
+      const { area, centre, inertia, density } = cargo ?? EMPTY;
+      body.setAdditionalMassProperties(area * density, centre, inertia * density, true);
+      body.recomputeMassPropertiesFromColliders();
+    },
+  };
 }
 
 /** The same in a recording, where only its artwork moves. */

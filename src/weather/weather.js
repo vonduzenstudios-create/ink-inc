@@ -8,6 +8,7 @@ import { CELL, Silhouette } from './silhouette.js';
 const WATER_FRONT = 1.1; // on a side that moves into the water
 const WATER_BACK = 0.4; // and the pull on a side that moves away from it
 const WATER_RUB = 0.11; // along the outline, which lets a turning loop paddle itself along
+const WATER_CALMS = 0.7; // metres per second of extra drag up and down, so that things stop bobbing and rolling
 const AIR_FRONT = 1.3;
 const AIR_BACK = 0.7;
 const AIR_RUB = 0.02;
@@ -19,6 +20,9 @@ const DRIFT = 40; // the same sideways: how fast the air would have to go by to 
 const FEEL_GAS = 0.6; // metres outside a balloon at which the wind that carries it is measured
 const THIN = 4; // metres below the top of the page where helium starts to lift less
 
+const SQUEEZED = { land: 1, ink: 4 }; // times what it could carry that water has to push with to count as squeezed
+const PAINT_CALMS = 6; // share of its speed per second that land loses among drops
+const FLUNG = 0.3; // metres per second that squeezed drops can speed something up to
 const WATER_HOLDS = 0.3; // share of a body's weight that painted water must hold up for it to count as floating
 const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
 const SPLASH_SPEED = 1.6; // metres per second at which something hits the water hard enough to splash
@@ -173,11 +177,11 @@ export class Weather {
     const old = this.#shapes;
     this.#shapes = new Map();
     for (const object of objects) {
-      const shape = old.get(object.key) ?? { silhouette: new Silhouette(object.outlines()), bent: object.shape, laden: false };
+      const shape = old.get(object.key) ?? { silhouette: new Silhouette(object.outlines(), object.solid), bent: object.shape, laden: false };
       old.delete(object.key);
       if (shape.bent !== object.shape) {
         const before = shape.silhouette;
-        shape.silhouette = new Silhouette(object.outlines());
+        shape.silhouette = new Silhouette(object.outlines(), object.solid);
         shape.bent = object.shape;
         this.#give(object.pose.x, shape.silhouette.replace(before));
         shape.sides = undefined;
@@ -225,11 +229,44 @@ export class Weather {
     this.#rub(shape, pool, push);
     if (body) for (const lift of object.lifts ?? []) this.#lift(pose, lift, push);
     if (silhouette.water) this.#carry(shape, push);
-    for (const each of this.paint?.pushesOn(object.key) ?? []) push.add(each);
+    for (const each of this.#pushesOfPaint(shape, dt)) push.add(each);
+    if (body && object.solid && push.painted > 0) this.#steady(body, silhouette.reach / 2, push);
     if (body && this.paint && push.painted > WATER_HOLDS * body.mass() * this.gravity) this.#afloat.add(body.handle);
     if (!body) return;
     const loads = push.apply(dt);
     object.onLoad?.(loads);
+  }
+
+  /**
+   * What drops of water do to an object. Drops that are crushed between it and the ground push
+   * back far too hard. That may stop the object, but not fling it away. Only as much as water
+   * could carry goes on pushing it once it moves.
+   */
+  #pushesOfPaint({ silhouette, object: { key, body, solid } }, dt) {
+    const pushes = this.paint?.pushesOn(key) ?? [];
+    if (!pushes.length || !body) return pushes;
+    const cells = silhouette.hollows.reduce((sum, hollow) => sum + hollow.cells.length, silhouette.solid.length);
+    const mass = body.mass();
+    const most = Math.max(cells * CELL ** 2 * WATER_DENSITY, mass) * this.gravity * (solid ? SQUEEZED.land : SQUEEZED.ink);
+    const { x: vx, y: vy } = body.linvel();
+    const fx = pushes.reduce((sum, push) => sum + push.fx, 0);
+    const fy = pushes.reduce((sum, push) => sum + push.fy, 0);
+    const shareOf = (force, speed) => (force > most ? Math.min(1, (most + (mass * Math.max(0, FLUNG - speed)) / dt) / force) : 1);
+    // A bucket can hold more than its own weight, so there is no limit downward.
+    const share = Math.min(shareOf(Math.abs(fx), vx * Math.sign(fx)), shareOf(fy, vy));
+    if (share === 1) return pushes;
+    return pushes.map((push) => ({ ...push, fx: push.fx * share, fy: push.fy * share, torque: push.torque * share }));
+  }
+
+  /** Land that lies among drops trembles from their many small knocks. Real water would dampen that. */
+  #steady(body, half, push) {
+    const mass = body.mass();
+    const under = Math.min(1, push.painted / (mass * this.gravity) / WATER_HOLDS);
+    const c = (mass * PAINT_CALMS * under) / 2;
+    for (const side of [-half, half]) {
+      push.drag(push.cx + side, push.cy, 0, 1, c, 0, 0, 0);
+      push.drag(push.cx, push.cy + side, 1, 0, c, 0, 0, 0);
+    }
   }
 
   /** Water comes in over the lowest edge of a hollow that is under the surface. */
@@ -334,7 +371,10 @@ export class Weather {
         const share = pushOn(into, front, back, WATER_FRONT, WATER_BACK);
         const c = (WATER_DENSITY * facet.length) / 2;
         push.drag(rx, ry, nx, ny, c * share * Math.abs(into), flowing, 0, facet.owner);
-        if (front || back) push.drag(rx, ry, -ny, nx, c * WATER_RUB * (Math.abs(along) + 0.2), flowing, 0, facet.owner);
+        if (front || back) {
+          push.drag(rx, ry, -ny, nx, c * WATER_RUB * (Math.abs(along) + 0.2), flowing, 0, facet.owner);
+          push.drag(rx, ry, 0, 1, c * WATER_CALMS * Math.abs(ny), 0, 0, facet.owner);
+        }
         if (facet.wet === false && Math.abs(into) > SPLASH_SPEED) this.#splash(pool, x, surface, Math.abs(into), facet.length, shape);
       } else if (air) {
         const wind = this.#windOn(x, y, nx, ny, across);
