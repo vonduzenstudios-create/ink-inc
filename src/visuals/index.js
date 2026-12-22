@@ -3,6 +3,7 @@ import { INK } from '../art/palette.js';
 import { on } from '../core/events.js';
 import { Doodles } from './doodles.js';
 import { Knocks } from './knocks.js';
+import { PageTurn } from './pageTurn.js';
 import { Sketch } from './sketch.js';
 import { Splats } from './splats.js';
 
@@ -31,6 +32,7 @@ export class Visuals {
     this.splats = new Splats();
     view.scene.add(this.splats.root);
     this.knocks = new Knocks();
+    this.page = new PageTurn(view);
     on('land', (e) => this.#onLand(e));
     on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
@@ -48,6 +50,17 @@ export class Visuals {
     this.sketch.start(level.root, { x, y, width: this.#view.width, height: this.#view.height });
   }
 
+  /**
+   * Turn to another level. swap() must replace the old level with the new one before it returns.
+   * Resolves once the old page is off the screen.
+   */
+  turnPage(swap) {
+    const turned = this.page.start();
+    swap();
+    this.sketch.hold(0.7); // so the pen isn't drawing underneath the old page
+    return turned;
+  }
+
   fixedUpdate() {
     this.knocks.watch(this.#getPlayer().body, ({ x, y, speed }) => {
       this.knocks.spread(x, y, Math.min(1.2, speed / 11));
@@ -61,6 +74,7 @@ export class Visuals {
     page.drain.value += (drain - page.drain.value) * (1 - Math.exp(-realDt * 9));
     this.knocks.update(dt);
     this.splats.update(dt);
+    this.page.update(realDt);
     this.sketch.update(realDt);
     this.doodles.update(dt, this.#getPlayer().position);
   }

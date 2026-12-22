@@ -22,6 +22,11 @@ export class Sketch {
     return this.#jobs.length > 0;
   }
 
+  /** Leave the page blank for a while longer. */
+  hold(seconds) {
+    this.#age = -seconds;
+  }
+
   /** Blank everything under a root, then draw it in. view is {x, y, width, height}. */
   start(root, view) {
     this.finish();
