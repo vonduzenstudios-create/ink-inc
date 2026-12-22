@@ -7,7 +7,6 @@ import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_R
 
 const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
 const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
-const MAX_BLOT = 20; // metres; a full shape's ink is spread far past its edges
 
 const cm = (metres) => Math.round(metres * 100);
 
@@ -261,16 +260,16 @@ export class Recorder {
     this.quiet = 0;
   }
 
-  #onPour({ part, ink }) {
+  #onPour({ part, ink, at: spot }) {
     if (!this.#run) return;
     const spent = this.#charge(ink);
     if (!spent) return;
     const [, saved] = [...this.live].find(([stroke]) => stroke.parts.includes(part)) ?? [];
     const { ink: id, brush } = saveInk(ink);
     const at = this.#now;
-    const blots = saveBlots(part);
+    const blots = [cm(spot.x), cm(spot.y), 0];
     const place = saved ? { body: saved.index, part: saved.body.parts.findIndex((p) => p.source === part) } : { body: -1, part: 0 };
-    this.#run.pours.push({ at, ...place, blots, ink: id, brush, spent });
+    this.#run.pours.push({ at, ...place, blots, full: saveShare(part), ink: id, brush, spent });
     this.quiet = 0;
   }
 
@@ -296,14 +295,14 @@ const saveInk = ({ id, brush, width }) => ({ ink: id, brush, width: cm(width) })
 
 const savePoints = (points) => simplify(points, DETAIL).flatMap(({ x, y }) => [cm(x), cm(y)]);
 
-const saveBlots = ({ fill }) => (fill?.blots ?? []).flatMap(({ x, y, r }) => [cm(x), cm(y), cm(Math.min(r, MAX_BLOT))]);
+const saveShare = ({ fill }) => (fill?.ink ? Math.round(fill.share * 1000) : 0);
 
 function savePart(part) {
   const { closed, points, ink } = part;
   const half = points.length >> 1;
   // A loop is simplified in two halves, because its ends are the same place.
   const outline = closed ? [...savePoints(points.slice(0, half)), ...savePoints(points.slice(half))] : savePoints(points);
-  const saved = { ...saveInk(ink), closed, points: outline, blots: saveBlots(part), fill: part.fill?.ink?.id ?? ink.id };
+  const saved = { ...saveInk(ink), closed, points: outline, blots: [], full: saveShare(part), fill: part.fill?.ink?.id ?? ink.id };
   Object.defineProperty(saved, 'source', { value: part }); // hidden, so it isn't saved
   return saved;
 }
