@@ -235,7 +235,7 @@ export class Recorder {
     const strip = ([x]) => Math.floor(x / 15);
     places.sort((a, b) => strip(a) - strip(b) || a[1] - b[1]);
     const { pools } = this.#game.weather;
-    const shared = paint.gates.length > 0 && { pools: pools.map(({ volume }) => Math.round(volume * 1e4)) };
+    const shared = pools.length > 0 && { pools: pools.map(({ volume }) => Math.round(volume * 1e4)) };
     water.push({ at: this.#now, all: true, points: places.flat(), ...shared });
     return isMoving;
   }

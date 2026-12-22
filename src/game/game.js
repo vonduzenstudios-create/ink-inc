@@ -282,7 +282,7 @@ export class Game {
     const feet = this.#feet;
     const rim = this.drawing.rimAround(this.player.motor.box);
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
-      this.weather.splashAt(feet.x, Math.max(3, -this.player.motor.velocity.y));
+      this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
       this.#drown();
       return;
     }

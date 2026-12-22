@@ -40,7 +40,7 @@ These are only in the test area so far, `?playground`. A level gets the fine-tip
 
 Brush it over walls and ground to erase them. Letting go leaves a real hole. One unit erases one square metre, and brushing past the ground costs nothing. Whatever is no longer connected to the edge of the page or to permanent ground falls, so the top of a freestanding wall drops when it is cut through. A solid with `superglue: true` is stuck to the page, with glue showing around its edges: it can be cut, but no piece of it falls. Every wall that floats in the air needs that, and a test checks it. Fallen pieces can be cut further or erased, wherever they lie. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
 
-A hole beside or under a pond fills up: the pond runs into it as the same flowing drops that watercolor is made of, and its surface drops by what left. `src/weather/gates.js` does that.
+A hole beside or under a pond fills up, and the surface of the pond drops by what ran in. Ponds and the holes they reach are one body of water: `src/weather/pool.js` lets it flow wherever the ground is open, also through tunnels and up shafts.
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 

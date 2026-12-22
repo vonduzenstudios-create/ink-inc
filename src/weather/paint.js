@@ -58,14 +58,11 @@ export class Paint {
   /** Where drops were one step earlier, for drawing in between. */
   beforeX = new Float64Array(MOST_DROPS);
   beforeY = new Float64Array(MOST_DROPS);
-  /** Which pigment each carries, from 0 to 1, or POND from gates.js for water out of a pool. Only for show. */
+  /** Which pigment each carries, from 0 to 1. Only for show. */
   tint = new Float64Array(MOST_DROPS);
 
   /** Drops of a stroke that is still being painted: { x, y, tint }. They hang there until letGo(). */
   hanging = [];
-
-  /** Where pools border on holes that drops can be in, see gates.js. */
-  gates = [];
 
   #fromX = new Float64Array(MOST_DROPS);
   #fromY = new Float64Array(MOST_DROPS);
@@ -118,20 +115,6 @@ export class Paint {
     return true;
   }
 
-  get isFull() {
-    return this.count + this.hanging.length >= MOST_DROPS;
-  }
-
-  /** The drop nearest to a place, or -1 if there is none within reach. */
-  nearest(x, y, reach) {
-    let best = -1;
-    for (let i = 0; i < this.count; i++) {
-      const d = Math.hypot(this.x[i] - x, this.y[i] - y);
-      if (d < reach) [best, reach] = [i, d];
-    }
-    return best;
-  }
-
   /** Add a drop that hangs in place. Returns false if there are too many already. */
   hang(x, y, tint) {
     if (this.count + this.hanging.length >= MOST_DROPS) return false;
@@ -166,21 +149,6 @@ export class Paint {
       if (shell.touches(lx, ly, RADIUS) || (solid && solid.some((points) => containsPoint(points, { x: lx, y: ly })))) return false;
     }
     return true;
-  }
-
-  /** True if a line, crate or loose piece of land is within this many metres. */
-  isBeside(x, y, reach) {
-    for (const { shell, to } of this.#shells.values()) {
-      const cos = Math.cos(to.angle);
-      const sin = Math.sin(to.angle);
-      if (shell.touches((x - to.x) * cos + (y - to.y) * sin, (y - to.y) * cos - (x - to.x) * sin, reach)) return true;
-    }
-    return false;
-  }
-
-  /** True if a drop fits between the ground here, whatever else there is. */
-  isFree(x, y) {
-    return !this.ground.touches(x, y, RADIUS * 0.7) && !this.isInGround(x, y);
   }
 
   /** True if there is already a drop here. */
@@ -454,15 +422,6 @@ export class Paint {
         sum.jy += jy;
         sum.turn += (nx - is.x) * jy - (ny - is.y) * jx;
         it.touching++;
-      }
-    }
-    // Drops in a hole can't push back the pool that filled it.
-    for (const { x: at, side, low, top } of this.gates) {
-      for (let i = 0; i < count; i++) {
-        if (!((x[i] - at) * side < RADIUS && (fromX[i] - at) * side > 0 && y[i] < top && y[i] > low - DROP)) continue;
-        x[i] = at + side * RADIUS;
-        // In the corner between the two, the ground would throw it out on its other side.
-        if (this.ground.touches(x[i], y[i], 0.01) || this.isInGround(x[i], y[i])) [x[i], y[i]] = [fromX[i], fromY[i]];
       }
     }
     // The ground comes last, because nothing may push water into it.

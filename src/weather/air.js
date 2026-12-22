@@ -192,7 +192,7 @@ export class Air {
     const open = new Float32Array(cols * rows).fill(1);
     for (let i = 0; i < open.length; i++) {
       const p = this.#place(i, cols, dx, dy);
-      const wet = pools.some((pool) => p.x > pool.x && p.x < pool.right && p.y < pool.level);
+      const wet = pools.some((pool) => pool.isPond(p.x, p.y));
       if (wet || solids.some(({ points }) => containsPoint(points, p))) open[i] = 0;
     }
     return open;
