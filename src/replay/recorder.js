@@ -3,7 +3,7 @@ import { moveBy } from '../ink/bend.js';
 import { simplify } from '../ink/geometry.js';
 import { pieceAt } from '../ink/parts.js';
 import { BODY } from '../player/tuning.js';
-import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION, WATER_STEP } from './format.js';
+import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, TILT, VERSION, WATER_STEP } from './format.js';
 
 const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
 const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
@@ -39,6 +39,7 @@ export class Recorder {
       ticks: 0,
       exit: 0,
       player: emptyTracks([...PLAYER_TRACKS, 'breath']),
+      tilt: [],
       movers: this.#game.level.movers.map(() => emptyTracks(BODY_TRACKS)),
       bodies: [],
       lines: [],
@@ -85,6 +86,7 @@ export class Recorder {
     run.water = run.water.filter(({ at }) => at < run.frames);
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
+    if (run.tilt.every((angle) => !angle)) delete run.tilt;
     if (run.player.breath.every((share) => share === 100)) delete run.player.breath;
     return run;
   }
@@ -104,6 +106,7 @@ export class Recorder {
     news = this.#watchCords(row) || news;
     news = this.#watchWater() || news;
     this.#readPlayer(row);
+    row.push([run.tilt, Math.round((this.#game.tilt?.angle ?? 0) / TILT)]);
     this.#game.level.movers.forEach(({ body }, i) => {
       run.movers[i] ??= restingTracks(body, run.frames);
       readBody(run.movers[i], body, row);
