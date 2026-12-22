@@ -1,6 +1,9 @@
+import { dist } from './geometry.js';
+
 const PASSES = 3; // how often each small step is corrected
 const SMALL_STEPS = 3; // in one step of the game
 const CALM = 0.45; // how quickly a swinging line comes to rest by itself, per second
+const HELD_BY = 500; // kg, so that a rope that isn't meant to slide over a corner stays on it
 const CALM_LOADED = 0.08; // the same for whatever hangs on it
 
 /**
@@ -10,6 +13,9 @@ const CALM_LOADED = 0.08; // the same for whatever hangs on it
  * them one after another, as jointed bodies in the physics engine do, lets a light rope stretch
  * and collapse under someone as heavy as the player. Here a load is simply extra weight on the
  * points it hangs from, and what an end is tied to takes part with its own weight.
+ *
+ * A piece can run around corners of the ground. It then pulls each of its points towards the corner
+ * next to that, and slides over them like over a pulley.
  */
 export class Chain {
   /**
@@ -47,9 +53,12 @@ export class Chain {
    *   give is how easily it moves in a direction (0 for something fixed, otherwise 1 / kg)
    * @param load something that hangs on it: { s, mass, push }, where push speeds it up sideways
    * @param flow(x, y) the air or water there: { x, y, thickness, lift }
+   * @param around(a, b) the corners that a piece from a to b runs around, in order
+   * @param slides whether it can slide over those corners
+   * @param calm how quickly it comes to rest by itself, per second
    * @returns the push that each end gave to what it is tied to, in newton seconds
    */
-  step(dt, { ends, load = null, gravity, flow }) {
+  step(dt, { ends, load = null, gravity, flow, around = () => [], slides = true, calm = CALM }) {
     const { nodes, mass, spacing } = this;
     const count = nodes.length;
     const pieces = count - 1;
@@ -67,13 +76,24 @@ export class Chain {
       ease[i] = 1 / (mass + extra[i]);
       ease[i + 1] = 1 / (mass + extra[i + 1]);
     }
+    // The point next to a corner holds the rest.
+    const stuck = new Set();
+    if (!slides) {
+      for (let i = 0; i < pieces; i++) {
+        const [corner] = around(nodes[i], nodes[i + 1]);
+        if (corner) stuck.add(dist(nodes[i], corner) < dist(nodes[i + 1], corner) ? i : i + 1);
+      }
+      for (const i of stuck) ease[i] = 1 / HELD_BY;
+    }
     const flows = nodes.map(({ x, y }) => flow(x, y));
     for (const i of [0, pieces]) {
       const end = tied(i);
       if (end) Object.assign(nodes[i], { x: end.x, y: end.y, vx: end.vx, vy: end.vy });
     }
 
+    // The direction of each piece where it leaves its first point, and where it gets to its second.
     const n = Array.from({ length: pieces }, () => ({ x: 0, y: 0 }));
+    const m = Array.from({ length: pieces }, () => ({ x: 0, y: 0 }));
     const total = new Float64Array(pieces);
     const diagonal = new Float64Array(pieces);
     const beside = new Float64Array(pieces);
@@ -86,16 +106,17 @@ export class Chain {
         if (end) {
           p.vx += end.gravity.x * h;
           p.vy += end.gravity.y * h;
-        } else {
+        } else if (stuck.has(i)) p.vx = p.vy = 0;
+        else {
           const { x, y, thickness, lift } = flows[i];
           const share = (extra[i] / (mass + extra[i])) || 0;
           const weight = 1 - lift * (1 - share);
           p.vx += gravity.x * weight * h;
           p.vy += gravity.y * weight * h;
           p.vx += (load?.push ?? 0) * share * h;
-          const calm = 1 - (CALM * (1 - share) + CALM_LOADED * share) * h;
-          p.vx *= calm;
-          p.vy *= calm;
+          const slower = 1 - (calm * (1 - share) + CALM_LOADED * share) * h;
+          p.vx *= slower;
+          p.vy *= slower;
           const drag = 1 - Math.exp(-thickness * Math.hypot(x - p.vx, y - p.vy) * (1 - share) * h);
           p.vx += (x - p.vx) * drag;
           p.vy += (y - p.vy) * drag;
@@ -106,14 +127,17 @@ export class Chain {
         p.y += p.vy * h;
       });
 
+      const corners = Array.from({ length: pieces }, (_, i) => around(nodes[i], nodes[i + 1]));
       total.fill(0);
       for (let pass = 0; pass < PASSES; pass++) {
         for (let i = 0; i < pieces; i++) {
-          const dx = nodes[i + 1].x - nodes[i].x;
-          const dy = nodes[i + 1].y - nodes[i].y;
-          const length = Math.hypot(dx, dy) || 1e-9;
-          n[i].x = dx / length;
-          n[i].y = dy / length;
+          const [a, b] = [nodes[i], nodes[i + 1]];
+          const [first, last] = [corners[i][0] ?? b, corners[i].at(-1) ?? a];
+          let length = aim(n[i], a, first);
+          if (corners[i].length) {
+            for (let k = 1; k < corners[i].length; k++) length += dist(corners[i][k - 1], corners[i][k]);
+            length += aim(m[i], last, b);
+          } else Object.assign(m[i], n[i]);
           change[i] = length - spacing; // too long by this much
         }
         const easeOf = (i, along) => tied(i)?.give(along.x, along.y) ?? ease[i];
@@ -125,22 +149,22 @@ export class Chain {
             if (i) beside[i - 1] = 0;
             continue;
           }
-          diagonal[i] = easeOf(i, n[i]) + easeOf(i + 1, n[i]) + give;
+          diagonal[i] = easeOf(i, n[i]) + easeOf(i + 1, m[i]) + give;
           change[i] -= give * total[i];
-          beside[i] = i + 1 < pieces ? -ease[i + 1] * (n[i].x * n[i + 1].x + n[i].y * n[i + 1].y) : 0;
+          beside[i] = i + 1 < pieces ? -ease[i + 1] * (m[i].x * n[i + 1].x + m[i].y * n[i + 1].y) : 0;
         }
         solve(diagonal, beside, change);
         for (let i = 0; i < pieces; i++) {
           const pull = Math.max(change[i], -total[i]); // a line can pull, but not push
           total[i] += pull;
           const a = easeOf(i, n[i]) * pull;
-          const b = easeOf(i + 1, n[i]) * pull;
+          const b = easeOf(i + 1, m[i]) * pull;
           nodes[i].x += n[i].x * a;
           nodes[i].y += n[i].y * a;
-          nodes[i + 1].x -= n[i].x * b;
-          nodes[i + 1].y -= n[i].y * b;
+          nodes[i + 1].x -= m[i].x * b;
+          nodes[i + 1].y -= m[i].y * b;
           if (i === 0) add(given[0], n[i], pull / h);
-          if (i === pieces - 1) add(given[1], n[i], -pull / h);
+          if (i === pieces - 1) add(given[1], m[i], -pull / h);
         }
       }
       for (const p of nodes) {
@@ -151,6 +175,14 @@ export class Chain {
     }
     return given;
   }
+}
+
+/** Point `way` from p to q. Returns how far that is. */
+function aim(way, p, q) {
+  const length = dist(p, q) || 1e-9;
+  way.x = (q.x - p.x) / length;
+  way.y = (q.y - p.y) / length;
+  return length;
 }
 
 const add = (sum, { x, y }, k) => {

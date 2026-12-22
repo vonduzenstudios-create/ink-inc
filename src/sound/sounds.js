@@ -82,6 +82,8 @@ export const SOUNDS = {
   // The toolbar and the page.
   click: { bus: 'desk', peak: 0.2, make: knock([[1500, 0.012, 0.7], [2300, 0.008, 0.4]], { click: 0.5, seconds: 0.09 }) },
   pick: { bus: 'desk', peak: 0.22, versions: 2, make: (v) => mix([knock([[1150, 0.02, 0.8], [2050, 0.012, 0.4]], { click: 0.5, seconds: 0.12 })(v), 1], [knock([[1700, 0.02, 0.8]], { click: 0.3, seconds: 0.1 })(v), 0.6, 0.055]) },
+  // The end of a rope catches on something.
+  latch: { bus: 'desk', peak: 0.32, versions: 2, gap: 0.1, make: (v) => mix([knock([[2100, 0.01, 0.9], [3400, 0.006, 0.5]], { click: 0.9, seconds: 0.12, hiss: 6000 })(v), 0.8], [knock([[980, 0.022, 1], [1960, 0.012, 0.5]], { click: 0.7, seconds: 0.12, hiss: 5000 })(v), 1, 0.045]) },
   refuse: { bus: 'desk', peak: 0.22, gap: 0.2, make: () => mix([ring(0.16, [[196, 0.05, 1], [392, 0.03, 0.4]]), 1], [ring(0.2, [[165, 0.06, 1], [330, 0.03, 0.4]]), 1, 0.11]) },
   // A rubber stamp on the order form of the catalog.
   buy: { bus: 'desk', peak: 0.34, most: 1, make: () => mix([knock([[150, 0.04, 1], [420, 0.02, 0.6]], { click: 0.8, seconds: 0.2 })(0), 1], [ring(0.7, [[1318.5, 0.16, 1], [2637, 0.07, 0.3]]), 0.3, 0.12]) },

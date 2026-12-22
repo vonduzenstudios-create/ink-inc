@@ -483,3 +483,135 @@ test('a line drawn close to glue snaps to it, and stays straight', () => {
   assert.equal(sim.cords.tieAt({ x: 2, y: 5 }, { ...CORD, snap: true }), null);
   assert.equal(sim.cords.tieAt({ x: 0.3, y: 4.4 }, { ...CORD, snap: true, from: { x: 0, y: 5 } }), null);
 });
+
+const circle = (x, y, r) => Array.from({ length: 61 }, (_, i) => ({ x: x - r * Math.sin(i * 0.10472), y: y + r * Math.cos(i * 0.10472) }));
+const POST = { points: [{ x: 4, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 8 }, { x: 4, y: 8 }] };
+const hang = (sim, stroke) => sim.cords.hangOn(stroke, stroke.parts[0], () => art);
+
+test('a line drawn from the loose end of another makes that one longer, from either side', () => {
+  for (const backward of [false, true]) {
+    const sim = setup();
+    const rope = sim.tie(CORD, [{ x: 0, y: 8 }, { x: 0, y: 6 }], [true, false]);
+    sim.run(1);
+    const end = rope.points.at(-1);
+    const drawn = [{ x: end.x + 0.1, y: end.y - 0.1 }, { x: 0, y: 3 }];
+    if (backward) drawn.reverse();
+    const ties = [sim.cords.tieAt(drawn[0], CORD)];
+    ties.push(sim.cords.tieAt(drawn[1], { ...CORD, from: drawn[0], start: ties[0] }));
+    assert.equal(ties[Number(backward)].rope, rope);
+    const cord = sim.cords.add({ points: drawn, ink: CORD, art, ties });
+    assert.deepEqual(sim.cords.list, [cord]);
+    assert.ok(Math.abs(cord.length - 5) < 0.2, `${cord.length} m long`);
+    sim.run(4);
+    const loose = cord.points.at(backward ? 0 : -1);
+    assert.ok(Math.abs(loose.y - 3) < 0.25, `hangs down to ${loose.y}`);
+    assert.ok(cord.ties[Number(backward)].glue && !cord.ties[1 - Number(backward)]);
+  }
+});
+
+test('the player keeps hold of a rope that is made longer', () => {
+  const sim = setup({ spawn: { x: 0, y: 5 } });
+  const rope = sim.tie(CORD, [{ x: 0, y: 9 }, { x: 0, y: 4 }], [true, false]);
+  sim.run(1);
+  assert.equal(sim.motor.state, 'rope');
+  const { y } = sim.at;
+  const end = rope.points.at(-1);
+  sim.cords.add({ points: [end, { x: end.x, y: 2 }], ink: CORD, art, ties: [sim.cords.tieAt(end, CORD), null] });
+  sim.run(1);
+  assert.ok(sim.motor.state === 'rope' && Math.abs(sim.at.y - y) < 0.1);
+});
+
+test('a shape drawn against the loose end of a rope hangs from it, however heavy it is', () => {
+  const sim = setup();
+  const rope = sim.tie(CORD, [{ x: 0, y: 9 }, { x: 0, y: 5 }], [true, false]);
+  sim.run(1);
+  const ball = sim.draw(circle(0, 4.1, 0.8), 'marker');
+  assert.equal(hang(sim, ball).length, 1);
+  assert.equal(sim.cords.list.length, 1);
+  assert.ok(sim.cords.list[0] !== rope && sim.cords.list[0].ties[1].stroke === ball);
+  ball.body.setAdditionalMass(300, true);
+  sim.run(4);
+  assert.ok(Math.abs(ball.body.translation().y - 4.1) < 0.4, `at ${ball.body.translation().y}`);
+  assert.ok(Math.hypot(ball.body.linvel().x, ball.body.linvel().y) < 0.2, `moves at ${JSON.stringify([ball.body.linvel(), ball.body.angvel()])}`);
+  assert.equal(hang(sim, ball).length, 0, 'only once');
+});
+
+test('a shape drawn over the middle of a rope hangs there, and the rest hangs from it', () => {
+  const sim = setup();
+  sim.tie(CORD, [{ x: 0, y: 9 }, { x: 0, y: 3 }], [true, false]);
+  sim.run(1);
+  const bar = sim.draw([{ x: -1, y: 6 }, { x: 1, y: 6 }]);
+  hang(sim, bar);
+  const { list } = sim.cords;
+  assert.equal(list.length, 2);
+  assert.ok(Math.abs(list[0].length - 3) < 0.2 && Math.abs(list[1].length - 3) < 0.2, list.map(({ length }) => length).join());
+  sim.run(4);
+  assert.ok(Math.abs(bar.body.translation().y - 6) < 0.3, `at ${bar.body.translation().y}`);
+  assert.ok(Math.abs(list[1].points.at(-1).y - 3) < 0.5);
+  // A trampoline is there to bounce on, so nothing is tied to that.
+  const tight = setup();
+  tight.tie(CORD, [{ x: -3, y: 4 }, { x: 3, y: 4 }]);
+  assert.equal(hang(tight, tight.draw([{ x: 0, y: 3 }, { x: 0, y: 5 }])).length, 0);
+});
+
+/** A rope from a ball at the left over a post to one at the right. */
+function pulley(left, right) {
+  const sim = setup({ solids: [POST] });
+  const a = sim.draw(circle(2, 0.7, 0.5));
+  const b = sim.draw(circle(7.5, 6, 0.7));
+  a.body.setAdditionalMass(left, true);
+  b.body.setAdditionalMass(right, true);
+  const points = [{ x: 2, y: 1.3 }, { x: 3.7, y: 8.3 }, { x: 6.3, y: 8.3 }, { x: 7.5, y: 6.8 }];
+  const cord = sim.cords.add({ points, ink: CORD, art, ties: points.filter((_, i) => i % 3 === 0).map((p) => sim.cords.tieAt(p, CORD)) });
+  assert.ok(cord.ties[0].stroke === a && cord.ties[1].stroke === b && !cord.tight);
+  return { sim, a, b, cord };
+}
+
+test('over a post, the heavier side of a rope sinks and lifts the other, and then both hang still', () => {
+  const { sim, a, b, cord } = pulley(10, 60);
+  let fastest = 0;
+  sim.run(8, {}, () => (fastest = Math.max(fastest, Math.hypot(a.body.linvel().x, a.body.linvel().y))));
+  assert.ok(a.body.translation().y > 3, `lifted to ${a.body.translation().y}`);
+  assert.ok(b.body.translation().y < 1.2);
+  assert.ok(fastest < 7, `flung up at ${fastest} m/s`);
+  assert.ok(stretch(cord) < 1.03, `stretched to ${stretch(cord)}`);
+  assert.ok(!cord.points.some(({ x, y }) => x > 4.02 && x < 5.98 && y < 7.95), 'cuts the post');
+  let most = 0;
+  sim.run(2, {}, () => (most = Math.max(most, Math.abs(a.body.linvel().y))));
+  assert.ok(most < 0.4, `shakes at ${most} m/s`);
+  // Without the rope it falls.
+  sim.cords.clear();
+  sim.run(2);
+  assert.ok(a.body.translation().y < 1);
+});
+
+test('a lighter weight does not lift a heavier one', () => {
+  const { sim, a, b } = pulley(100, 10);
+  sim.run(6);
+  assert.ok(a.body.translation().y < 0.8 && b.body.translation().y > 1.5, `${a.body.translation().y}, ${b.body.translation().y}`);
+});
+
+test('a rope that lies over a post stays there while its end is loose', () => {
+  const sim = setup({ solids: [POST] });
+  const ball = sim.draw(circle(2, 0.7, 0.5));
+  const points = [{ x: 2, y: 1.3 }, { x: 3.7, y: 8.3 }, { x: 6.3, y: 8.3 }, { x: 6.5, y: 5 }];
+  const cord = sim.cords.add({ points, ink: CORD, art, ties: [sim.cords.tieAt(points[0], CORD), null] });
+  assert.equal(cord.ties[0].stroke, ball);
+  sim.run(8);
+  const { x, y } = cord.points.at(-1);
+  assert.ok(x > 6 && y < 6.5 && y > 3, `ends at ${x}, ${y}`);
+});
+
+test('a line snaps to something loose from further away than to the ground, and to nothing far away', () => {
+  const sim = setup({ solids: [POST] });
+  const ball = sim.draw(circle(2, 0.7, 0.5));
+  const ink = { ...CORD, snap: true };
+  const tie = sim.cords.tieAt({ x: 2, y: 1.6 }, ink);
+  assert.ok(tie.stroke === ball && tie.snapped);
+  assert.ok(sim.cords.tieAt({ x: 3.78, y: 5 }, ink)?.snapped);
+  assert.equal(sim.cords.tieAt({ x: 3.6, y: 5 }, ink), null);
+  assert.equal(sim.cords.tieAt({ x: 2, y: 1.9 }, ink), null);
+  // The line stops just short of it, because it can't lie inside of something solid.
+  const [end] = sim.cords.snapped([{ x: 2, y: 1.6 }, { x: 2, y: 4 }], [tie, null]);
+  assert.ok(end.y > 1.24 && end.y < 1.36, `${end.y}`);
+});
