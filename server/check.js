@@ -28,7 +28,7 @@ export function checkRun(run, level) {
   return { used, seconds: run.clock / 60 };
 }
 
-function checkInk({ lines, pours, blots = [] }, level) {
+function checkInk({ lines, pours, blots = [], paints = [] }, level) {
   const brushes = brushesOf(level);
   const spent = Object.fromEntries(Object.keys(level.ink).map((id) => [id, 0]));
   for (const stroke of [...lines, ...pours, ...blots]) {
@@ -36,6 +36,15 @@ function checkInk({ lines, pours, blots = [] }, level) {
     demand(Number.isInteger(stroke.spent) && stroke.spent >= 0, 'spent');
     spent[stroke.ink] += stroke.spent;
   }
+  for (const { ink, points, spent: units } of paints) {
+    demand(Object.hasOwn(spent, ink) && INKS[ink].tool, 'paint');
+    demand(Number.isInteger(units) && units >= 0, 'spent');
+    spent[ink] += units;
+    if (!INKS[ink].dab) continue;
+    const least = (INKS[ink].dab + (lengthOf(points) * INKS[ink].cost) / METRES_PER_UNIT) * 1000;
+    demand(least <= units * SLACK + 20, `a patch that takes ${least} for ${units}`);
+  }
+  for (const { ink } of [...lines, ...pours, ...blots]) demand(!INKS[ink].tool, 'a line of an ink that is brushed on');
   for (const { ink, brush, points, spent } of lines) {
     demand(!INKS[ink].fillOnly, 'a line of an ink that only fills');
     const cost = dip(ink, brush).cost;
@@ -46,14 +55,14 @@ function checkInk({ lines, pours, blots = [] }, level) {
     demand(dip(ink, brush).limp && spent >= BLOT.cost * 1000 - 1, 'a blot');
   }
   // Each stroke is rounded, so using up all of the ink can come out a little over.
-  const spare = lines.length + pours.length + blots.length;
+  const spare = lines.length + pours.length + blots.length + paints.length;
   for (const [id, sum] of Object.entries(spent)) demand(sum <= level.ink[id] * 1000 + spare, 'too much ink');
 }
 
 /** The frame by which the player has surely begun: they have moved or used ink. */
-function firstAct({ player, lines, pours, blots = [] }) {
+function firstAct({ player, lines, pours, blots = [], paints = [] }) {
   const moved = player.x.findIndex((x) => Math.abs(x - player.x[0]) > 2);
-  return Math.min(moved < 0 ? Infinity : moved, ...[...lines, ...pours, ...blots].map(({ at }) => at)) + 1;
+  return Math.min(moved < 0 ? Infinity : moved, ...[...lines, ...pours, ...blots, ...paints].map(({ at }) => at)) + 1;
 }
 
 function checkPath({ frames, exit, player }, level) {

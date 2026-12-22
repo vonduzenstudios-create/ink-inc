@@ -28,6 +28,10 @@ export const BRUSHES = {
  * the player weighs 60, so a level's helium decides how much can ever fly there.
  *
  * An ink with a width of its own is drawn the same with every brush.
+ *
+ * An ink with `tool: true` draws no lines and fills no shapes. It is brushed onto the page by a
+ * tool of its own (see `tools` in drawing.js), as wide as `width`. If a stroke costs a
+ * fixed `dab` of units and then `cost` per metre like a line, the score server checks that.
  */
 export const INKS = {
   black: {

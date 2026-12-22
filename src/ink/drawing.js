@@ -62,15 +62,27 @@ export class Drawing {
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
   #soaking = null; // a blot that is soaking into the page: { at, ink, art, progress, done }
   #brushes; // the brushes this level has
+  #tools; // what inks with `tool: true` do
+  #using = null; // the tool that is on the page now
   #pouring = null; // the closed shape being filled
   #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
 
+  /**
+   * @param tools what the inks that are brushed onto the page do: { inkId: (kit) => tool }. The kit
+   * is { ink, reserves, scene, physics, drawing }. A tool has these, called with places in the world:
+   *   press(at)       the button goes down. Gives false if it can't be used here
+   *   move(to)        the mouse moves while the button is down
+   *   hold(realDt)    every drawn frame while the button is down
+   *   release()       the button is let go. Emits 'paint' if something was brushed on (see events.js)
+   * and if it needs them reset(), dispose(), fixedUpdate(dt), render(alpha, realDt), and
+   * `slow: false` if time should run on while it is used. It takes its ink from the reserves.
+   */
   constructor({
     physics, view, loop, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
-    getMotor, getWeather, getMovers, solids,
+    getMotor, getWeather, getMovers, solids, tools = {},
   }) {
     this.#physics = physics;
     this.#view = view;
@@ -83,7 +95,12 @@ export class Drawing {
     this.reserves = new Reserves(ink);
     this.#brushes = brushes;
     this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids });
-    this.#ink = dip(Object.keys(ink)[0]);
+    this.#ink = dip(Object.keys(ink).find((id) => !INKS[id].tool));
+    this.#tools = Object.fromEntries(
+      Object.keys(ink).filter((id) => INKS[id].tool).map((id) => [
+        id, tools[id]({ ink: { ...INKS[id], id }, reserves: this.reserves, scene: view.scene, physics, drawing: this }),
+      ]),
+    );
     this.#selected = this.#ink.id;
     this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
     this.joinRing = this.#makeJoinRing();
@@ -99,7 +116,7 @@ export class Drawing {
   #reportTool() {
     const pencil = this.#selected === 'pencil';
     const tool = this.#selected === 'black' ? 'pen' : this.#selected;
-    this.onSelect({ tool, width: pencil ? SKETCH_WIDTH : this.#ink.width });
+    this.onSelect({ tool, width: pencil ? SKETCH_WIDTH : this.#tool ? INKS[tool].width : this.#ink.width });
   }
 
   /** True if the ink in hand can only fill shapes, not draw lines. */
@@ -107,15 +124,20 @@ export class Drawing {
     return Boolean(INKS[this.#selected]?.fillOnly);
   }
 
+  /** The tool in hand, if the selected ink has one. */
+  get #tool() {
+    return this.#tools[this.#selected] ?? null;
+  }
+
   /** True while the mouse button is held to draw, fill or ink something. */
   get drawing() {
-    return Boolean(this.#line || this.#soaking || this.#pouring || this.#pressed || this.#inking);
+    return Boolean(this.#using || this.#line || this.#soaking || this.#pouring || this.#pressed || this.#inking);
   }
 
   select(id) {
     if (this.drawing) return;
     // The pen's ink stays on the brush, because sketches are priced in it.
-    if (id in this.reserves.capacity) INKS[id].fillOnly || this.#dip(id, this.#ink.brush);
+    if (id in this.reserves.capacity) INKS[id].fillOnly || INKS[id].tool || this.#dip(id, this.#ink.brush);
     else if (id !== 'pencil') return;
     this.#selected = id;
     this.#reportTool();
@@ -147,6 +169,8 @@ export class Drawing {
     this.#inking = null;
     this.#soaking?.art?.dispose();
     this.#soaking = null;
+    this.#using = null;
+    for (const tool of Object.values(this.#tools)) tool.reset?.();
     this.cords.clear();
     this.#pouring = null;
     this.#pressed = null;
@@ -196,6 +220,7 @@ export class Drawing {
   dispose() {
     this.reset();
     this.#listeners.abort();
+    for (const tool of Object.values(this.#tools)) tool.dispose?.();
     this.joinRing.removeFromParent();
     this.liftLabel.remove();
     this.hud.dispose();
@@ -209,6 +234,7 @@ export class Drawing {
       if (stroke === this.#pouring?.stroke) this.#finish();
     }
     this.cords.update(dt, this.killY);
+    for (const tool of Object.values(this.#tools)) tool.fixedUpdate?.(dt);
   }
 
   render(alpha, realDt) {
@@ -217,6 +243,8 @@ export class Drawing {
     if (this.#pouring) this.#pour(POUR_SPEED * realDt);
     if (this.#soaking) this.#soak(realDt);
     if (this.#inking) this.#inkMore(realDt);
+    this.#using?.hold(realDt);
+    for (const tool of Object.values(this.#tools)) tool.render?.(alpha, realDt);
     if (this.#line?.art) this.#rest(this.#line, realDt);
     if (this.#line?.changed) this.#redraw(this.#line);
     this.cords.render(alpha, realDt);
@@ -247,7 +275,8 @@ export class Drawing {
       canvas.setPointerCapture(e.pointerId);
       this.#cursor = { x: e.clientX, y: e.clientY };
       const at = this.#view.screenToWorld(e.clientX, e.clientY);
-      if (!this.#press(at)) this.#begin(at);
+      if (this.#tool) this.#use(at);
+      else if (!this.#press(at)) this.#begin(at);
     });
     on(canvas, 'pointermove', (e) => {
       if (!e.isPrimary) return;
@@ -258,6 +287,7 @@ export class Drawing {
       for (const { clientX, clientY } of moves.length ? moves : [e]) {
         this.#cursor = { x: clientX, y: clientY };
         const to = this.#view.screenToWorld(clientX, clientY);
+        this.#using?.move(to);
         if (this.#pressed) this.#dragFromPress(to);
         if (this.#soaking) this.#dragFromBlot(to);
         this.#extend(to);
@@ -274,6 +304,16 @@ export class Drawing {
       if (e.code === 'KeyE') this.#stepBrush(1);
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
     });
+  }
+
+  /** Put the tool in hand on the page. */
+  #use(at) {
+    if (!this.#tool.press(at)) {
+      this.hud.refuse(this.#selected);
+      return;
+    }
+    this.#using = this.#tool;
+    if (this.#using.slow !== false) this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
   #begin(at) {
@@ -464,13 +504,13 @@ export class Drawing {
   /** Circles the start of a line that would close if let go, or the spot a new line would join. */
   #showRing() {
     let at = null;
-    const limp = this.#selected !== 'pencil' && this.#ink.limp;
+    const limp = this.#selected !== 'pencil' && !this.#tool && this.#ink.limp;
     if (this.#line?.joins) [at] = this.#path(this.#line);
     else if (this.#line?.art && limp) {
       const tie = pathLength(this.#line.points) > MIN_LENGTH && this.#endTie(this.#line);
       if (tie) at = this.cords.placeOf(tie);
     }
-    else if (!this.drawing && this.enabled && this.#hover && !this.#fillsOnly) {
+    else if (!this.drawing && this.enabled && this.#hover && !this.#fillsOnly && !this.#tool) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
       const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
       const tie = limp && this.cords.tieAt(cursor, this.#ink);
@@ -723,6 +763,13 @@ export class Drawing {
   #finish() {
     // Only inking a single sketch needs the button to be held.
     if (this.#inking?.all) return;
+    if (this.#using) {
+      const tool = this.#using;
+      this.#using = null;
+      this.#loop.targetTimeScale = 1;
+      tool.release();
+      return;
+    }
     if (this.#pouring || this.#pressed || this.#inking || this.#soaking) {
       if (this.#soaking) this.#stopSoaking();
       if (this.#inking) this.#stopInking();

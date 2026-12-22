@@ -10,6 +10,7 @@ import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
+import { PAINT_ART } from './paintArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
 import { Timeline } from './timeline.js';
@@ -31,6 +32,7 @@ export class Playback {
   #lines = new Map();
   #cords = new Map();
   #blots = new Map();
+  #paints = new Map();
   #frame = 0;
   #events = 0; // how many have been played
   #jumped = true;
@@ -67,7 +69,7 @@ export class Playback {
   /** Share of the ink that is left at this moment. */
   get inkLeft() {
     const { stops } = this.timeline;
-    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.blot).spent * this.timeline.progressOf(stop, this.time), 0);
+    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.blot ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
     return Math.max(0, 1 - spent / this.capacity);
   }
 
@@ -103,6 +105,7 @@ export class Playback {
     this.#showBodies(frame, dt, jumped);
     this.#showCords(frame);
     this.#showBlots(jumped ? Infinity : dt);
+    this.#showPaints(frame, jumped ? Infinity : dt);
     this.#showLines(frame, stop);
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
@@ -116,7 +119,7 @@ export class Playback {
 
   dispose() {
     this.loop.targetTimeScale = 1;
-    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#blots.values()]) art.dispose();
+    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#blots.values(), ...this.#paints.values()]) art.dispose();
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
@@ -214,6 +217,27 @@ export class Playback {
     });
   }
 
+  #showPaints(frame, dt) {
+    this.timeline.stops.forEach((stop, i) => {
+      if (!stop.paint) return;
+      let art = this.#paints.get(i);
+      const { paint } = stop;
+      const shown = this.time >= stop.start && frame < Math.max(paint.until, paint.at + 1);
+      if (!shown || !PAINT_ART[paint.ink]) {
+        art?.dispose();
+        this.#paints.delete(i);
+        return;
+      }
+      if (!art) {
+        art = PAINT_ART[paint.ink](paint);
+        this.#root.add(art.group);
+        this.#paints.set(i, art);
+      }
+      const left = paint.until < this.run.frames ? (paint.until - frame) / FRAME_RATE : Infinity;
+      art.show(this.timeline.progressOf(stop, this.time), { dt, left });
+    });
+  }
+
   #showLines(frame, stop) {
     this.timeline.stops.forEach((other, i) => {
       if (!other.line) return;
@@ -254,6 +278,12 @@ export class Playback {
     if (stop.line) {
       const { tip } = this.#lines.get(this.timeline.stops.indexOf(stop));
       this.pen.position.set(tip.x, tip.y, 8);
+      return;
+    }
+    if (stop.paint) {
+      const { points } = stop.paint;
+      const i = Math.min(points.length / 2 - 1, Math.floor((progress * points.length) / 2)) * 2;
+      this.pen.position.set(points[i] / 100, points[i + 1] / 100, 8);
       return;
     }
     if (stop.blot) {
