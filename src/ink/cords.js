@@ -45,6 +45,7 @@ const KNOT_REACH = 0.08; // from the edge of a line to that of a drawing over it
 const SHORT_TAIL = 0.35; // metres of line past a knot that are too short to leave hanging
 const PULLEY_DRAG = 70; // newtons that hold back what a rope pulls over corners at one metre per second. It grows with the square of the speed
 const TAUT_SHARE = 0.985; // a rope over a corner slides like in a pulley (see haul) once it is this much of its length,
+const GIVEN_SLACK = 1.03; // how much longer than drawn a rope is that was drawn straight to something loose
 const LIMP_SHARE = 0.95; // until it is slacker than this
 const GUIDED = 50; // newtons that keep a rope around a corner by themselves,
 const CORNER_ROOM = 0.15; // for this many metres
@@ -306,9 +307,7 @@ export class Cords {
 
   /** The length of the shortest way between two ties if the line was drawn along that, or else 0. */
   #tightOver(points, ties) {
-    if (!ties[0] || !ties[1]) return 0;
-    // Two loose things would only be yanked together.
-    if (this.#bodyOf(ties[0]) && this.#bodyOf(ties[1]) && this.#bodyOf(ties[0]) !== this.#bodyOf(ties[1])) return 0;
+    if (!ties[0] || !ties[1] || !this.#canStretch(ties)) return 0;
     const route = tighten(points, this.#corners);
     const length = pathLength(route);
     const room = Math.max(STRAIGHT_LEAST, STRAIGHT * length);
@@ -321,6 +320,8 @@ export class Cords {
     const tight = this.#tightOver(whole.points, whole.ties);
     const cord = new Cord({ points: whole.points, ink, art, ties: whole.ties, tight });
     if (!cord.tight) cord.chain.setLength(whole.length);
+    // Drawn dead straight to something loose it gets a little slack, or its own weight would yank at that.
+    if (cord.span && !cord.tight && dist(cord.points[0], cord.points.at(-1)) > cord.length * TAUT_SHARE) cord.chain.setLength(cord.length * GIVEN_SLACK);
     const grip = this.#getMotor()?.grip;
     for (const { cord: old, from, backward } of whole.cords) {
       const s = grip?.cord === old ? grip.s : null;
@@ -570,10 +571,11 @@ export class Cords {
     }
     if (!this.list.length) return;
     this.things = null;
-    for (const cord of [...this.list]) {
+    for (let cord of [...this.list]) {
+      this.#keepTies(cord);
+      if (cord.tight && cord.span && !this.#canStretch(cord.ties)) cord = this.#slacken(cord);
       cord.before = cord.points;
       cord.age += dt;
-      this.#keepTies(cord);
       const ends = cord.ties.map((tie) => tie && this.#endOf(tie));
       const isLoose = cord.span && cord.ties.some((tie) => this.#bodyOf(tie) !== null);
       if (cord.tight) cord.route = cord.span ? this.#routeOf(cord, ends) : null;
@@ -680,6 +682,24 @@ export class Cords {
     if (grip) motor.follow(cord.pointAt(grip.s), dt);
   }
 
+  /** Whether a line between two ties can be a trampoline. If one end could move without the other, it would only yank at that. */
+  #canStretch([a, b]) {
+    return this.#bodyOf(a) === this.#bodyOf(b);
+  }
+
+  /** What a tight line was tied to has come loose, so it is a slack rope from now on. */
+  #slacken(cord) {
+    const { ink, art, ties } = cord;
+    const rope = new Cord({ points: cord.points, ink, art, ties });
+    this.#moveLike(rope, cord);
+    const grip = this.#getMotor()?.grip;
+    if (grip?.cord === cord) Object.assign(grip, { cord: rope, s: Math.min(grip.s, rope.length) });
+    cord.gone = true;
+    this.list = this.list.filter((c) => c !== cord);
+    this.#show(rope);
+    return rope;
+  }
+
   /** The handle of what a tie is to if that can move, or null. A drawing in glue can't. */
   #bodyOf({ stroke, body }) {
     if (stroke) return stroke.glue ? null : stroke.body.handle;
@@ -710,8 +730,10 @@ export class Cords {
     cord.wobble = null;
     cord.met.clear();
     const from = cord.before;
+    // A rope with slack doesn't pull at what it is tied to, though its own weight would do that a little.
+    const isIdle = cord.span && !grip && !cord.isBent && dist(ends[0], ends[1]) < cord.length * TAUT_SHARE;
     const given = chain.step(dt, {
-      ends,
+      ends: isIdle ? ends.map((end) => ({ ...end, gravity: { x: 0, y: 0 }, give: () => 0 })) : ends,
       gravity: this.#gravity,
       flow,
       load: grip && { s: grip.s, mass: BODY.mass, push: grip.push },
@@ -722,13 +744,30 @@ export class Cords {
     if (cord.isBent && (cord.span || cord.letGo || grip)) this.#slowDown(cord, ends, dt);
     cord.ties.forEach((tie, k) => {
       if (!tie) return;
-      this.#pull(tie, given[k], dt);
+      if (!isIdle) this.#pull(tie, cord.isBent && cord.span && !cord.tight && !grip ? this.#heldBack(ends[k], given[k], dt) : given[k], dt);
       // Only what hangs on it counts, not how tight the line is.
       const { x: gx, y: gy } = this.#gravity;
       this.#glue?.bear(tie, Math.abs(given[k].x * gx + given[k].y * gy) / Math.hypot(gx, gy) / dt);
     });
     this.#keepOut(cord, from);
     if (grip) motor.follow(cord.pointAt(grip.s), dt);
+  }
+
+  /**
+   * What is left of the pull of a slack rope over a corner on an end of it. By its weight alone it can
+   * slow down what falls away from it, and hold up what hangs from it, but it sets nothing in motion.
+   */
+  #heldBack(end, given, dt) {
+    const size = Math.hypot(given.x, given.y);
+    if (!size) return given;
+    const way = scaled(given, 1 / size);
+    const give = end.give(way.x, way.y);
+    if (!give) return given;
+    const { x: gx, y: gy } = this.#gravity;
+    const falls = -(gx * way.x + gy * way.y);
+    const isHanging = falls > 0.8 * Math.hypot(gx, gy);
+    const away = -(end.vx * way.x + end.vy * way.y) + (isHanging ? falls * dt : 0);
+    return scaled(way, Math.min(size, Math.max(0, away) / give));
   }
 
   /** Gives the corners of the ground that a piece of a line runs around, and notes whether there are any. */
