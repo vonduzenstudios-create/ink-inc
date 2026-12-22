@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fillGeometry, lineGeometry, lineMaterial } from '../art/lines.js';
+import { MAX_BLOTS } from './fill.js';
 import { hatch } from './geometry.js';
 import { LINE_WIDTH } from './inks.js';
 
@@ -8,10 +9,40 @@ const DRY_SECONDS = 1.2;
 const WET = new THREE.Color(0xffffff);
 const STRAINED = new THREE.Color(0xe0392b);
 
+/** Flat colour that only shows inside a set of round, slightly ragged blots. */
+function blotMaterial(color, blots) {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(color) }, blots },
+    vertexShader: /* glsl */ `
+      varying vec2 at;
+      void main() {
+        at = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      uniform vec3 blots[${MAX_BLOTS}];
+      varying vec2 at;
+      void main() {
+        bool inked = false;
+        for (int i = 0; i < ${MAX_BLOTS}; i++) {
+          vec2 d = at - blots[i].xy;
+          float angle = atan(d.y, d.x);
+          float ragged = 1.0 + 0.05 * sin(angle * 7.0) + 0.04 * sin(angle * 12.0 + 1.0);
+          if (blots[i].z > 0.0 && length(d) < blots[i].z * ragged) inked = true;
+        }
+        if (!inked) discard;
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** Artwork for drawn ink: a bold black line with a thin core that shows the kind of ink. */
 export class StrokeArt {
   group = new THREE.Group();
   #age = 0;
+  #blots = { value: Array.from({ length: MAX_BLOTS }, () => new THREE.Vector3()) };
 
   constructor(ink) {
     this.ink = ink;
@@ -24,13 +55,17 @@ export class StrokeArt {
   setShape({ points, closed }) {
     this.#clear();
     if (closed) {
-      this.#add(fillGeometry(points), lineMaterial(this.ink.fill), 0);
-      // Shading makes the shape look solid, and shows how it turns.
-      const shading = lineMaterial(this.ink.core);
+      // Both of these only show where ink has been poured in.
+      this.#add(fillGeometry(points), blotMaterial(this.ink.line, this.#blots), 0);
+      const shading = blotMaterial(this.ink.core, this.#blots);
       for (const line of hatch(points, 0.26)) this.#add(lineGeometry(line, 0.03), shading, 0.01);
     }
     this.#add(lineGeometry(points, LINE_WIDTH, { closed }), this.lineMaterial, 0.02);
     this.#add(lineGeometry(points, CORE_WIDTH, { closed }), this.coreMaterial, 0.03);
+  }
+
+  showFill({ blots }) {
+    blots.forEach((b, i) => this.#blots.value[i].set(b.x, b.y, b.r));
   }
 
   /** Fresh ink glistens, then dries. Returns false once it is dry. */
