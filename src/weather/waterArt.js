@@ -8,13 +8,14 @@ import { CELL } from './silhouette.js';
 // spaces, such as the inside of a boat, are first marked in the stencil buffer and left out.
 const DEPTH = 4;
 const ORDER = { dry: 10, water: 11, line: 12, inside: 13 };
-const COLUMN = 0.2; // metres between points of the drawn surface
+const COLUMN = 0.05; // metres between points of the drawn surface
+const POOL_BIT = 2; // in the stencil buffer
 const LINE = 0.13;
 const INNER_LINE = 0.05;
 const INNER_GAP = 0.17;
 
 /** Blue marker that lets the page show through. Multiplies what is already there. */
-const WASH_GLSL = /* glsl */ `
+export const WASH_GLSL = /* glsl */ `
   uniform float time;
   uniform float drain;
   uniform vec3 color;
@@ -40,7 +41,7 @@ const WASH_GLSL = /* glsl */ `
     return mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), drain);
   }`;
 
-const washUniforms = () => ({
+export const washUniforms = () => ({
   time: page.time,
   drain: page.drain,
   // Used as a plain screen colour, because it multiplies finished colours.
@@ -58,6 +59,14 @@ const multiply = {
 function outsideDry(material) {
   return Object.assign(material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
 }
+
+/** Drawn outside dry spaces too, and marks where it is, so that drops in a hole beside it aren't drawn over it. */
+function markPool(material) {
+  return Object.assign(outsideDry(material), { stencilRef: 1 | POOL_BIT, stencilFuncMask: 1, stencilWriteMask: POOL_BIT, stencilZPass: THREE.ReplaceStencilOp });
+}
+
+/** For what must not cover a pool. */
+export const outsidePools = { stencilWrite: true, stencilRef: POOL_BIT, stencilFuncMask: POOL_BIT, stencilFunc: THREE.NotEqualStencilFunc };
 
 /** One pool: the wash, and a bold line with a thin blue one under it along the surface. */
 class PoolArt {
@@ -84,7 +93,7 @@ class PoolArt {
       root.add(mesh);
       return mesh;
     };
-    this.body = add(strip({ position: 3, under: 1 }), outsideDry(new THREE.ShaderMaterial({
+    this.body = add(strip({ position: 3, under: 1 }), markPool(new THREE.ShaderMaterial({
       ...multiply,
       uniforms: { ...washUniforms(), drift: this.drift },
       vertexShader: /* glsl */ `
@@ -119,9 +128,9 @@ class PoolArt {
     for (let i = 0; i < count; i++) {
       const x = Math.min(pool.right, pool.x + i * COLUMN);
       xs.push(x);
-      const column = Math.min(pool.count - 1, Math.max(0, Math.floor((x - pool.x) / pool.step)));
-      beds.push(pool.bed[column]);
-      tops.push(Math.max(pool.surfaceAt(Math.min(x, pool.right - 1e-6), alpha), pool.bed[column]));
+      const bed = pool.floorAt(x);
+      beds.push(bed);
+      tops.push(Math.max(pool.surfaceAt(Math.min(x, pool.right - 1e-6), alpha), bed));
     }
     const { position, under } = this.body.geometry.attributes;
     for (let i = 0; i < count; i++) {

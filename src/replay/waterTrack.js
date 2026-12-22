@@ -1,16 +1,19 @@
+import { POND } from '../weather/gates.js';
+
 const NEAR = 0.35; // metres a drop may be from where it was seen before it is put right
 
 /**
- * Keeps painted water in a replay true to the run. Between the moments that were saved, the
+ * Keeps drops of water in a replay true to the run. Between the moments that were saved, the
  * water flows by itself again. Drops that ended up somewhere else are then put where they were.
  */
 export class WaterTrack {
   #next = 0; // the first saved moment that isn't done
   #added = 0; // how many drops of a stroke that is being painted are there
 
-  constructor({ water }, timeline, paint) {
+  constructor({ water }, timeline, { paint, pools }) {
     this.timeline = timeline;
     this.paint = paint;
+    this.pools = pools;
     const strokes = timeline.stops.filter((stop) => stop.paint?.ink === 'watercolor');
     let n = 0;
     this.moments = water.map((moment) => ({ ...moment, stop: moment.all ? null : strokes[n++] })).filter(({ all, stop }) => all || stop);
@@ -25,9 +28,10 @@ export class WaterTrack {
       this.#added = 0;
     }
     for (; this.#next < moments.length; this.#next++) {
-      const { all, at, points, stop } = moments[this.#next];
+      const { all, at, points, stop, pools } = moments[this.#next];
       if (all) {
         if (at > frame) return;
+        pools?.forEach((area, i) => this.pools[i]?.setVolume(area / 1e4));
         this.#putRight(points);
         continue;
       }
@@ -58,6 +62,6 @@ export class WaterTrack {
     }
     // From the highest number down, because the last drop takes the number of one that is removed.
     for (const i of [...free].sort((a, b) => b - a)) paint.remove(i);
-    for (const [x, y] of missing) paint.add(x, y);
+    for (const [x, y] of missing) paint.add(x, y, 0, 0, paint.gates.some((gate) => gate.reaches(paint, x, y)) ? POND : undefined);
   }
 }

@@ -14,7 +14,7 @@ export class WeatherArt {
     this.rain = rain;
     this.water = weather?.pools.length ? new WaterArt(weather, root) : null;
     this.wind = weather?.air ? new WindArt(weather.air, root) : null;
-    this.paint = weather?.paint ? new PaintArt(weather.paint, root, bounds) : null;
+    this.paint = weather?.paint ? new PaintArt(weather, root, bounds) : null;
     this.drops = this.water ? new DropsArt(root, weather.gravity) : null;
     this.shower = rain ? new RainArt(rain, Math.max(-0.6, Math.min(0.6, (winds[0]?.vx ?? 0) * 0.035)), root) : null;
     this.reset();

@@ -211,7 +211,7 @@ export class Recorder {
     return news;
   }
 
-  /** Note where all the painted water is from time to time, while it flows. Returns true while it does. */
+  /** Note where all the drops of water are from time to time, while they flow. Returns true while they do. */
   #watchWater() {
     const paint = this.#game.weather?.paint;
     if (!paint) return false;
@@ -229,7 +229,9 @@ export class Recorder {
     // Strip by strip, because then most steps from one drop to the next are alike and take little space.
     const strip = ([x]) => Math.floor(x / 15);
     places.sort((a, b) => strip(a) - strip(b) || a[1] - b[1]);
-    water.push({ at: this.#now, all: true, points: places.flat() });
+    const { pools } = this.#game.weather;
+    const shared = paint.gates.length > 0 && { pools: pools.map(({ volume }) => Math.round(volume * 1e4)) };
+    water.push({ at: this.#now, all: true, points: places.flat(), ...shared });
     return isMoving;
   }
 

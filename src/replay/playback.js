@@ -52,7 +52,7 @@ export class Playback {
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
     this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
-    this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather.paint) : null;
+    this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
     this.ghost = new Ghost({ run, scene: this.#root });
     this.bits = new Bits(this.#root);
     this.pen = penArt();
