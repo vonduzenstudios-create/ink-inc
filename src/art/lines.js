@@ -16,7 +16,7 @@ export function tickLines(realDt) {
  *
  * vivid lines keep their colour while the rest of the page drains to gray.
  * The wet uniform (0 to 1) gives a line from lineGeometry a gloss, which dries in patches.
- * The start, direction, length and drawn uniforms show only part of a line, for sketching it in.
+ * The start, direction, extent and drawn uniforms show only part of a line, for sketching it in.
  */
 export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
   return new THREE.ShaderMaterial({
@@ -29,7 +29,7 @@ export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
       wet: { value: 0 },
       start: { value: 0 },
       direction: { value: 1 },
-      length: { value: EVERYTHING },
+      extent: { value: EVERYTHING },
       drawn: { value: EVERYTHING },
     },
     vertexShader: /* glsl */ `
@@ -47,9 +47,9 @@ export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
         p.x += shimmer * (0.65 * sin(p.y * 4.3 + p.x * 2.1 + beat) + 0.35 * sin(p.y * 9.7 - p.x * 3.0 + beat * 1.7));
         p.y += shimmer * (0.65 * sin(p.x * 3.9 - p.y * 1.7 + beat * 1.3) + 0.35 * sin(p.x * 8.9 + p.y * 4.0 - beat * 2.1));
         // The pen presses harder in some places than in others.
-        p.xy += offset * (0.11 * sin(along * 3.1 + beat * 0.9) + 0.07 * sin(along * 7.3 - beat * 1.9));
+        if (along >= 0.0) p.xy += offset * (0.11 * sin(along * 3.1 + beat * 0.9) + 0.07 * sin(along * 7.3 - beat * 1.9));
         vAlong = along;
-        vOffset = mat2(modelMatrix) * offset;
+        vOffset = mat2(modelMatrix) * offset / (along < 0.0 ? length(modelMatrix[0].xy) : 1.0);
         vLocal = position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
@@ -58,7 +58,7 @@ export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
       uniform float wet;
       uniform float start;
       uniform float direction;
-      uniform float length;
+      uniform float extent;
       uniform float drawn;
       varying float vAlong;
       varying vec2 vOffset;
@@ -66,14 +66,23 @@ export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
       ${NOISE_GLSL}
       ${DRAIN_GLSL}
       void main() {
-        if (drawn < length && mod((vAlong - start) * direction, length) > drawn) discard;
+        if (drawn < extent && mod((vAlong - start) * direction, extent) > drawn) discard;
         vec3 c = drained(color);
+        // Pencil catches on the grain of the paper.
+        c += drain * 0.22 * smoothstep(0.45, 0.75, noise(vLocal * 34.0));
         if (wet > 0.0) {
           float patches = noise(vLocal * 5.0) * 0.7 + noise(vLocal * 17.0) * 0.3;
           float still = smoothstep(patches - 0.12, patches + 0.12, wet * 1.24 - 0.12);
           float lit = dot(vOffset, vec2(-0.45, 0.89)) / 0.09;
           float gloss = smoothstep(0.28, 0.42, lit) * (1.0 - smoothstep(0.58, 0.74, lit));
           float broken = smoothstep(0.3, 0.42, noise(vec2(vAlong * 2.6, 4.0)));
+          if (vAlong < -0.5) {
+            // A blob is domed, so it catches the light in a curved sliver near its upper left.
+            float far = length(vOffset);
+            lit = dot(vOffset, vec2(-0.45, 0.89));
+            gloss = smoothstep(0.52, 0.58, far) * (1.0 - smoothstep(0.7, 0.76, far));
+            broken = smoothstep(0.78, 0.86, lit / max(far, 0.01));
+          }
           float sheen = smoothstep(-1.0, 0.9, lit) * 0.07;
           c += still * (vec3(0.8, 0.88, 1.0) * gloss * broken + vec3(0.35, 0.5, 1.0) * sheen);
         }

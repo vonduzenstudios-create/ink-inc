@@ -1,20 +1,26 @@
 import { createPaper, page } from '../art/page.js';
+import { INK } from '../art/palette.js';
+import { on } from '../core/events.js';
 import { Doodles } from './doodles.js';
+import { Knocks } from './knocks.js';
 import { Sketch } from './sketch.js';
+import { Splats } from './splats.js';
+
+// A jump on flat ground lands at just under 16, so only real drops leave a splat.
+const SPLAT_LANDING = 16.8;
+const SPLAT_KNOCK = 10;
 
 /**
  * Everything that makes the world look like a living notebook page.
  * It only watches the game. Nothing here changes how the game plays.
  */
 export class Visuals {
-  #physics;
   #view;
   #loop;
   #getPlayer;
 
-  /** getPlayer returns anything with x and y. */
-  constructor({ physics, view, loop, getPlayer }) {
-    this.#physics = physics;
+  /** getPlayer returns the current player, with a position and a body. */
+  constructor({ view, loop, getPlayer }) {
     this.#view = view;
     this.#loop = loop;
     this.#getPlayer = getPlayer;
@@ -22,22 +28,52 @@ export class Visuals {
     this.doodles = new Doodles();
     view.scene.add(this.doodles.root);
     this.sketch = new Sketch(view.scene);
+    this.splats = new Splats();
+    view.scene.add(this.splats.root);
+    this.knocks = new Knocks();
+    on('land', (e) => this.#onLand(e));
+    on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
 
   /** Call when a level has been built and the camera is in place. The page draws itself in. */
-  openPage(level) {
+  openPage(level, physics) {
     const { bounds } = level;
+    this.reset();
     printPage(bounds);
-    this.doodles.place(this.#physics, bounds);
+    this.knocks.world = physics.world;
+    this.doodles.place(physics, bounds);
     // The doodles are drawn along with the level.
     level.root.add(this.doodles.root);
     const { x, y } = this.#view.camera.position;
     this.sketch.start(level.root, { x, y, width: this.#view.width, height: this.#view.height });
   }
 
+  fixedUpdate() {
+    this.knocks.watch(this.#getPlayer().body, ({ x, y, speed }) => {
+      this.knocks.spread(x, y, Math.min(1.2, speed / 11));
+      if (speed > SPLAT_KNOCK) this.splats.add(x, y, Math.min(1.5, speed / 12), INK);
+    });
+  }
+
   render(alpha, realDt) {
+    const dt = realDt * this.#loop.timeScale;
+    const drain = this.#loop.targetTimeScale < 1 ? 1 : 0;
+    page.drain.value += (drain - page.drain.value) * (1 - Math.exp(-realDt * 9));
+    this.knocks.update(dt);
+    this.splats.update(dt);
     this.sketch.update(realDt);
-    this.doodles.update(realDt * this.#loop.timeScale, this.#getPlayer());
+    this.doodles.update(dt, this.#getPlayer().position);
+  }
+
+  /** A fresh try at the same page: the ink that was spilled is gone. */
+  reset() {
+    this.splats.clear();
+    this.knocks.clear();
+  }
+
+  #onLand({ x, y, speed }) {
+    if (speed > 6) this.knocks.spread(x, y, speed / 15);
+    if (speed > SPLAT_LANDING) this.splats.add(x, y, 1.2, INK);
   }
 }
 
