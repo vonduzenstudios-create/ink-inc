@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { PAPER } from '../art/palette.js';
 
+/** The three.js layer of what is printed on the page, which folds with it. Loose things are on layer 0. */
+export const PRINTED = 1;
+/** The player's layer on a page that folds, because they are never bent with the paper. */
+export const FIGURE = 2;
+
 const VIEW_HEIGHT = 13; // metres visible from top to bottom
 const MIN_VIEW_WIDTH = 16; // narrow windows zoom out to keep at least this much
 
@@ -24,6 +29,8 @@ export class View {
   #box = { left: 0, top: 0, width: 1, height: 1 };
   /** Draws something over the finished frame, such as a turning page. */
   overlay = null;
+  /** Draws the scene in another way than all at once, such as folded (see fold/foldArt.js). */
+  painter = null;
   #zoom = 1; // share of the usual height that shows now
   #zoomGoal = 1;
   #pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -41,6 +48,8 @@ export class View {
     this.scene.background = new THREE.Color(PAPER);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     this.camera.position.z = 50;
+    this.camera.layers.enable(PRINTED);
+    this.camera.layers.enable(FIGURE);
 
     window.addEventListener('resize', () => this.resize());
     // The toolbar can grow, too. This comes after a frame was drawn, and a new size wipes it.
@@ -130,7 +139,8 @@ export class View {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.painter) this.painter(this);
+    else this.renderer.render(this.scene, this.camera);
     this.overlay?.();
   }
 

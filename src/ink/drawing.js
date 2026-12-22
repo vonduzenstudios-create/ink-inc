@@ -95,11 +95,12 @@ export class Drawing {
    *   release()       the button is let go. Emits 'paint' if something was brushed on (see events.js)
    * and if it needs them reset(), dispose(), fixedUpdate(dt), render(alpha, realDt), and
    * `slow: false` if time should run on while it is used. It takes its ink from the reserves.
+   * @param holds the tools that the mouse buttons start with, as { left, right }, instead of what the player chose last
    * @param bar the toolbar that the tools are shown in (see Toolbar)
    */
   constructor({
     physics, view, loop, bar, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
-    getMotor, getWeather, getMovers, solids, tools = {},
+    getMotor, getWeather, getMovers, solids, tools = {}, holds = null,
   }) {
     this.#physics = physics;
     this.#view = view;
@@ -131,7 +132,7 @@ export class Drawing {
       isInk: (at) => Boolean(this.#anchorAt(at) ?? this.cords.tieAt(at, this.#ink)),
     });
     this.#ids = toolsOf(ink, brushes);
-    this.#mouse = new MouseTools(this.#ids);
+    this.#mouse = new MouseTools(this.#ids, holds ? { getItem: () => JSON.stringify(holds), setItem() {} } : undefined);
     const { left, right } = this.#mouse.held;
     this.#selected = left;
     const pen = [left, right].find(isPen);
@@ -185,7 +186,7 @@ export class Drawing {
     this.#take('left');
     // With no pen on the left button, sketches are priced for the one that was picked last.
     if (isPen(id) && !isPen(this.#selected)) this.#dip(id);
-    if (!this.isPlanning) this.#forgetUndo();
+    if (!this.isPlanning) this.forgetUndo();
     this.hud.tellTool(id, button);
   }
 
@@ -220,7 +221,7 @@ export class Drawing {
     if (!this.#mouse.isPlanning) return;
     this.#mouse.stopPlanning();
     this.#take('left');
-    this.#forgetUndo();
+    this.forgetUndo();
   }
 
   /** True if there is something to undo. Only what was sketched or erased since plan mode began, or since ink was last used, can be. */
@@ -233,10 +234,11 @@ export class Drawing {
   undo() {
     if (!this.canUndo) return;
     this.#restoreSketches(this.#undo);
-    this.#forgetUndo();
+    this.forgetUndo();
   }
 
-  #forgetUndo() {
+  /** Nothing before this can be undone. */
+  forgetUndo() {
     this.#before = this.#undo = null;
   }
 
@@ -244,7 +246,7 @@ export class Drawing {
   #startStep() {
     this.#noteStep();
     if (!isPlanner(this.#selected)) {
-      this.#forgetUndo();
+      this.forgetUndo();
       return;
     }
     this.#before = this.#saveSketches();
@@ -292,7 +294,7 @@ export class Drawing {
     this.sketches = [];
     this.bits.clear();
     this.reserves.refill();
-    this.#forgetUndo();
+    this.forgetUndo();
     this.#stopPlanning();
     this.#loop.targetTimeScale = 1;
   }
@@ -417,7 +419,9 @@ export class Drawing {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
       // Shift changes what the key types, but not its code.
       const number = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
-      const id = number && this.#ids.find((tool) => keyOf(tool) === Number(number));
+      const letter = /^Key(\w)$/.exec(e.code)?.[1];
+      const key = number ? Number(number) : letter;
+      const id = key !== undefined && this.#ids.find((tool) => keyOf(tool) === key);
       if (id && !e.repeat) this.#pick(id, e.shiftKey ? 'right' : 'left');
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
     });

@@ -14,8 +14,11 @@ export const isPen = (id) => id in BRUSHES;
  */
 const ORDER = ['pen', 'marker', 'fineTip', 'bucket', 'pencil', 'eraser', 'helium', 'glue', 'whiteout', 'watercolor'];
 
-/** The number key of a tool. The tenth is on 0. */
-export const keyOf = (id) => (ORDER.indexOf(id) + 1) % 10;
+/** Tools that came after the ten number keys were taken have a letter. */
+const LETTERS = { fold: 'C' };
+
+/** The key of a tool: a number, or a letter. The tenth is on 0. */
+export const keyOf = (id) => LETTERS[id] ?? (ORDER.indexOf(id) + 1) % 10;
 
 /** Without a choice, a mouse button holds the first of these that the level has and the other one doesn't hold. */
 const USUAL = { left: ['pen', 'marker', 'fineTip', 'bucket'], right: ['eraser', 'pen'] };
@@ -28,7 +31,7 @@ const USUAL = { left: ['pen', 'marker', 'fineTip', 'bucket'], right: ['eraser', 
 export function toolsOf(ink, brushes) {
   const special = Object.keys(ink).filter((id) => INKS[id].tool || INKS[id].fillOnly);
   const has = [...brushes, 'bucket', 'pencil', 'eraser', ...special];
-  return ORDER.filter((id) => has.includes(id));
+  return [...ORDER, ...Object.keys(LETTERS)].filter((id) => has.includes(id));
 }
 
 /**

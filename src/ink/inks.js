@@ -90,6 +90,17 @@ export const INKS = {
     core: 0xaeb8c9,
     cost: 1,
   },
+  // A prototype, only on the page `?fold`. One unit is a paper clip, which holds one fold and comes back when it is opened.
+  fold: {
+    name: 'Fold: drag a far place over to a near one, and the page between them is tucked away. Click to open it again',
+    icon: 'fold',
+    tool: true,
+    whole: true,
+    width: 0.5,
+    line: 0xff5a7a,
+    core: 0xffb3c2,
+    cost: 1,
+  },
 };
 
 /** The brushes that a level has, from thin to thick. It lists their ids in `brushes`. */

@@ -12,6 +12,7 @@ const ICONS = {
   brush: { outline: 'M24 57C12 53 9 44 13 35 16 28 21 25 24 16 27 25 32 28 35 35 39 44 36 53 24 57', cap: 'M19 14V3h10v11z' },
   glue: { outline: 'M19 17l-3 6h-5q-3 0-3 3v26q0 4 4 4h24q4 0 4-4V26q0-3-3-3h-5l-3-6', cap: 'M21 17l1.5-13h3L27 17z', capColor: '#f08a3c' },
   whiteout: { outline: 'M13 26v-4h22v4q6 2 6 9v16q0 4-4 4H11q-4 0-4-4V35q0-7 6-9', level: '#dfe4ec', cap: 'M16 22l2-17h12l2 17z' },
+  fold: { outline: 'M4 18l13-8v34l-13 8zM17 10l14 8v34l-14-8zM31 18l13-8v34l-13 8', level: '#ff9db0' },
   pencil: { outline: 'M14 14v28l10 14 10-14V14', level: '#f0b93a' },
   eraser: { outline: 'M11 27v24q0 5 5 5h16q5 0 5-5V27', level: '#f58fa8', cap: 'M9 8h30v19H9z', capColor: '#4f7fd6' },
   bucket: { outline: 'M8 20l4 32q0.5 4 5 4h14q4.5 0 5-4l4-32', level: '#141416', cap: 'M5 14h38v6H5zM9 14C10 0 38 0 39 14h-3.5C34 4.5 14 4.5 12.5 14z' },
@@ -157,7 +158,7 @@ export class InkHud {
       const left = this.reserves.left[ink];
       const share = left / this.reserves.capacity[ink];
       level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
-      const amount = left.toFixed(1);
+      const amount = left.toFixed(INKS[ink].whole ? 0 : 1);
       if (label.textContent !== amount) label.textContent = amount;
       el.classList.toggle('low', share < 0.2);
     }

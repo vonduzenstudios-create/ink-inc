@@ -2,6 +2,7 @@ import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { on } from '../core/events.js';
 import { Crush } from '../deaths/crush.js';
+import { PageFold } from '../fold/pageFold.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
@@ -48,7 +49,8 @@ export class Game {
     this.recorder = new Recorder(this);
     this.crush = new Crush();
     this.progress = new Progress();
-    this.scores = createScores({
+    // Boards only take runs with a replay.
+    this.scores = levels.some(({ ink }) => ink.fold) ? null : createScores({
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
     });
@@ -86,6 +88,7 @@ export class Game {
     const { RAPIER, world } = this.physics;
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
+    this.fold = data.ink.fold ? new PageFold(this) : null;
     const { bounds, ink, spawn } = this.level;
     this.weather = data.water || data.winds || data.ink.helium || data.ink.watercolor ? new Weather(data, -world.gravity.y) : null;
     this.weatherArt = data.water || data.winds || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
@@ -100,13 +103,14 @@ export class Game {
     });
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, bar: this.bar, ink, killY: bounds.bottom - 10,
-      brushes: brushesOf(data),
+      brushes: brushesOf(data), holds: data.holds,
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
       solids: this.level.solids,
       tools: {
         whiteout: whiteout(() => this.level.ground),
+        fold: (kit) => this.fold.tool(kit),
         watercolor: (kit) => new Watercolor({ ...kit, view: this.view, getPaint: () => this.weather.paint }),
       },
       getPlayerCollider: () => this.player.collider,
@@ -115,6 +119,7 @@ export class Game {
     });
     this.#start();
     this.visuals.openPage(this.level, this.physics);
+    this.fold?.start();
   }
 
   /** Put the level back to how it began. */
@@ -123,6 +128,7 @@ export class Game {
       this.stopWatching();
       return;
     }
+    this.fold?.reset();
     this.level.reset();
     this.player.body.setEnabled(true);
     this.player.reset();
@@ -235,7 +241,7 @@ export class Game {
     const { ground, ledge, state } = this.player.motor;
     const under = this.player.body.isEnabled() && (state === 'ground' ? ground : ledge)?.body?.handle;
     const drawn = this.drawing.strokes.map((stroke) => ({ ...drawnThing(stroke), carries: stroke.body.handle === under }));
-    return [...drawn, ...this.level.movers.filter(({ gone }) => !gone).map(levelThing)];
+    return [...drawn, ...this.level.movers.filter(({ gone, body }) => !gone && body.isEnabled()).map(levelThing)];
   }
 
   /** Painted water flows around where everything is after the physics step. */
@@ -258,17 +264,19 @@ export class Game {
       this.visuals.render(alpha, realDt);
       return;
     }
+    this.fold?.update(realDt);
     this.physics.render(alpha);
     this.bar.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
+    if (this.fold?.isBusy) this.loop.targetTimeScale = 0;
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.visuals.render(alpha, realDt);
     const { exit } = this.level;
-    exit?.update(realDt, this.player.position);
+    exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
-    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing });
+    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing || this.fold?.isBusy });
   }
 
   /** Part of the ground was erased, or all of it is back. */
@@ -280,6 +288,11 @@ export class Game {
     const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
     const { ground } = this.level;
     if (ledge?.body?.isValid() && (ledge.body.isFixed() ? !ground.holds(inside) : ground.isGoneFrom(ledge.body, inside))) motor.letGo();
+  }
+
+  /** Where a place was printed on the page, which can be folded. */
+  #onPage(p) {
+    return this.fold?.toFlat(p) ?? p;
   }
 
   get #feet() {
@@ -300,7 +313,9 @@ export class Game {
     this.hasBegun = false;
     this.bar.show(this.index);
     this.bar.showTime(0);
-    this.recorder.start(this.levels[this.index]);
+    // Replays can't show a folded page.
+    if (this.fold) this.recorder.stop();
+    else this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
 
@@ -320,10 +335,10 @@ export class Game {
     const gas = this.drawing.gasAt(motor.mouth);
     motor.balloon = gas?.body ?? null;
     const crushed = this.crush.after(this.player.motor, dt);
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt('burst');
+    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
-    else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
+    else if (exit?.contains(this.#onPage(feet)) && this.player.motor.state === 'ground') this.#finish();
   }
 
   /** Their ink bleeds out into the water, for which its height over their feet and its depth below them matter. */
@@ -397,7 +412,7 @@ export class Game {
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
   #leave() {
     const { exit } = this.level;
-    if (Math.abs(this.player.position.x - exit.x) < 0.12) exit.shut();
+    if (Math.abs(this.#onPage(this.player.position).x - exit.x) < 0.12) exit.shut();
     if (!exit.isShut) return;
     this.state = 'done';
     this.player.figure.mesh.visible = false;
@@ -419,6 +434,7 @@ export class Game {
       best: this.progress.best(id),
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
+      hasReplay: !this.fold,
     });
     this.scores?.finish(this.report.part('scores'), {
       level,
@@ -434,7 +450,7 @@ export class Game {
       this.hasBegun ||= Boolean(input.x || input.up || input.down || input.jumpPressed);
       return input;
     }
-    const off = this.state === 'leaving' ? this.level.exit.x - this.player.body.translation().x : 0;
+    const off = this.state === 'leaving' ? this.level.exit.x - this.#onPage(this.player.body.translation()).x : 0;
     return {
       x: Math.abs(off) < 0.08 ? 0 : Math.sign(off),
       up: false, down: false, jumpHeld: false, jumpPressed: false, upPressed: false,
@@ -450,9 +466,11 @@ export class Game {
     }
     if (!this.level) return;
     this.recorder.stop();
+    this.fold?.reset();
     this.drawing.dispose();
     this.player.dispose();
     this.weatherArt?.dispose();
+    this.fold?.dispose();
     this.level.dispose();
     this.physics.dispose();
   }
