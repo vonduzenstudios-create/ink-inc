@@ -45,7 +45,7 @@ function play() {
   };
   step(50);
 
-  const ink = dip('black', 'fine');
+  const ink = dip('black');
   const raw = Array.from({ length: 41 }, (_, i) => ({ x: 8.8 + i * 0.17, y: 0.2 }));
   drawing.reserves.spend(ink, 6.8);
   const line = { points: raw, ink, art: new StrokeArt(ink) };
@@ -158,10 +158,10 @@ test('damaged and hostile replays are refused', async () => {
     { lines: [{ ...run.lines[0], points: [0, 0, 1] }] },
     { player: { ...run.player, x: [1] } },
     { player: { ...run.player, pose: run.player.pose.map(() => 64) } },
-    { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'fine', spent: 1 }] },
+    { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'pen', spent: 1 }] },
     { events: [[0, 99, 0, 0]] },
     { paints: [{ at: 5, until: 2, ink: 'glue', width: 50, points: [0, 0], spent: 1 }] },
-    { cords: [{ from: 0, to: 3, ink: 'black', brush: 'rope', width: 7, x: [[1]], y: [[1]] }] },
+    { cords: [{ from: 0, to: 3, ink: 'black', brush: 'fineTip', width: 7, x: [[1]], y: [[1]] }] },
   ];
   for (const change of broken) await assert.rejects(async () => decode(await encode({ ...run, ...change })), /damaged/, JSON.stringify(change).slice(0, 80));
 });

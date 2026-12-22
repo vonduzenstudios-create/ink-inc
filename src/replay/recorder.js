@@ -52,7 +52,7 @@ export class Recorder {
     this.full = false;
     this.quiet = 0;
     this.live = new Map(); // drawings in the world, and what is saved about each
-    this.liveCords = new Map(); // ropes and elastic, and what is saved about each
+    this.liveCords = new Map(); // limp lines, and what is saved about each
     this.livePaints = new Map(); // what is brushed on the page, and what is saved about each
     this.unborn = new Map(); // art of lines that aren't part of the world yet
     this.drops = 0; // painted ones, at the last look
@@ -182,7 +182,7 @@ export class Recorder {
     return news;
   }
 
-  /** Follow ropes and elastic. Returns true if one is new or gone. */
+  /** Follow limp lines. Returns true if one is new or gone. */
   #watchCords(row) {
     const { cords, frames } = this.#run;
     const list = this.#game.drawing.cords?.list ?? [];
@@ -198,7 +198,7 @@ export class Recorder {
       if (!saved) {
         news = true;
         const empty = () => Array.from({ length: CORD_POINTS }, () => []);
-        saved = { from: frames, to: frames, ...saveInk(cord.ink), x: empty(), y: empty() };
+        saved = { from: frames, to: frames, ...saveInk(cord.ink), tight: cord.tight, x: empty(), y: empty() };
         cords.push(saved);
         this.liveCords.set(cord, saved);
         const line = this.unborn.get(cord.art);

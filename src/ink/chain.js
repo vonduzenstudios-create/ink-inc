@@ -20,11 +20,17 @@ export class Chain {
    */
   constructor(points, { length, density, stiffness }) {
     this.nodes = points.map(({ x, y }) => ({ x, y, vx: 0, vy: 0 }));
-    this.spacing = length / (points.length - 1);
-    this.length = length;
-    this.mass = density * this.spacing;
-    this.give = this.spacing / stiffness;
     this.pulls = new Float64Array(points.length - 1); // newtons in each piece
+    this.density = density;
+    this.stiffness = stiffness;
+    this.setLength(length);
+  }
+
+  setLength(length) {
+    this.length = length;
+    this.spacing = length / this.pulls.length;
+    this.mass = this.density * this.spacing;
+    this.give = this.spacing / this.stiffness;
   }
 
   /** Which piece a distance along the line is on, and how far along that piece, from 0 to 1. */

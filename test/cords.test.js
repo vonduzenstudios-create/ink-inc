@@ -13,9 +13,8 @@ import { Motor } from '../src/player/motor.js';
 import { BODY } from '../src/player/tuning.js';
 
 const DT = 1 / 60;
-const ROPE = dip('black', 'rope');
-const ELASTIC = dip('elastic');
-const art = { setShape() {}, dispose() {}, dry: () => false };
+const CORD = dip('black', 'fineTip');
+const art = { setShape() {}, tint() {}, dispose() {}, dry: () => false };
 const PLENTY = 1000; // units of glue that never tear
 
 before(loadPhysics);
@@ -54,7 +53,7 @@ function setup({ spawn = { x: -20, y: 0.82 }, solids = [] } = {}) {
     /** Draw between points, tied to glue at the ends that are asked for. */
     tie(ink, points, ends = [true, true], units = PLENTY) {
       for (const [k, p] of [[0, points[0]], [1, points.at(-1)]]) if (ends[k]) glue.make([p], units);
-      const ties = [cords.tieAt(points[0], ink), cords.tieAt(points.at(-1), { width: ink.width, from: points[0], elastic: ink === ELASTIC })];
+      const ties = [cords.tieAt(points[0], ink), cords.tieAt(points.at(-1), { width: ink.width, from: points[0] })];
       return cords.add({ points, ink, art, ties });
     },
     draw(points, brush = 'pen') {
@@ -73,7 +72,7 @@ const stretch = ({ points, length }) => pathLength(points) / length;
 
 test('a rope that is dragged off glue hangs straight down from it', () => {
   const sim = setup();
-  const cord = sim.tie(ROPE, [{ x: 0, y: 6 }, { x: 3, y: 6 }], [true, false]);
+  const cord = sim.tie(CORD, [{ x: 0, y: 6 }, { x: 3, y: 6 }], [true, false]);
   assert.equal(cord.span, false);
   sim.run(12);
   const end = cord.points.at(-1);
@@ -83,7 +82,7 @@ test('a rope that is dragged off glue hangs straight down from it', () => {
 
 test('a rope between two dabs of glue carries the player without stretching or collapsing', () => {
   const sim = setup({ spawn: { x: 1, y: 5.5 } });
-  const cord = sim.tie(ROPE, [{ x: -2, y: 6 }, { x: 4, y: 6 }]);
+  const cord = sim.tie(CORD, [{ x: -2, y: 6 }, { x: 1, y: 5.3 }, { x: 4, y: 6 }]);
   assert.equal(cord.span, true);
   let most = 0;
   sim.run(3, {}, () => (most = Math.max(most, stretch(cord))));
@@ -98,7 +97,7 @@ test('a rope between two dabs of glue carries the player without stretching or c
 
 test('the player climbs a hanging rope, swings on it and leaps off', () => {
   const sim = setup({ spawn: { x: 0, y: 3 } });
-  const cord = sim.tie(ROPE, [{ x: 0, y: 9 }, { x: 0, y: 2.5 }], [true, false]);
+  const cord = sim.tie(CORD, [{ x: 0, y: 9 }, { x: 0, y: 2.5 }], [true, false]);
   sim.run(1);
   assert.equal(sim.motor.state, 'rope');
   const from = sim.at.y;
@@ -118,7 +117,7 @@ test('the player climbs a hanging rope, swings on it and leaps off', () => {
 test('elastic throws the player back, higher with jump held, but never without end', () => {
   const land = (keys) => {
     const sim = setup({ spawn: { x: 0, y: 7 } });
-    sim.tie(ELASTIC, [{ x: -2.5, y: 3 }, { x: 2.5, y: 3 }]);
+    sim.tie(CORD, [{ x: -2.5, y: 3 }, { x: 2.5, y: 3 }]);
     sim.run(0.75, keys);
     const { low } = sim;
     const tops = [];
@@ -140,7 +139,7 @@ test('elastic throws the player back, higher with jump held, but never without e
 
 test('the player can jump up through elastic', () => {
   const sim = setup({ spawn: { x: 0, y: 0.82 } });
-  sim.tie(ELASTIC, [{ x: -2, y: 2 }, { x: 2, y: 2 }]);
+  sim.tie(CORD, [{ x: -2, y: 2 }, { x: 2, y: 2 }]);
   sim.run(0.3);
   sim.run(0.35, { jumpHeld: true });
   assert.ok(sim.top > 3, `reached ${sim.top}`);
@@ -148,7 +147,7 @@ test('the player can jump up through elastic', () => {
 
 test('a ball bounces on elastic, and a car is pulled by it', () => {
   const sim = setup();
-  sim.tie(ELASTIC, [{ x: -2, y: 2 }, { x: 2, y: 2 }]);
+  sim.tie(CORD, [{ x: -2, y: 2 }, { x: 2, y: 2 }]);
   const circle = Array.from({ length: 61 }, (_, i) => ({ x: 0.5 * Math.cos(i * 0.10472), y: 6 + 0.5 * Math.sin(i * 0.10472) }));
   const { body } = sim.draw(circle);
   let low = Infinity;
@@ -165,9 +164,9 @@ test('a light drawing hangs from a rope with the player on it', () => {
   const sim = setup({ spawn: { x: 1, y: 3.5 } });
   // A bridge over nothing, held up by a rope at each end.
   const bridge = sim.draw([{ x: -2, y: 5 }, { x: 4, y: 5 }]);
-  sim.tie(ROPE, [{ x: -2, y: 9 }, { x: -2, y: 5 }], [true, false]);
-  sim.tie(ROPE, [{ x: 4, y: 9 }, { x: 4, y: 5 }], [true, false]);
-  const hanging = sim.tie(ROPE, [{ x: 1, y: 5 }, { x: 1, y: 2 }], [false, false]);
+  sim.tie(CORD, [{ x: -2, y: 9 }, { x: -2, y: 5 }], [true, false]);
+  sim.tie(CORD, [{ x: 4, y: 9 }, { x: 4, y: 5 }], [true, false]);
+  const hanging = sim.tie(CORD, [{ x: 1, y: 5 }, { x: 1, y: 2 }], [false, false]);
   assert.ok(hanging.ties[0].stroke === bridge && !hanging.ties[1]);
   sim.run(4);
   assert.equal(sim.motor.state, 'rope');
@@ -177,15 +176,14 @@ test('a light drawing hangs from a rope with the player on it', () => {
 
 test('a rope lies on the floor and does not sink into it', () => {
   const sim = setup();
-  const cord = sim.tie(ROPE, [{ x: 0, y: 2 }, { x: 5, y: 2 }], [true, false]);
+  const cord = sim.tie(CORD, [{ x: 0, y: 2 }, { x: 5, y: 2 }], [true, false]);
   sim.run(6);
   assert.ok(Math.min(...cord.points.map(({ y }) => y)) > 0.02);
   assert.ok(stretch(cord) < 1.05);
 });
 
 test('limp lines are never solid, and nor is glue', () => {
-  assert.deepEqual(Object.keys(BRUSHES).filter((id) => dip('black', id).limp), ['rope']);
-  assert.ok(ELASTIC.limp);
+  assert.deepEqual(Object.keys(BRUSHES).filter((id) => dip('black', id).limp), ['fineTip']);
   const sim = setup({ spawn: { x: 0, y: 5 } });
   sim.glue.make([{ x: 0, y: 3 }], PLENTY);
   sim.run(1);
@@ -222,7 +220,7 @@ test('elastic drawn around a ledge rests on its corner', () => {
 
 test('elastic never cuts through a ledge while the player bounces beside it', () => {
   const sim = setup({ spawn: { x: 1, y: 8 }, solids: [LEDGE] });
-  const cord = sim.tie(ELASTIC, [{ x: -1.5, y: 4.3 }, { x: 4, y: 4.3 }]);
+  const cord = sim.tie(CORD, [{ x: -1.5, y: 4.3 }, { x: 4, y: 4.3 }]);
   let bends = 0;
   let top = 0;
   sim.run(5, { jumpHeld: true }, (t) => {
@@ -239,8 +237,9 @@ test('elastic that hangs over a corner pulls up what is tied to it', () => {
   const circle = Array.from({ length: 61 }, (_, i) => ({ x: 0.7 + 0.4 * Math.cos(i * 0.10472), y: 0.5 + 0.4 * Math.sin(i * 0.10472) }));
   const { body } = sim.draw(circle);
   sim.glue.make([{ x: -2, y: 4.5 }], PLENTY);
-  const points = [{ x: -2, y: 4.5 }, { x: 0.8, y: 4.5 }, { x: 0.7, y: 0.9 }];
-  const cord = sim.cords.add({ points, ink: ELASTIC, art, ties: [sim.cords.tieAt(points[0]), sim.cords.tieAt(points[2])] });
+  const points = [{ x: -2, y: 4.5 }, { x: 0.2, y: 4.2 }, { x: 0.7, y: 0.9 }];
+  // Drawn tight over the corner.
+  const cord = sim.cords.add({ points, ink: CORD, art, ties: [sim.cords.tieAt(points[0]), sim.cords.tieAt(points[2])] });
   assert.ok(cord.ties[1].stroke);
   sim.run(3, {}, () => cord.path && assert.ok(!cuts(cord.path)));
   assert.ok(body.translation().y > 0.6, `hangs at ${body.translation().y}`);
@@ -293,9 +292,9 @@ test('something too heavy for its glue falls soon after it is drawn', () => {
 });
 
 test('a stuck line bends under the player but keeps its place in the glue', () => {
-  const sim = setup({ spawn: { x: 1.8, y: 5.5 } });
+  const sim = setup({ spawn: { x: 2.8, y: 5.5 } });
   sim.glue.make([{ x: -0.5, y: 4 }, { x: 0.5, y: 4 }], PLENTY);
-  const { bend, body, parts: [part] } = sim.draw([{ x: -0.5, y: 4 }, { x: 2.5, y: 4 }], 'fine');
+  const { bend, body, parts: [part] } = sim.draw([{ x: -0.5, y: 4 }, { x: 3.5, y: 4 }]);
   sim.run(2);
   assert.equal(sim.motor.state, 'ground');
   const points = bend.pointsOf(part).map((p) => ({ x: p.x + body.translation().x, y: p.y + body.translation().y }));
@@ -305,12 +304,12 @@ test('a stuck line bends under the player but keeps its place in the glue', () =
 
 test('a dab holds a swinging player on a rope, and a bouncing one on elastic, for a while', () => {
   const swing = setup({ spawn: { x: 0, y: 3.2 } });
-  const rope = swing.tie(ROPE, [{ x: 0, y: 6 }, { x: 0, y: 2.5 }], [true, false], 1);
+  const rope = swing.tie(CORD, [{ x: 0, y: 6 }, { x: 0, y: 2.5 }], [true, false], 1);
   let hung = 0;
   swing.run(8, {}, () => (hung += rope.ties[0] && swing.motor.state === 'rope' ? DT : 0));
   assert.ok(hung > 6, `hung for ${hung} s`);
   const bounce = setup({ spawn: { x: 0, y: 5 } });
-  const band = bounce.tie(ELASTIC, [{ x: -2, y: 3 }, { x: 2, y: 3 }], [true, true], 1);
+  const band = bounce.tie(CORD, [{ x: -2, y: 3 }, { x: 2, y: 3 }], [true, true], 1);
   let tied = 0;
   bounce.run(12, { jumpHeld: true }, () => (tied += band.span ? DT : 0));
   assert.ok(tied > 4 && tied < 12, `held for ${tied} s`);
@@ -318,10 +317,47 @@ test('a dab holds a swinging player on a rope, and a bouncing one on elastic, fo
 
 test('ground that is taken away lets go of what was tied to it', () => {
   const sim = setup({ solids: [LEDGE] });
-  const cord = sim.cords.add({ points: [{ x: 0, y: 3 }, { x: 3, y: 3 }], ink: ROPE, art, ties: [sim.cords.tieAt({ x: 0.05, y: 3 }), null] });
+  const cord = sim.cords.add({ points: [{ x: 0, y: 3 }, { x: 3, y: 3 }], ink: CORD, art, ties: [sim.cords.tieAt({ x: 0.05, y: 3 }), null] });
   assert.ok(cord.ties[0].ground);
   sim.cords.reshape([LEDGE]);
   assert.ok(cord.ties[0]);
   sim.cords.reshape([]);
   assert.equal(cord.ties[0], null);
+});
+
+test('a line is only tight when it was drawn straight between two ties', () => {
+  const sim = setup();
+  const tight = (points, ends) => sim.tie(CORD, points, ends).tight;
+  const [a, b] = [{ x: 0, y: 5 }, { x: 5, y: 5 }];
+  assert.ok(tight([a, b]));
+  assert.ok(tight([a, { x: 2, y: 5.2 }, { x: 3, y: 4.8 }, b]), 'a hand is never quite steady');
+  assert.ok(!tight([a, { x: 2.5, y: 4 }, b]), 'drawn with a sag');
+  assert.ok(!tight([{ x: 10, y: 5 }, { x: 15, y: 5 }], [true, false]), 'one end is loose');
+});
+
+test('the player holds on to a tight line from below, crosses it, and climbs a steep one', () => {
+  const sim = setup({ spawn: { x: 0, y: 0.82 } });
+  const cord = sim.tie(CORD, [{ x: -1, y: 3 }, { x: 5, y: 3 }]);
+  assert.ok(cord.tight);
+  sim.run(1, { jumpHeld: true });
+  assert.equal(sim.motor.state, 'cross');
+  sim.run(1);
+  assert.ok(sim.at.y > 1.6, `sags to ${sim.at.y}`);
+  const { x } = sim.at;
+  sim.run(1, { x: 1 });
+  assert.ok(sim.at.x > x + 1.5, `crossed ${sim.at.x - x} m`);
+  // Leaping off throws them over it, and then they land on top.
+  sim.run(0.8, { jumpHeld: true });
+  assert.equal(sim.motor.state, 'air');
+
+  sim.run(3);
+  assert.ok(sim.at.y > 2.8 && sim.motor.state === 'air', `ends at ${sim.at.y}, ${sim.motor.state}`);
+
+  const wall = setup({ spawn: { x: 0, y: 3 } });
+  assert.ok(wall.tie(CORD, [{ x: 0, y: 9 }, { x: 0.3, y: 1 }]).tight);
+  wall.run(1);
+  assert.equal(wall.motor.state, 'rope');
+  const { y } = wall.at;
+  wall.run(0.5, { up: true });
+  assert.ok(wall.at.y > y + 1, `climbed ${wall.at.y - y} m`);
 });

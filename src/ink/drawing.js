@@ -204,7 +204,7 @@ export class Drawing {
     }
   }
 
-  /** The same for ropes and elastic. */
+  /** The same for limp lines. */
   dissolveCords(colliders) {
     for (const { chain, ink } of this.cords.dissolve(colliders)) for (const p of chain.nodes) this.bits.spray(p, ink.line, 1, 1.5);
   }
@@ -353,7 +353,7 @@ export class Drawing {
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
-  /** Start a rope or elastic, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
+  /** Start a limp line, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
   #beginLimp(at) {
     const ink = this.#ink;
     const tie = this.cords.tieAt(at, ink);
@@ -366,10 +366,10 @@ export class Drawing {
 
   /** What the end of a limp line would be tied to if it were let go here. */
   #endTie({ ink, points }) {
-    return this.cords.tieAt(points.at(-1), { width: ink.width, from: points[0], elastic: ink.id === 'elastic' });
+    return this.cords.tieAt(points.at(-1), { width: ink.width, from: points[0] });
   }
 
-  /** Let go of a rope or elastic, tied to what is at its ends now. */
+  /** Let go of a limp line, tied to what is at its ends now. */
   #hang(line) {
     const { points, ink, art } = line;
     const ties = [line.tie ?? this.cords.tieAt(points[0], ink), this.#endTie(line)];
@@ -496,6 +496,8 @@ export class Drawing {
     const path = this.#path(line);
     if (line.sketch) line.sketch.set(path, { points: path, closed: false });
     else line.art.setShape({ points: line.points, closed: false });
+    // The colour tells what it is going to be.
+    if (line.art && line.ink.limp) line.art.tint(this.cords.coreOf(line.points, [line.tie, this.#endTie(line)]));
     line.joins = !line.art?.ink.limp && path.length > 2 && loopOf(path) !== null;
     line.stack = line.art && !line.joins && !line.ink.limp ? this.#stackUnder(line) : 1;
   }

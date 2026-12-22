@@ -69,6 +69,7 @@ export const MOVE = {
   crossSpeed: 3.6,
   ropePump: 9, // how hard they can swing it, in metres per second squared
   ropeJump: 0.85, // share of a normal jump when letting go of one
+  tightJump: 1, // the same from under a tight one, just enough to land on top of it
   ropeJumpX: 2.5, // speed added to the side
-  bandJump: 0.75, // share of a normal jump off elastic that is at rest
+  bandJump: 0.75, // share of a normal jump off a tight one that is at rest
 };

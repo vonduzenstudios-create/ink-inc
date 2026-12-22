@@ -162,7 +162,7 @@ test('a slanted board turns the wind upward', () => {
 test('a sail carries a boat along, and it goes slower than the wind', () => {
   const { draw, run } = basin({ winds: [{ x: 0, y: 0, w: 40, h: 9, vx: 10 }] });
   const hull = [[3, 1.1], [3.8, 0], [8.2, 0], [9, 1.1], [3, 1.1]];
-  const boat = draw([path(...hull), path([6, 0.5], [6, 4.5])], 'fine');
+  const boat = draw([path(...hull), path([6, 0.5], [6, 4.5])]);
   run(8);
   const { x } = boat.body.translation();
   assert.ok(x > 14 && x < 40, `sailed to ${x}`);
@@ -205,11 +205,10 @@ test('helium lifts a shape by how much is in it, against how heavy the drawing i
     run(3);
     return heightOf(stroke) - start;
   };
-  const [empty, little, full] = [0, 0.2, 1].map((share) => rise('fine', share));
+  const [empty, little, full] = [0, 0.2, 1].map((share) => rise('pen', share));
   assert.ok(empty < -1 && little < -1, `${empty} and ${little}: too little helium falls`);
-  assert.ok(full > 5 && full < 15, `a full one floats up gently: ${full}`);
-  assert.ok(rise('pen', 1) < full - 2, 'a heavier outline rises more slowly');
-  assert.ok(rise('marker', 1) < 0, 'and can be too heavy');
+  assert.ok(full > 3 && full < 15, `a full one floats up gently: ${full}`);
+  assert.ok(rise('marker', 1) < 0, 'an outline can be too heavy');
   const string = path([20, 2], [20, 0.5]);
   const plank = path([18, 0.5], [22, 0.5]);
   assert.ok(rise('pen', 1, [circle(20, 3, 1), string, plank]) < 0, 'so can its load');
@@ -217,7 +216,7 @@ test('helium lifts a shape by how much is in it, against how heavy the drawing i
 
 test('a balloon comes to rest below the top of the page', () => {
   const { draw, run } = basin({ water: false, top: 12 });
-  const stroke = inflate(draw([circle(20, 0, 1)], 'fine'));
+  const stroke = inflate(draw([circle(20, 0, 1)]));
   run(12);
   const y = heightOf(stroke);
   run(3);
@@ -227,7 +226,7 @@ test('a balloon comes to rest below the top of the page', () => {
 
 test('a balloon keeps its load below it', () => {
   const { draw, run } = basin({ water: false });
-  const stroke = inflate(draw([circle(20, 0, 1.4), path([20, 1.4], [20, 3.4])], 'fine')); // its string on top
+  const stroke = inflate(draw([circle(20, 0, 1.4), path([20, 1.4], [20, 3.4])])); // its string on top
   stroke.body.setAngvel(0.3, true);
   run(15);
   assert.ok(Math.cos(stroke.body.rotation()) < -0.95, `turned ${stroke.body.rotation()}`);
@@ -235,7 +234,7 @@ test('a balloon keeps its load below it', () => {
 
 test('wind carries a balloon along', () => {
   const { draw, run } = basin({ water: false, top: 5, winds: [{ x: 0, y: -4, w: 40, h: 14, vx: 6 }] });
-  const stroke = inflate(draw([circle(6, 2, 1)], 'fine'));
+  const stroke = inflate(draw([circle(6, 2, 1)]));
   run(4);
   const { x } = stroke.body.linvel();
   assert.ok(x > 2.5 && x < 6.5, `${x} m/s`);

@@ -66,7 +66,7 @@ test('thorns hurt feet, except inside a loop with a thick enough rim', () => {
   const bed = new Thorns({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], height: 0.6 });
   const feet = { x: 5, y: 0.2 };
   assert.ok(bed.hurts(feet));
-  assert.ok(bed.hurts(feet, BRUSHES.fine.width));
+  assert.ok(bed.hurts(feet, 0.1));
   assert.ok(!bed.hurts(feet, BRUSHES.pen.width));
 });
 
