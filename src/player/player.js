@@ -50,6 +50,13 @@ export class Player {
     this.stepOffset = 0;
   }
 
+  /** Step up onto a line that was drawn through the player's feet. */
+  stepOver(points, radius) {
+    const lift = this.motor.stepOver(points, radius);
+    this.previous.y += lift;
+    this.stepOffset -= lift;
+  }
+
   fixedUpdate(dt) {
     if (this.motor.body.translation().y < this.bottom) this.reset();
     const { x, y } = this.motor.body.translation();

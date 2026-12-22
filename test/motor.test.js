@@ -328,6 +328,17 @@ test('walks off a log that something keeps from rolling', () => {
   assert.ok(s.pos.x < -2 && s.pos.y < 1, `at ${s.pos.x}, ${s.pos.y}`);
 });
 
+test('steps up onto a line drawn through the feet, but not through the body', () => {
+  const line = (y) => Array.from({ length: 60 }, (_, i) => ({ x: i * 0.06 - 1.8, y }));
+  const s = setup();
+  assert.equal(s.motor.stepOver(line(1), 0.09), 0);
+  assert.ok(s.motor.stepOver(line(0.1), 0.09) > 0.18);
+  assert.ok(s.pos.y - REST > 0.19, `feet at ${s.pos.y - REST}`);
+
+  const low = setup(({ box }) => box(0, 1.8, 4, 0.2));
+  assert.equal(low.motor.stepOver(line(0.1), 0.09), 0, 'no headroom');
+});
+
 /** A light cart without friction on a 10 degree slope. Returns its speed after a while. */
 function coast(rides) {
   const angle = Math.PI / 18;
