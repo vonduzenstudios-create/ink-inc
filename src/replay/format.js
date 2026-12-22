@@ -22,7 +22,8 @@
  *                ledgeX, ledgeY  the ledge they hang on, from the middle of the body
  *                climb           how far up a ledge, in percent. On a rope, how far along it they hold
  *                                on, in centimetres. There, the ledge is the place they hold, and the
- *                                speed is how far they lean, in hundredths of a radian
+ *                                speed is how far they lean, in hundredths of a radian. Crouched on
+ *                                the ground or in the air, how high the space is there, in centimetres
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
  *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
@@ -80,14 +81,15 @@ const MAX_SAMPLES = 2e6; // in all tracks together, so that reading one stays qu
 const MAX_VALUE = 1e6;
 
 /** The player's pose for one frame as a number: what they do, where they face, and how. */
-export const packPose = ({ state, facing, skidding, pushing }) =>
-  STATES.indexOf(state) + (facing > 0 ? 8 : 0) + (skidding ? 16 : 0) + (pushing ? 32 : 0);
+export const packPose = ({ state, facing, skidding, pushing, crouching }) =>
+  STATES.indexOf(state) + (facing > 0 ? 8 : 0) + (skidding ? 16 : 0) + (pushing ? 32 : 0) + (crouching ? 64 : 0);
 
 export const unpackPose = (pose) => ({
   state: STATES[pose & 7],
   facing: pose & 8 ? 1 : -1,
   skidding: Boolean(pose & 16),
   pushing: Boolean(pose & 32),
+  crouching: Boolean(pose & 64), // runs from before players could crouch never have it
 });
 
 /** Turn a run into bytes. Throws if it is too long. */
@@ -222,7 +224,7 @@ function readRun(run) {
 }
 
 function checkPoses(player) {
-  check(player.pose.every((pose) => pose >= 0 && pose < 64 && STATES[pose & 7]), 'pose');
+  check(player.pose.every((pose) => pose >= 0 && pose < 128 && STATES[pose & 7]), 'pose');
   return player;
 }
 

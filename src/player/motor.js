@@ -41,7 +41,8 @@ function toWorld(body, local) {
  * reads back the velocity the solver left, applies the rules, and sets it again.
  *
  * States: ground, air, wall (sliding), hang, climb, rope (on one that hangs), cross (under one
- * that is tied at both ends).
+ * that is tied at both ends). On the ground and in the air they can also be crouched. The body then
+ * gets lower but keeps its feet and its position, which stays where the middle of a standing one is.
  */
 export class Motor {
   constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null }) {
@@ -57,15 +58,18 @@ export class Motor {
         .setCcdEnabled(true),
     );
     const r = BODY.cornerRadius;
-    this.collider = world.createCollider(
-      RAPIER.ColliderDesc.roundCuboid(BODY.halfWidth - r, BODY.halfHeight - r, r)
+    // One for standing and one for crouching, of which one is on. Changing the shape of a collider
+    // instead makes Rapier lose the ground under it.
+    this.colliders = [BODY.halfHeight * 2, BODY.crouchHeight].map((height) => world.createCollider(
+      RAPIER.ColliderDesc.roundCuboid(BODY.halfWidth - r, height / 2 - r, r)
+        .setTranslation(0, height / 2 - BODY.halfHeight)
         .setMass(BODY.mass)
         .setFriction(0)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0)
         .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min),
       this.body,
-    );
+    ));
     this.senses = new Senses(RAPIER, world, this.body);
     this.reset(spawn);
   }
@@ -73,6 +77,7 @@ export class Motor {
   reset(spawn) {
     this.body.setTranslation(spawn, true);
     this.body.setLinvel(still, true);
+    this.setCrouch(false);
     this.state = 'air';
     this.stateTime = 0;
     this.facing = 1;
@@ -103,6 +108,26 @@ export class Motor {
     this.events = [];
   }
 
+  setCrouch(crouched) {
+    this.crouching = crouched;
+    this.sliding = false; // on after crouching at a run
+    this.headroom = BODY.crouchHeight; // how high the space is that they crouch in
+    this.senses.crouch(crouched);
+    this.colliders.forEach((collider, i) => collider.setEnabled(crouched === Boolean(i)));
+  }
+
+  /** The one that is on now. */
+  get collider() {
+    return this.colliders[Number(this.crouching)];
+  }
+
+  /** The space that the body takes up now. */
+  get box() {
+    const { x, y } = this.body.translation();
+    const { lower } = this.senses;
+    return { x, y: y + lower, halfWidth: BODY.halfWidth, halfHeight: BODY.halfHeight + lower };
+  }
+
   /**
    * Move up until clear of a line made of round dots, if that takes no more than a step up.
    * Returns how far the player moved, or 0 if there is no room or the line is too high.
@@ -110,9 +135,11 @@ export class Motor {
   stepOver(points, radius) {
     if (this.state === 'hang' || this.state === 'climb' || this.grip) return 0;
     const pos = this.body.translation();
+    const { halfHeight } = this.box;
+    const { lower } = this.senses;
     const near = points.filter((p) => Math.abs(p.x - pos.x) < BODY.halfWidth + radius);
     const touches = (y) => near.some((p) =>
-      Math.hypot(Math.max(0, Math.abs(p.x - pos.x) - BODY.halfWidth), Math.max(0, Math.abs(p.y - y) - BODY.halfHeight)) < radius);
+      Math.hypot(Math.max(0, Math.abs(p.x - pos.x) - BODY.halfWidth), Math.max(0, Math.abs(p.y - y - lower) - halfHeight)) < radius);
     if (!touches(pos.y)) return 0; // moved already, but the collider follows at the next step
     for (let lift = 0.02; lift <= MOVE.stepOverHeight; lift += 0.02) {
       const at = { x: pos.x, y: pos.y + lift };
@@ -160,8 +187,14 @@ export class Motor {
   }
 
   updateFree(dt, input, pos, vel) {
+    if (this.crouching && !input.down && this.senses.canStand(pos)) this.setCrouch(false);
     if (this.tryRope(input, pos, vel)) return;
     this.senseGround(pos, vel);
+    if (this.state === 'ground' && input.down && !this.crouching) this.setCrouch(true);
+    if (this.crouching) {
+      const ahead = this.facing * 0.4 + vel.x * 0.07;
+      this.headroom = this.senses.headroom(pos, ahead, BODY.halfHeight * 2);
+    }
     if (this.state === 'ground') this.moveOnGround(dt, input, pos, vel);
     else this.moveInAir(dt, input, pos, vel);
   }
@@ -207,14 +240,15 @@ export class Motor {
     this.surfaceSpeed = before;
     const carry = this.carry(tangent);
 
-    const target = input.x * MOVE.runSpeed;
+    const target = input.x * (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed);
     let rate = MOVE.groundAccel;
-    if (!input.x) rate = MOVE.groundBrake;
+    if (this.crouching) rate = this.crouchRate(before, input);
+    else if (!input.x) rate = MOVE.groundBrake;
     else if (before * input.x < 0) {
       rate = MOVE.groundTurn;
       if (Math.abs(before) > 4 && !this.skidding) this.emit('skid');
     }
-    this.skidding = input.x !== 0 && before * input.x < 0;
+    this.skidding = !this.crouching && input.x !== 0 && before * input.x < 0;
 
     if (input.x) {
       const obstacle = this.senses.wall(pos, input.x);
@@ -235,6 +269,15 @@ export class Motor {
 
     const start = before + carry.change;
     this.standOn(dt, tangent, start, approach(start, target, rate * dt), carry, vel);
+  }
+
+  /** How fast a crouched player changes speed. One who was running slides on for a bit. */
+  crouchRate(before, input) {
+    const pace = Math.abs(before);
+    if (pace > MOVE.crouchSpeed * 1.3) this.sliding = true;
+    else if (pace < (input.x ? MOVE.crouchSpeed + 0.1 : 0.3)) this.sliding = false;
+    if (this.sliding) return before * input.x < 0 ? MOVE.crouchSlideTurn : MOVE.crouchSlide;
+    return input.x ? MOVE.crouchAccel : MOVE.groundBrake;
   }
 
   /**
@@ -296,6 +339,7 @@ export class Motor {
   }
 
   jump(vel, under = still) {
+    if (this.crouching && this.senses.cast(this.senses.clear, this.body.translation(), { x: 0, y: 1 }, MOVE.crouchHop)) return;
     if (this.ground?.body?.isDynamic()) {
       const kick = -MOVE.jumpSpeed * BODY.mass * 0.5;
       this.ground.body.applyImpulseAtPoint({ x: 0, y: kick }, this.ground.point, true);
@@ -357,6 +401,7 @@ export class Motor {
   }
 
   moveOnWall(dt, input, pos, vel) {
+    if (this.crouching) return;
     const held = input.x ? this.senses.wall(pos, input.x) : null;
     const near = held ? null : this.senses.wall(pos, -1, 0.12) ? -1 : this.senses.wall(pos, 1, 0.12) ? 1 : 0;
     const side = held ? input.x : near;
@@ -402,7 +447,7 @@ export class Motor {
   }
 
   tryGrab(input, pos, vel) {
-    if (this.grabCooldown || vel.y > 1.5 || input.down) return false;
+    if (this.grabCooldown || vel.y > 1.5 || input.down || this.crouching) return false;
     const side = input.x || this.facing;
     if (input.x === 0 && vel.x * side < 0) return false;
     const ledge = this.senses.ledge(pos, side);
@@ -435,7 +480,7 @@ export class Motor {
 
   /** Grab a rope that is within reach. In the air that happens by itself, on the ground up does it. */
   tryRope(input, pos, vel) {
-    if (this.ropeCooldown || input.down) return false;
+    if (this.ropeCooldown || input.down || this.crouching) return false;
     if (this.state === 'ground' ? !input.upPressed : vel.y > MOVE.ropeGrabSpeed && !input.up) return false;
     const { ropeReach, crossReach, ropeGrabX } = MOVE;
     const found = this.findRope({ x: pos.x, y: pos.y + ropeReach }, { x: ropeGrabX, up: crossReach - ropeReach, down: ropeReach });
@@ -574,6 +619,7 @@ export class Motor {
       this.sinceJumpPress = Infinity;
       this.climbFrom = { x: pos.x - point.x, y: pos.y - point.y };
       this.climbTo = { x: stand.x - point.x, y: stand.y - point.y - 0.02, out: this.ledge.side * stand.out };
+      this.setCrouch(stand.low);
       this.enter('climb');
       this.emit('climb');
     }

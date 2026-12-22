@@ -5,24 +5,68 @@ const WALL_NORMAL = 0.9;
 const LEDGE_RISE = 0.6; // metres that the ground behind a ledge's edge may rise for the player to climb it
 export const WALKABLE = Math.cos(MOVE.maxSlope);
 
+/**
+ * The shapes to look with for a body of some height. Bodies of every height have their feet in the
+ * same place, so `lower` is how far their middle is below that of a standing one. `chest` is where
+ * the middle of the torso is, and `torso` says from where to where it goes, from the feet.
+ */
+function shapesFor(RAPIER, height, [hip, shoulder]) {
+  const r = BODY.cornerRadius;
+  const half = height / 2;
+  return {
+    // Slightly slimmer than the real body, so walls never count as ground.
+    feet: new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, half - r, r),
+    torso: new RAPIER.RoundCuboid(BODY.halfWidth - r, (shoulder - hip) / 2 - r, r),
+    full: new RAPIER.RoundCuboid(BODY.halfWidth - r, half - r, r),
+    clear: new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, half - r - 0.02, r),
+    lower: half - BODY.halfHeight,
+    chest: (hip + shoulder) / 2 - half, // from the middle of this body, as cast() adds `lower`
+  };
+}
+
 /** Questions the player asks about the world around it. */
 export class Senses {
   constructor(RAPIER, world, body) {
     this.RAPIER = RAPIER;
     this.world = world;
     this.body = body;
-    const r = BODY.cornerRadius;
-    // Slightly slimmer than the real body, so walls never count as ground.
-    this.feet = new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, BODY.halfHeight - r, r);
     // Hip to shoulder only: a line lying at the player's shins is not a wall.
-    this.torso = new RAPIER.RoundCuboid(BODY.halfWidth - r, 0.35 - r, r);
-    this.full = new RAPIER.RoundCuboid(BODY.halfWidth - r, BODY.halfHeight - r, r);
-    this.clear = new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, BODY.halfHeight - r - 0.02, r);
+    this.tall = shapesFor(RAPIER, BODY.halfHeight * 2, [0.6, 1.3]);
+    this.low = shapesFor(RAPIER, BODY.crouchHeight, [0.34, 0.7]);
+    // What standing up takes, from the crouched head to the standing one.
+    const [bottom, top] = [BODY.crouchHeight + 0.01, BODY.halfHeight * 2 - 0.02];
+    this.rise = { shape: new RAPIER.Cuboid(BODY.halfWidth - 0.03, (top - bottom) / 2), y: (top + bottom) / 2 - BODY.halfHeight };
+    this.crouch(false);
   }
 
+  /** From now on, look with the body that the player has while crouched, or while standing. */
+  crouch(crouched) {
+    Object.assign(this, crouched ? this.low : this.tall);
+  }
+
+  /** Whether a crouched player has room to stand up. */
+  canStand(pos) {
+    return !this.world.intersectionWithShape(
+      { x: pos.x, y: pos.y + this.rise.y }, 0, this.rise.shape,
+      this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
+    );
+  }
+
+  /** How high the space is over a crouched player and just ahead of them, from their feet, up to `most`. */
+  headroom(pos, ahead, most) {
+    const from = 0.55;
+    let room = most;
+    for (const x of [-0.2 * Math.sign(ahead), 0, ahead / 2, ahead]) {
+      const hit = this.ray({ x: pos.x + x, y: pos.y - BODY.halfHeight + from }, { x: 0, y: 1 }, most - from);
+      if (hit && hit.distance > 0) room = Math.min(room, from + hit.distance);
+    }
+    return Math.max(room, BODY.crouchHeight);
+  }
+
+  /** `from` is where the middle of a standing body would be, also for the shapes of a crouched one. */
   cast(shape, from, dir, distance, accept) {
     const hit = this.world.castShape(
-      from, 0, dir, shape, 0, distance, true,
+      { x: from.x, y: from.y + this.lower }, 0, dir, shape, 0, distance, true,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, accept,
     );
     if (!hit) return null;
@@ -52,7 +96,7 @@ export class Senses {
 
   isFree(at) {
     return !this.world.intersectionWithShape(
-      at, 0, this.clear,
+      { x: at.x, y: at.y + this.lower }, 0, this.clear,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
     );
   }
@@ -78,7 +122,7 @@ export class Senses {
 
   /** A near-vertical surface at body height. `side` is -1 or 1. */
   wall(pos, side, reach = 0.06) {
-    const from = { x: pos.x - side * 0.03, y: pos.y + 0.15 };
+    const from = { x: pos.x - side * 0.03, y: pos.y + this.chest };
     const hit = this.cast(this.torso, from, { x: side, y: 0 }, reach + 0.03);
     return hit && hit.normal.x * side < -WALL_NORMAL ? hit : null;
   }
@@ -116,9 +160,19 @@ export class Senses {
   /**
    * Where the middle of the body ends up when the player climbs a ledge from `pos`, or null if there
    * is no room. The ground behind a rough edge can rise a little further, or be bumpy. `out` is how
-   * far they have to lean back on their way up, because the edge sticks out over them.
+   * far they have to lean back on their way up, because the edge sticks out over them. `low` tells
+   * that there is only room for them crouched.
    */
-  footing(pos, { point, side }) {
+  footing(pos, ledge) {
+    const stand = this.footingNow(pos, ledge);
+    if (stand) return { ...stand, low: false };
+    this.crouch(true);
+    const low = this.footingNow(pos, ledge);
+    this.crouch(false); // nobody hangs on a ledge crouched
+    return low && { ...low, low: true };
+  }
+
+  footingNow(pos, { point, side }) {
     const flat = { x: point.x + side * (BODY.halfWidth + 0.05), y: point.y + BODY.halfHeight + 0.04 };
     if (this.isFree(flat)) return { ...flat, out: this.wayUp(pos, flat, side) ?? 0 };
     for (const inward of [0.05, 0.2, 0.35, 0.5]) {
@@ -149,11 +203,21 @@ export class Senses {
   step(pos, side, ahead) {
     const blocked = this.cast(this.full, { x: pos.x, y: pos.y + 0.01 }, { x: side, y: 0 }, ahead);
     if (!blocked || blocked.normal.y >= WALKABLE) return null;
-    const raised = { x: pos.x, y: pos.y + MOVE.stepHeight + 0.02 };
+    // Under a low ceiling there may only be room for a smaller step.
+    const lifts = this.lower ? [1, 0.6, 0.3] : [1];
+    for (const share of lifts) {
+      const height = this.stepUp(pos, side, ahead, MOVE.stepHeight * share + 0.02);
+      if (height) return height;
+    }
+    return null;
+  }
+
+  stepUp(pos, side, ahead, lift) {
+    const raised = { x: pos.x, y: pos.y + lift };
     if (!this.isFree(raised)) return null;
     if (this.cast(this.full, raised, { x: side, y: 0 }, ahead + 0.08)) return null;
     const over = { x: pos.x + side * (ahead + 0.08), y: raised.y };
-    const landing = this.cast(this.full, over, { x: 0, y: -1 }, MOVE.stepHeight + 0.02);
+    const landing = this.cast(this.full, over, { x: 0, y: -1 }, lift);
     if (!landing || landing.normal.y < WALKABLE) return null;
     const height = raised.y - landing.distance - pos.y;
     return height > 0.015 ? height : null;

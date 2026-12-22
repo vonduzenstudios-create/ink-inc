@@ -10,7 +10,7 @@ import { Reserves } from '../src/ink/reserves.js';
 import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
 import { levels } from '../src/levels/index.js';
 import { Player } from '../src/player/player.js';
-import { decode, encode } from '../src/replay/format.js';
+import { decode, encode, packPose, unpackPose } from '../src/replay/format.js';
 import { shareOf } from '../src/replay/inkBody.js';
 import { Playback } from '../src/replay/playback.js';
 import { Recorder } from '../src/replay/recorder.js';
@@ -146,6 +146,17 @@ test('a replay from before time counted has no clock', async () => {
   assert.equal((await decode(await encode({ ...run, clock: undefined }))).clock, undefined);
 });
 
+test('a replay tells when the player is crouched, and one from before that has nobody crouched', async () => {
+  const { run } = play();
+  const old = await decode(await encode(run));
+  assert.ok(old.player.pose.every((pose) => pose < 64 && !unpackPose(pose).crouching));
+  const pose = packPose({ state: 'ground', facing: 1, crouching: true });
+  const player = { ...run.player, pose: run.player.pose.map(() => pose), climb: run.player.climb.map(() => 80) };
+  const { ghost } = show(await decode(await encode({ ...run, player })));
+  assert.ok(ghost.motor.crouching && ghost.motor.state === 'ground');
+  assert.equal(ghost.motor.headroom, 0.8);
+});
+
 test('waiting around takes no space', () => {
   const { run } = play();
   assert.ok(run.frames <= run.ticks);
@@ -174,7 +185,7 @@ test('damaged and hostile replays are refused', async () => {
     { lines: [{ ...run.lines[0], at: -1 }] },
     { lines: [{ ...run.lines[0], points: [0, 0, 1] }] },
     { player: { ...run.player, x: [1] } },
-    { player: { ...run.player, pose: run.player.pose.map(() => 64) } },
+    { player: { ...run.player, pose: run.player.pose.map(() => 128) } },
     { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'pen', spent: 1 }] },
     { events: [[0, 99, 0, 0]] },
     { paints: [{ at: 5, until: 2, ink: 'glue', width: 50, points: [0, 0], spent: 1 }] },

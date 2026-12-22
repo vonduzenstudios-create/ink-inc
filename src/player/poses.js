@@ -119,6 +119,100 @@ export function run(phase, speed) {
   });
 }
 
+/**
+ * Crouched poses take `hunch`, from 0 with room above to 1 in the lowest gap there is. There the
+ * back gets flat, the head goes down in front and the hands help on the ground.
+ */
+export function crouch(time, sinceStill, hunch) {
+  const breath = Math.sin(time * 2.4);
+  // After a while, look up and around, then forward again.
+  const cycle = (sinceStill - 2.5) % 4.5;
+  const look = sinceStill > 2.5 && cycle < 1.4 ? smooth(Math.min(cycle, 1.4 - cycle) * 5) : 0;
+  const feet = { near: [0.1, ANKLE], far: [-0.2, ANKLE + 0.04, -0.55] };
+  const open = build({
+    ...feet, hipX: -0.2, hipY: 0.4 + breath * 0.007,
+    lean: 0.62 + breath * 0.02 - look * 0.1, bend: 0.2 - look * 0.12 + breath * 0.015, nod: -0.32 - breath * 0.03 - look * 0.4,
+    nearArm: { swing: 0.35, elbow: 0.95 + breath * 0.04 }, farArm: { swing: -0.15, elbow: 0.7 - breath * 0.03 },
+  });
+  const flat = build({
+    ...feet, hipX: -0.27, hipY: 0.31 + breath * 0.004,
+    lean: 1.2, bend: 0.2, nod: 0.48 - breath * 0.03 - look * 0.12,
+    nearArm: { x: 0.36, y: HAND }, farArm: { x: 0.2, y: HAND },
+  });
+  return mix(open, flat, hunch);
+}
+
+const HAND = 0.055; // height of a hand on the ground
+const CROUCH_STEP = 0.5; // how far a planted foot travels
+const CROUCH_PLANTED = 0.6; // share of the cycle that it is down
+/** Length of a full crouched cycle. */
+export const crouchStride = CROUCH_STEP / CROUCH_PLANTED;
+
+function crouchLeg(phase, height) {
+  const p = phase - Math.floor(phase);
+  const x = -0.05;
+  if (p < CROUCH_PLANTED) {
+    const k = p / CROUCH_PLANTED;
+    const push = Math.max(0, (k - 0.65) / 0.35) ** 2;
+    const strike = Math.max(0, 1 - k / 0.2);
+    return [x + CROUCH_STEP * (0.5 - k), ANKLE + push * 0.07, strike * 0.3 - push * 0.75];
+  }
+  const k = (p - CROUCH_PLANTED) / (1 - CROUCH_PLANTED);
+  // The foot lifts quickly and is set down with care, toes up.
+  const lift = Math.sin(Math.PI * k ** 0.8) * height;
+  return [x + CROUCH_STEP * lerp(-0.5, 0.5, smooth(k)), ANKLE + 0.07 * (1 - smooth(k * 1.6)) + lift, lerp(-0.75, 0.3, smooth(k * 1.3))];
+}
+
+/** A hand that steps along on the ground, as far at a time as the feet do. */
+function crouchHand(phase) {
+  const p = phase - Math.floor(phase);
+  const k = p < CROUCH_PLANTED ? p / CROUCH_PLANTED : (p - CROUCH_PLANTED) / (1 - CROUCH_PLANTED);
+  if (p < CROUCH_PLANTED) return { x: 0.34 + CROUCH_STEP * (0.5 - k), y: HAND };
+  return { x: 0.34 + CROUCH_STEP * (smooth(k) - 0.5), y: HAND + Math.sin(Math.PI * k) * 0.12 };
+}
+
+/** Sneaking along: the hips stay low and level, the legs reach far, and the arms balance. */
+export function crouchWalk(phase, hunch) {
+  const swing = Math.cos((phase - 0.05) * Math.PI * 2);
+  const bob = Math.cos((phase - CROUCH_PLANTED / 2) * Math.PI * 4);
+  const open = build({
+    hipX: -0.2, hipY: 0.42 - bob * 0.022, lean: 0.72 + bob * 0.035, bend: 0.2 - bob * 0.03, nod: -0.42 - bob * 0.06,
+    near: crouchLeg(phase, 0.13), far: crouchLeg(phase + 0.5, 0.13),
+    nearArm: { swing: 0.1 - swing * 0.55, elbow: 1.05 - swing * 0.25 }, farArm: { swing: 0.1 + swing * 0.55, elbow: 1.05 + swing * 0.25 },
+  });
+  const flat = build({
+    hipX: -0.27, hipY: 0.315 - bob * 0.008, lean: 1.2 + bob * 0.02, bend: 0.2, nod: 0.48 - bob * 0.05,
+    near: crouchLeg(phase, 0.08), far: crouchLeg(phase + 0.5, 0.08),
+    nearArm: crouchHand(phase + 0.45), farArm: crouchHand(phase + 0.95),
+  });
+  return mix(open, flat, hunch);
+}
+
+/** Sliding on after crouching at a run: one leg out in front, a hand trailing on the ground. */
+export function slide(time, hunch) {
+  const shake = Math.sin(time * 41) * 0.006;
+  const legs = { near: [0.56, ANKLE + 0.05 + shake, 0.6], far: [0.12, ANKLE + shake, 0.1] };
+  const open = build({
+    ...legs, hipX: -0.2, hipY: 0.27 + shake, lean: -0.35, bend: 0.3, nod: 0.25,
+    nearArm: { swing: 1.3, elbow: 0.35 + shake * 8 }, farArm: { x: -0.62, y: HAND + shake },
+  });
+  const flat = build({
+    ...legs, hipX: -0.14, hipY: 0.2 + shake, lean: -1.2, bend: 0.35, nod: 1.15,
+    nearArm: { swing: 1.15, elbow: 0.3 + shake * 8 }, farArm: { x: -0.72, y: HAND + shake },
+  });
+  return mix(open, flat, hunch);
+}
+
+/** In the air with the knees pulled up. */
+export function tuck(rise, time) {
+  const flutter = Math.sin(time * 21) * clamp01(-rise) * 0.1;
+  return build({
+    hipX: -0.14, hipY: 0.42, lean: 0.55 - rise * 0.1, bend: 0.3, nod: -0.25 - rise * 0.1,
+    near: [0.2, 0.17 - rise * 0.04, -0.15], far: [0.02, 0.11 - rise * 0.05, -0.5],
+    nearArm: { swing: 0.55 + flutter, elbow: 1.2 }, farArm: { swing: 0.2 - rise * 0.5 - flutter, elbow: 1.1 },
+  });
+}
+
 /** Changing direction at speed: planted low, leaning into the new way. */
 export function skid(amount) {
   return build({

@@ -15,6 +15,7 @@ class Puppet {
   ledge = { point: { x: 0, y: 0 } };
   events = [];
   climbProgress = 0;
+  crouching = false;
   surfaceSpeed = 0;
   rope = null;
 }
@@ -47,6 +48,7 @@ export class Ghost extends Player {
       ? { point: motor.ledge.point, s: mix(player.climb) / 100, lean: mix(player.speed) / 100 }
       : null;
     motor.climbProgress = player.climb[i] / 100;
+    motor.headroom = player.climb[i] / 100;
     motor.surfaceSpeed = motor.rope ? 0 : mix(player.speed) / 10;
     motor.velocity = this.#velocityAt(i);
     this.ground = [mix(player.left) / 100, mix(player.right) / 100];
