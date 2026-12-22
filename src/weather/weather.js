@@ -12,13 +12,17 @@ const AIR_RUB = 0.02;
 const FEEL_AIR = 0.9; // metres in front of a piece at which the wind that meets it is measured
 const FEEL_LOSS = 1.65; // and how much faster it would be there on a finer grid (from plates held in a steady wind)
 
+const RISE = 5; // metres per second at which helium with nothing to carry stops speeding up
+const DRIFT = 40; // the same sideways: how fast the air would have to go by to push as hard as helium lifts
+const THIN = 4; // metres below the top of the page where helium starts to lift less
+
 const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
 const SPLASH_SPEED = 1.6; // metres per second at which something hits the water hard enough to splash
 
 /**
  * Water and wind, and what they do to everything that moves.
  *
- * Objects are plain data: { key, shape, outlines, pose, body, art, onCargo, onLoad }.
+ * Objects are plain data: { key, shape, outlines, pose, body, art, lifts, onCargo, onLoad }.
  * - key stays the same for as long as it is the same object
  * - shape changes whenever the object has bent into another shape. It can be left out.
  * - outlines() describes its shape, for Silhouette
@@ -27,6 +31,7 @@ const SPLASH_SPEED = 1.6; // metres per second at which something hits the water
  *   but isn't pushed itself, which is what playing back a recording needs.
  * - art is the three.js object that shows it, already placed for the frame being drawn. Without
  *   one it is drawn at its pose.
+ * - lifts lists the helium in it: { kg, centre, spread, owner }. It can be left out.
  * - onCargo(cargo) is told when the water it carries changes: { area, centre, inertia, density }
  * - onLoad(loads) is told what pushes on each part: a Map from owner to { fx, fy, torque }
  */
@@ -34,10 +39,11 @@ export class Weather {
   /** Things that just hit the water: { x, y, speed, size }. Emptied by whoever draws them. */
   splashes = [];
 
-  #afloat = new Set(); // handles of bodies that touch water
+  #afloat = new Set(); // handles of bodies that water or helium holds up
   #shapes = new Map(); // key: { silhouette, object, sides }
 
-  constructor({ water = [], winds = [], solids = [] }, gravity = 20) {
+  constructor({ water = [], winds = [], solids = [], bounds }, gravity = 20) {
+    this.top = bounds?.top ?? Infinity;
     this.gravity = gravity;
     this.pools = water.map((spec) => new Pool(spec, solids, gravity));
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
@@ -81,7 +87,7 @@ export class Weather {
     this.air?.update(dt);
   }
 
-  /** True if water held up some of a body in the last step. */
+  /** True if water or helium held up some of a body in the last step. */
   isAfloat(body) {
     return this.#afloat.has(body.handle);
   }
@@ -164,6 +170,7 @@ export class Weather {
       this.#float(shape, pool, push);
     }
     this.#rub(shape, pool, push);
+    if (body) for (const lift of object.lifts ?? []) this.#lift(pose, lift, push);
     if (silhouette.water) this.#carry(shape, push);
     if (!body) return;
     const loads = push.apply(dt);
@@ -204,6 +211,24 @@ export class Weather {
       if (share > 0) push.force(rx, ry, -lift * share * pool.slopeAt(x), lift * share, owner);
     });
     if (push.lifted) this.#afloat.add(push.body.handle);
+  }
+
+  /**
+   * Helium pulls up on the shape it is in. The air gets thin near the top of the page, so a
+   * balloon comes to rest there instead of leaving. Something that light feels the air far more
+   * than ink does, or it would shoot up like a rocket and swing forever.
+   */
+  #lift(pose, { kg, centre, spread, owner }, push) {
+    const at = toWorld(pose, centre.x, centre.y);
+    const [rx, ry] = [at.x - pose.x, at.y - pose.y];
+    const newtons = kg * this.gravity;
+    push.force(rx, ry, 0, newtons * Math.min(1, Math.max(0, (this.top - at.y) / THIN)), owner);
+    const wind = this.air?.at(at.x, at.y) ?? STILL;
+    for (const side of [-spread, spread]) {
+      push.drag(rx + side, ry, 0, 1, newtons / RISE / 2, wind.x, wind.y, owner);
+      push.drag(rx, ry + side, 1, 0, newtons / DRIFT / 2, wind.x, wind.y, owner);
+    }
+    this.#afloat.add(push.body.handle);
   }
 
   /** Water inside already counts as part of the body's weight. This tells which parts it rests on. */
@@ -294,6 +319,8 @@ export class Weather {
     } else if (this.splashes.length < 40) this.splashes.push({ x, y, speed, size: length });
   }
 }
+
+const STILL = { x: 0, y: 0 };
 
 /** Visit every bit of an object that keeps water out, with its place from the object's origin and in the world. */
 function eachCell({ silhouette, object: { pose } }, visit) {

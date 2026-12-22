@@ -6,6 +6,7 @@ const TIP = 20; // the tip's distance from the left and bottom of the picture
 const OUTLINE = '#141416';
 const TOOLS = {
   pen: { body: '#3b6fd4', cone: '#ffd23f' },
+  helium: { body: '#ff6fa3', cone: '#ffd6e4' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
 };
 
@@ -24,7 +25,7 @@ export class Cursor {
     this.#show();
   }
 
-  /** tool is 'pen' or 'pencil'; width is the width of the line in metres. */
+  /** tool is a key of TOOLS; width is the width of the line in metres. */
   set({ tool = this.#tool, width = this.#width }) {
     this.#tool = tool;
     this.#width = width;

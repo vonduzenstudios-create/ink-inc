@@ -1,4 +1,4 @@
-import { containsPoint, dist, lineMass, pathLength } from './geometry.js';
+import { combineMass, containsPoint, dist, lineMass, pathLength } from './geometry.js';
 
 /*
  * A drawing is made of parts, one for each stroke of the pen that joined it:
@@ -18,9 +18,12 @@ export const pieceAt = (part, point) => (part.closed ? 0 : Math.min(point, part.
 
 /** Weight in kg, balance point and moment of inertia of one part. */
 export function partMass({ points, closed, ink, fill }) {
-  const { area, centre, inertia } = fill?.mass ?? lineMass(points, ink.width, closed);
-  return { area: area * ink.density, centre, inertia: inertia * ink.density };
+  const outline = weigh(fill?.rim ?? lineMass(points, ink.width, closed), ink);
+  const inside = fill?.inside;
+  return inside ? combineMass([outline, weigh(inside, fill.ink)]) : outline;
 }
+
+const weigh = ({ area, centre, inertia }, { density }) => ({ area: area * density, centre, inertia: inertia * density });
 
 /** The place on a part's line that is nearest to p: its distance d, position, and point index. */
 export function nearestOn({ points, closed }, p) {

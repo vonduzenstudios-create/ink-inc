@@ -87,7 +87,7 @@ test('weight comes from the amount of ink, in a line or poured into a loop', asy
 
   // Pour in half, off to the right: heavier, and out of balance.
   const area = fill.areaLeft;
-  fill.pourAt({ x: 0.4, y: 0 });
+  fill.pourAt({ x: 0.4, y: 0 }, ink);
   fill.pour(area / 2);
   updateMass(drawing);
   physics.step(DT);
