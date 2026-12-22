@@ -505,8 +505,9 @@ export class Drawing {
   /** Give the line a body, unless the player is in the way. It hangs in the air until they move. */
   #tryToSolidify(line) {
     if (this.#touchesPlayer(line.points)) return false;
-    if (line.extends) this.#replace(line);
-    else this.#solidify(line);
+    if (this.strokes.includes(line.extends?.stroke)) this.#replace(line);
+    // The line it continued may be gone by now, such as into a stain.
+    else this.#solidify(line.extends ? { ...line, shape: shapeStroke(line.points, line.ink) } : line);
     return true;
   }
 
