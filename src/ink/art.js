@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { fillGeometry, lineGeometry, lineMaterial } from '../art/lines.js';
-import { INK } from '../art/palette.js';
 import { hatch } from './geometry.js';
 import { LINE_WIDTH } from './inks.js';
 
 const CORE_WIDTH = 0.055;
 const DRY_SECONDS = 1.2;
 const WET = new THREE.Color(0xffffff);
+const STRAINED = new THREE.Color(0xe0392b);
 
 /** Artwork for drawn ink: a bold black line with a thin core that shows the kind of ink. */
 export class StrokeArt {
@@ -17,7 +17,7 @@ export class StrokeArt {
     this.ink = ink;
     this.dryColor = new THREE.Color(ink.core);
     this.coreMaterial = lineMaterial(ink.core);
-    this.lineMaterial = lineMaterial(INK);
+    this.lineMaterial = lineMaterial(ink.line);
     this.group.position.z = 2;
   }
 
@@ -39,6 +39,12 @@ export class StrokeArt {
     const t = Math.min(1, this.#age / DRY_SECONDS);
     this.coreMaterial.uniforms.color.value.lerpColors(WET, this.dryColor, t * t);
     return t < 1;
+  }
+
+  /** Redden the core of a bendy line as it gets close to snapping. */
+  showStrain(strain) {
+    const t = Math.min(1, Math.max(0, strain * 1.4 - 0.4));
+    this.coreMaterial.uniforms.color.value.lerpColors(this.dryColor, STRAINED, t);
   }
 
   dispose() {

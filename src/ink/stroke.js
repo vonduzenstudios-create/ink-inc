@@ -1,4 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
+import { Bend } from './bend.js';
 import {
   combineMass,
   convexHull,
@@ -17,20 +18,27 @@ import {
 import { LINE_WIDTH } from './inks.js';
 
 const SPACING = 0.06;
+const BENDY_SPACING = 0.12;
 const RADIUS = LINE_WIDTH / 2;
 // Rapier rejects convex shapes whose corners turn by less than about 0.026 radians.
 const MIN_TURN = 0.03;
 
+/** The loop a raw path would close into, or null. Bendy lines never close. */
+export function loopOf(raw, ink) {
+  return ink.bendy ? null : findLoop(resample(raw, SPACING), SPACING);
+}
+
 /** Turn the raw path of the pen into the shape that will exist in the world. */
-export function shapeStroke(raw) {
+export function shapeStroke(raw, ink) {
   const even = resample(raw, SPACING);
-  const loop = findLoop(even, SPACING);
+  const loop = loopOf(raw, ink);
   if (!loop) return { closed: false, points: smooth(even, 2) };
   return { closed: true, points: smooth(resample(loop, SPACING, true), 2, true) };
 }
 
-/** Make a dynamic body for a shape. Returns the body and the points around its centre. */
+/** Make a dynamic body for a shape. Returns the body, the points around its centre, and how it bends. */
 export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
+  if (ink.bendy) points = resample(points, BENDY_SPACING);
   // Closed shapes are solid. The rim is partly inside the fill, so count half of it.
   const mass = closed
     ? combineMass([polygonMass(points), lineMass(points, RADIUS, true)])
@@ -44,12 +52,13 @@ export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
       .setAngularDamping(0.05)
       .setCcdEnabled(true),
   );
+  if (ink.bendy) return { body, points: local, closed, bend: new Bend({ RAPIER, world }, body, local, ink) };
   for (const desc of colliderShapes(RAPIER, local, closed)) {
     // The mass is set on the body, because overlapping pieces would be counted twice.
     desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution);
     world.createCollider(desc, body);
   }
-  return { body, points: local, closed };
+  return { body, points: local, closed, bend: null };
 }
 
 function colliderShapes(RAPIER, points, closed) {

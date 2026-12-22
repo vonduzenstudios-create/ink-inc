@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { StrokeArt } from './art.js';
-import { containsPoint, dist, findLoop, pathLength, resample } from './geometry.js';
+import { Bits } from './bits.js';
+import { containsPoint, dist, pathLength } from './geometry.js';
 import { InkHud } from './hud.js';
 import { INKS, LINE_WIDTH } from './inks.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
-import { createStrokeBody, shapeStroke } from './stroke.js';
+import { createStrokeBody, loopOf, shapeStroke } from './stroke.js';
 
 const DRAWING_TIME_SCALE = 0.04;
 const MIN_STEP = 0.03; // metres the pen moves before the line grows
 const MIN_LENGTH = 0.25; // anything shorter is a stray click, and costs nothing
+const ERASER_REACH = 0.3;
 
 /** Drawing with the mouse. Lines use up ink and become physical when the button is released. */
 export class Drawing {
@@ -38,6 +40,7 @@ export class Drawing {
     this.#selected = Object.keys(ink)[0];
     this.hud = new InkHud(this.reserves, (id) => this.select(id));
     this.joinRing = this.#makeJoinRing();
+    this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
   }
 
@@ -58,11 +61,13 @@ export class Drawing {
     this.#waiting = [];
     for (const stroke of this.strokes) this.#remove(stroke);
     this.strokes = [];
+    this.bits.clear();
     this.reserves.refill();
   }
 
-  fixedUpdate() {
+  fixedUpdate(dt) {
     this.#waiting = this.#waiting.filter((line) => !this.#tryToSolidify(line));
+    for (const stroke of [...this.strokes]) if (stroke.bend) this.#flex(stroke, dt);
     this.strokes = this.strokes.filter((stroke) => {
       if (stroke.body.translation().y > this.killY) return true;
       this.#remove(stroke);
@@ -70,16 +75,26 @@ export class Drawing {
     });
   }
 
-  render(_alpha, realDt) {
+  render(alpha, realDt) {
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
     if (this.#line?.changed) this.#redraw(this.#line);
     this.joinRing.visible = this.#line?.joins ?? false;
-    for (const stroke of this.strokes) if (stroke.wet) stroke.wet = stroke.art.dry(realDt);
+    for (const stroke of this.strokes) {
+      if (stroke.wet) stroke.wet = stroke.art.dry(realDt);
+      if (!stroke.bend) continue;
+      if (stroke.flexing || stroke.wasFlexing) {
+        stroke.art.setShape({ points: stroke.bend.pointsAt(alpha), closed: false });
+        stroke.wasFlexing = stroke.flexing;
+      }
+      if (!stroke.wet) stroke.art.showStrain(stroke.bend.strain);
+    }
+    this.bits.update(realDt * this.#loop.timeScale);
     this.hud.update(this.#selected, this.drawing);
   }
 
   #listen(canvas) {
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 2 && !this.drawing) this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
       if (e.button !== 0 || !e.isPrimary || this.drawing) return;
       canvas.setPointerCapture(e.pointerId);
       this.#cursor = { x: e.clientX, y: e.clientY };
@@ -140,8 +155,7 @@ export class Drawing {
     const { points } = line;
     line.changed = false;
     line.art.setShape({ points, closed: false });
-    const spacing = 0.06;
-    line.joins = points.length > 2 && findLoop(resample(points, spacing), spacing) !== null;
+    line.joins = points.length > 2 && loopOf(points, line.ink) !== null;
     this.joinRing.position.set(points[0].x, points[0].y, 3);
   }
 
@@ -152,23 +166,97 @@ export class Drawing {
     this.#loop.targetTimeScale = 1;
     const length = pathLength(line.points);
     if (length < MIN_LENGTH) {
-      this.reserves.spend(line.inkId, -length);
+      this.reserves.refund(line.inkId, length);
       line.art.dispose();
       return;
     }
-    line.shape = shapeStroke(line.points);
+    line.length = length;
+    line.shape = shapeStroke(line.points, line.ink);
     line.art.setShape(line.shape);
     if (!this.#tryToSolidify(line)) this.#waiting.push(line);
   }
 
   /** Give the line a body, unless the player is in the way. It hangs in the air until they move. */
-  #tryToSolidify({ shape, ink, inkId, art }) {
-    if (this.#touchesPlayer(shape)) return false;
-    const { body, points, closed } = createStrokeBody(this.#physics, shape, ink);
+  #tryToSolidify(line) {
+    if (this.#touchesPlayer(line.shape)) return false;
+    this.#solidify(line);
+    return true;
+  }
+
+  #solidify({ shape, ink, inkId, art, length }) {
+    const { body, points, closed, bend } = createStrokeBody(this.#physics, shape, ink);
     art.setShape({ points, closed });
     this.#physics.track(body, art.group);
-    this.strokes.push({ body, art, inkId, closed, wet: true });
-    return true;
+    const stroke = { body, art, ink, inkId, closed, bend, length, wet: true };
+    this.strokes.push(stroke);
+    return stroke;
+  }
+
+  /** Bend a line under the load it carries, and snap it if that is too much. */
+  #flex(stroke, dt) {
+    const { changed, snapAt } = stroke.bend.update(dt);
+    stroke.flexing = changed;
+    stroke.wasFlexing ||= changed;
+    if (snapAt >= 0) this.#snap(stroke, snapAt);
+  }
+
+  #snap(stroke, at) {
+    const { body, ink, inkId, bend } = stroke;
+    const origin = body.translation();
+    const v = body.linvel();
+    const spin = body.angvel();
+    const cos = Math.cos(body.rotation());
+    const sin = Math.sin(body.rotation());
+    const points = bend.points.map((p) => ({
+      x: origin.x + p.x * cos - p.y * sin,
+      y: origin.y + p.x * sin + p.y * cos,
+    }));
+    this.#remove(stroke);
+    this.strokes.splice(this.strokes.indexOf(stroke), 1);
+    this.bits.spray(points[at], ink.line, 9, 5);
+
+    // Leave out the broken point itself, so the two halves don't start inside each other.
+    for (const half of [points.slice(0, at), points.slice(at + 1)]) {
+      if (pathLength(half) < MIN_LENGTH) continue;
+      const art = new StrokeArt(ink);
+      this.#view.scene.add(art.group);
+      // Snapped pieces are worth nothing, so erasing them gives no refund.
+      const piece = this.#solidify({ shape: { points: half, closed: false }, ink, inkId, art, length: 0 });
+      piece.wet = false;
+      const c = piece.body.translation();
+      piece.body.setLinvel({ x: v.x - spin * (c.y - origin.y), y: v.y + spin * (c.x - origin.x) }, true);
+      piece.body.setAngvel(spin, true);
+    }
+  }
+
+  /** Rub out the erasable line nearest to a point. */
+  #erase(at) {
+    let nearest = null;
+    let reach = ERASER_REACH;
+    const consider = (item, points) => {
+      for (const p of points) {
+        const d = dist(p, at);
+        if (d < reach) [nearest, reach] = [{ item, points }, d];
+      }
+    };
+    for (const stroke of this.strokes) {
+      if (!stroke.ink.erasable) continue;
+      const o = stroke.body.translation();
+      const cos = Math.cos(stroke.body.rotation());
+      const sin = Math.sin(stroke.body.rotation());
+      const place = (p) => ({ x: o.x + p.x * cos - p.y * sin, y: o.y + p.x * sin + p.y * cos });
+      consider(stroke, stroke.bend.points.map(place));
+    }
+    for (const line of this.#waiting) if (line.ink.erasable) consider(line, line.shape.points);
+    if (!nearest) return;
+
+    const { item, points } = nearest;
+    this.reserves.refund(item.inkId, item.length);
+    for (let i = 0; i < points.length; i += 2) this.bits.spray(points[i], item.ink.line, 1, 1.5);
+    if (item.body) this.#remove(item);
+    else item.art.dispose();
+    this.strokes = this.strokes.filter((s) => s !== item);
+    this.#waiting = this.#waiting.filter((s) => s !== item);
   }
 
   #touchesPlayer({ points, closed }) {

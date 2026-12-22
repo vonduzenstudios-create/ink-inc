@@ -26,6 +26,16 @@
   color: #d23b2e;
 }
 
+.ink-hud kbd {
+  display: block;
+  width: 20px;
+  margin: 2px auto 0;
+  border: 2px solid currentcolor;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+}
+
 .ink-hud svg {
   display: block;
   width: 100%;
