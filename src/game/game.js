@@ -28,7 +28,7 @@ import { Progress } from './progress.js';
 import { Report } from './report.js';
 
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
-const SOAKED = 0.3; // seconds the player can stand in painted water deeper than that, so a splash is harmless
+const SOAKED = 0.5; // seconds the player can stand in painted water deeper than that, so a splash is harmless
 const DEEP = 3; // metres of water under the player that make a difference to how they sink
 const FALL_ROOM = 3; // how far below the level the player can fall
 
