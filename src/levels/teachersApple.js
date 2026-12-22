@@ -3,17 +3,18 @@ import { CLOUD, GRASS, STONE } from '../art/palette.js';
 const DITCH = { left: 8, right: 11.6, bottom: -0.8 };
 const VALLEY = { left: 15.5, right: 20.2, bottom: -1.2 };
 const DIP = { left: 23.6, right: 27, bottom: -1.2 }; // the basket stands in here, up to its rim
-const BOARD = { x: 27, bottom: 3.3, top: 9.2 };
+const POST = { x: 27, bottom: 3.3, top: 9.2 };
 
 /**
  * The door stays locked until the apple is in the basket. The sides of the ditch are too steep to push
  * it out, and there is a valley after that. A tight line of the fine tip pulls what it is tied to
- * toward its other end. The board over the basket is where to pull it to: from there it drops in.
+ * toward its other end. The post over the basket is where to pull it to: from there it drops in.
  */
 export const teachersApple = {
   id: 'teachers-apple',
   name: "Teacher's Apple",
-  hint: ['The door opens once the apple is in the basket. A straight, tight line of the fine tip pulls, so tie the apple to that board.', 'Draw one straight line from the apple to the stone board and let go. If the apple stops short, pull it again.'],
+  hint: ['Get the apple in the basket. With the fine tip (3), draw along the teacher’s red arrow. A straight, tight line pulls!', 'Start on the apple and end on the purple post, in one straight line, then let go. If the apple stops short, pull it again.'],
+  notes: [{ from: { x: 10, y: -0.2 }, to: { x: POST.x, y: 7.2 } }],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 33, y: 0 },
   ink: { black: 30 },
@@ -50,12 +51,12 @@ export const teachersApple = {
       color: STONE,
       superglue: true,
       points: [
-        { x: BOARD.x, y: BOARD.bottom },
-        { x: BOARD.x + 0.8, y: BOARD.bottom },
-        { x: BOARD.x + 0.8, y: BOARD.top + 0.8 },
-        { x: BOARD.x - 1.6, y: BOARD.top + 0.8 },
-        { x: BOARD.x - 1.6, y: BOARD.top },
-        { x: BOARD.x, y: BOARD.top },
+        { x: POST.x, y: POST.bottom },
+        { x: POST.x + 0.8, y: POST.bottom },
+        { x: POST.x + 0.8, y: POST.top + 0.8 },
+        { x: POST.x - 1.6, y: POST.top + 0.8 },
+        { x: POST.x - 1.6, y: POST.top },
+        { x: POST.x, y: POST.top },
       ],
     },
   ],

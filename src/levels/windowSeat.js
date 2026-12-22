@@ -23,7 +23,7 @@ const block = (left, bottom, right, top) => [
 export const windowSeat = {
   id: 'window-seat',
   name: 'Window Seat',
-  hint: ['There is plenty of wind. It is just in the wrong place.', 'Close the window at the end of the hall with a line, and the wind blows through the cave. It takes a boat along.'],
+  hint: ['There is plenty of wind. It is just in the wrong place.', 'The wind escapes above the purple rock. Block that gap with a line, and it blows over the water instead, and takes a boat along.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 6, y: BANK },
   ink: { black: 26 },

@@ -35,6 +35,7 @@ const HOLD_REACH = 0.2; // moving further than this in that time starts a line i
 
 const MAX_STRETCH = 0.3; // metres between a line and what it touched before they no longer join
 
+const MIDDLE_REACH = 1.2; // metres. A limp line can start from the middle of something this big, such as an apple
 const HUB_REACH = { share: 0.35, least: 0.2, most: 0.45 }; // how near a wheel's centre a line starts or ends right on it, as a share of the radius and in metres
 const AXLE_PLAY = 0.1; // metres that the ink around an axle may move when a drawing is cut
 const PUZZLED = 0.3; // seconds that a pen is held still inside a shape before it tells about the bucket
@@ -544,7 +545,7 @@ export class Drawing {
   #beginLimp(at) {
     const ink = this.#ink;
     const tie = this.cords.tieAt(at, { ...ink, snap: true });
-    const start = this.#pens[ink.brush].findStart(tie && !tie.snapped ? this.cords.placeOf(tie) : at, this.#blocks);
+    const start = this.#pens[ink.brush].findStart(tie && !tie.snapped ? this.cords.placeOf(tie) : at, this.#blocks, tie?.body ? MIDDLE_REACH : undefined);
     if (!start) return;
     const art = this.#wetArt(ink);
     this.#line = { ink, art, points: [start], base: [], held: new Map(), changed: true, joins: false, tie };

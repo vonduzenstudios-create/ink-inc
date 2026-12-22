@@ -204,6 +204,7 @@ test('the pen slides along the floor and never enters it', async () => {
   assert.deepEqual(pen.findStart({ x: 0, y: 1 }), { x: 0, y: 1 });
   assert.ok(pen.findStart({ x: 0, y: -0.1 }).y >= 0.09);
   assert.equal(pen.findStart({ x: 0, y: -0.95 }), null);
+  assert.ok(pen.findStart({ x: 0, y: -0.95 }, undefined, 1.2).y >= 0.09, 'unless it may look further');
   const path = pen.move({ x: 0, y: 1 }, { x: 3, y: -1 });
   assert.ok(path.every((p) => p.y > 0.09));
   assert.ok(Math.abs(path.at(-1).x - 3) < 0.05, `stopped at ${path.at(-1).x}`);

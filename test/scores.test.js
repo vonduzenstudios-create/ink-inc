@@ -225,7 +225,7 @@ test('a page from before an update is told so', async () => {
 
 test('changing the ink or time keeps the board, and changing the layout starts a new one', () => {
   assert.equal(new Set(levels.map(boardOf)).size, levels.length);
-  const more = { ...level, ink: { black: 25 }, time: 99, hint: 'New', clouds: [] };
+  const more = { ...level, ink: { black: 25 }, time: 99, hint: 'New', clouds: [], notes: [{ from: { x: 0, y: 1 }, to: { x: 3, y: 2 } }] };
   assert.equal(boardOf(more), board);
   assert.equal(shareLeft(5000, more), 0.8);
   assert.notEqual(boardOf({ ...level, exit: { x: 29, y: 0 } }), board);
