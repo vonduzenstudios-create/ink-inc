@@ -8,6 +8,8 @@ import { Controls } from '../replay/controls.js';
 import { decode, encode } from '../replay/format.js';
 import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
+import { createScores } from '../scores/index.js';
+import { capacityOf } from '../scores/rules.js';
 import { Visuals } from '../visuals/index.js';
 import { gradeFor } from './grade.js';
 import { Header } from './header.js';
@@ -31,11 +33,16 @@ export class Game {
     this.visuals = new Visuals({ view, loop, getPlayer: () => this.watching?.ghost ?? this.player });
     this.recorder = new Recorder(this);
     this.progress = new Progress();
+    this.scores = createScores({
+      levels,
+      onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
+    });
     this.header = new Header({
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
       onRestart: () => this.restart(),
+      onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     window.addEventListener('keydown', (e) => {
@@ -173,6 +180,7 @@ export class Game {
     this.drawing.enabled = true;
     this.player.figure.mesh.visible = true;
     this.report.hide();
+    this.scores?.leave();
     this.header.show(this.index);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
@@ -219,7 +227,8 @@ export class Game {
     this.player.figure.mesh.visible = false;
     const run = this.recorder.finish();
     this.replay = run ? encode(run).catch(() => null) : Promise.resolve(null);
-    const { id } = this.levels[this.index];
+    const level = this.levels[this.index];
+    const { id } = level;
     const isRecord = this.progress.record(id, this.share);
     this.header.show(this.index);
     this.report.show({
@@ -228,6 +237,11 @@ export class Game {
       best: this.progress.best(id),
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
+    });
+    this.scores?.finish(this.report.part('scores'), {
+      level,
+      used: Math.round((1 - this.share) * capacityOf(level) * 1000),
+      replay: this.replay,
     });
   }
 

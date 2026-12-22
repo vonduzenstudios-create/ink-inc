@@ -19,6 +19,7 @@ export class Report {
           <button type="button" class="watch">Watch</button>
           <button type="button" class="next">Next page <kbd>Enter</kbd></button>
         </div>
+        <div class="scores"></div>
       </div>`;
     this.part = (name) => this.root.querySelector(`.${name}`);
     this.part('retry').addEventListener('click', onRetry);
