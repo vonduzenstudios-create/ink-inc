@@ -202,7 +202,7 @@ export class Game {
   /** Part of the ground was erased, or all of it is back. */
   #onGround() {
     this.weather?.setGround(this.level.solids);
-    this.drawing.cords.reshape?.(this.level.solids);
+    this.drawing.cords.reshape(this.level.solids);
     const { motor } = this.player;
     const { ledge } = motor;
     const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };

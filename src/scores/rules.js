@@ -59,8 +59,8 @@ export function scoreSql(row, level) {
   return `(${INK_POINTS} * MAX(0, ${most} - ${row}.used) / ${most} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
 }
 
-/** Thousandths of a unit of ink that a replay's lines, pours, blots and paints took. */
-export const inkUsed = ({ lines, pours, blots = [], paints = [] }) => [...lines, ...pours, ...blots, ...paints].reduce((sum, { spent }) => sum + spent, 0);
+/** Thousandths of a unit of ink that a replay's lines, pours and paints took. */
+export const inkUsed = ({ lines, pours, paints = [] }) => [...lines, ...pours, ...paints].reduce((sum, { spent }) => sum + spent, 0);
 
 /** A name with tidy spaces, or null if it can't be used. Rude words are left to the server. */
 export function tidyName(text) {

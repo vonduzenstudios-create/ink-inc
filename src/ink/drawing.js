@@ -5,11 +5,11 @@ import { StrokeArt } from './art.js';
 import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
-import { BlotArt } from './blotArt.js';
 import { Cords } from './cords.js';
+import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
 import { InkHud } from './hud.js';
-import { BLOT, BRUSHES, dip, INKS, PENCIL } from './inks.js';
+import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
 import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
@@ -32,7 +32,6 @@ const END_REACH = 0.3; // how near the end of a line to start for the line to co
 const SIDE_REACH = 0.1; // how near the edge of any other part of a drawing to start to join it
 const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
-const BLOT_TIME = 0.4; // seconds of holding still, after HOLD_TIME, before a blot sticks
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
 
 /**
@@ -60,7 +59,6 @@ export class Drawing {
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch or in a closed shape, which may still become a line
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
-  #soaking = null; // a blot that is soaking into the page: { at, ink, art, progress, done }
   #brushes; // the brushes this level has
   #tools; // what inks with `tool: true` do
   #using = null; // the tool that is on the page now
@@ -94,11 +92,18 @@ export class Drawing {
     this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
     this.#brushes = brushes;
-    this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids });
+    this.bits = new Bits(view.scene);
+    this.glue = new Glue({
+      ink: { ...INKS.glue, id: 'glue' }, reserves: this.reserves, scene: view.scene, physics,
+      getStrokes: () => this.strokes,
+      getAxles: () => this.axles,
+      onTear: ({ points, ink: { core, line } }) => points.forEach((p, i) => i % 3 || [core, line].forEach((color) => this.bits.spray(p, color, 4, 3))),
+    });
+    this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids, glue: this.glue });
     this.#ink = dip(Object.keys(ink).find((id) => !INKS[id].tool));
     this.#tools = Object.fromEntries(
       Object.keys(ink).filter((id) => INKS[id].tool).map((id) => [
-        id, tools[id]({ ink: { ...INKS[id], id }, reserves: this.reserves, scene: view.scene, physics, drawing: this }),
+        id, id === 'glue' ? this.glue : tools[id]({ ink: { ...INKS[id], id }, reserves: this.reserves, scene: view.scene, physics, drawing: this }),
       ]),
     );
     this.#selected = this.#ink.id;
@@ -108,7 +113,6 @@ export class Drawing {
     this.liftLabel.className = 'ink-cost ink-lift';
     this.liftLabel.hidden = true;
     document.body.append(this.liftLabel);
-    this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
     this.#reportTool();
   }
@@ -131,7 +135,7 @@ export class Drawing {
 
   /** True while the mouse button is held to draw, fill or ink something. */
   get drawing() {
-    return Boolean(this.#using || this.#line || this.#soaking || this.#pouring || this.#pressed || this.#inking);
+    return Boolean(this.#using || this.#line || this.#pouring || this.#pressed || this.#inking);
   }
 
   select(id) {
@@ -167,8 +171,6 @@ export class Drawing {
     this.#line?.sketch?.dispose();
     this.#line = null;
     this.#inking = null;
-    this.#soaking?.art?.dispose();
-    this.#soaking = null;
     this.#using = null;
     for (const tool of Object.values(this.#tools)) tool.reset?.();
     this.cords.clear();
@@ -241,7 +243,6 @@ export class Drawing {
     if (this.#pressed && (this.#pressed.age += realDt) > HOLD_TIME) this.#beginHold();
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
     if (this.#pouring) this.#pour(POUR_SPEED * realDt);
-    if (this.#soaking) this.#soak(realDt);
     if (this.#inking) this.#inkMore(realDt);
     this.#using?.hold(realDt);
     for (const tool of Object.values(this.#tools)) tool.render?.(alpha, realDt);
@@ -289,7 +290,6 @@ export class Drawing {
         const to = this.#view.screenToWorld(clientX, clientY);
         this.#using?.move(to);
         if (this.#pressed) this.#dragFromPress(to);
-        if (this.#soaking) this.#dragFromBlot(to);
         this.#extend(to);
       }
     });
@@ -445,6 +445,7 @@ export class Drawing {
   #dropHeld(line) {
     for (const [stroke, { velocity, spin }] of line?.held ?? []) {
       if (!this.strokes.includes(stroke)) continue;
+      if (stroke.glue) continue;
       stroke.body.setBodyType(this.#physics.RAPIER.RigidBodyType.Dynamic, true);
       stroke.body.setLinvel(velocity, true);
       stroke.body.setAngvel(spin, true);
@@ -531,15 +532,29 @@ export class Drawing {
     if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[ink.id], points.at(-1));
   }
 
-  /** While helium goes in, tell how much more the drawing could carry, or how much too heavy it is. */
+  /**
+   * While helium goes in, tell how much more the drawing could carry, or how much too heavy it is.
+   * While glue is brushed on, tell how much it will hold.
+   */
   #showLift() {
+    const { promise } = this.glue;
+    if (promise) {
+      this.liftLabel.hidden = false;
+      this.liftLabel.textContent = `holds ${promise.kg} kg`;
+      this.#placeLiftLabel(true);
+      return;
+    }
     const { stroke, ink } = this.#pouring ?? {};
     this.liftLabel.hidden = !ink?.lift;
     if (!ink?.lift) return;
     const lift = stroke.parts.reduce((sum, { fill }) => sum + (fill?.lift?.kg ?? 0), 0);
     const spare = Math.round(lift - weightOf(stroke) - (stroke.cargo?.area ?? 0));
     this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
-    this.liftLabel.classList.toggle('rises', spare > 0);
+    this.#placeLiftLabel(spare > 0);
+  }
+
+  #placeLiftLabel(rises) {
+    this.liftLabel.classList.toggle('rises', rises);
     const { x, y } = this.#cursor;
     this.liftLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
@@ -549,11 +564,9 @@ export class Drawing {
     if (this.#selected === 'pencil') return false;
     const sketch = this.#nearestSketch(at, SKETCH_REACH);
     const limp = this.#ink.limp && !this.#fillsOnly;
-    // Held still, a limp line soaks in, unless there is already something here to tie it to.
-    const blot = limp && !sketch && !this.cords.tieAt(at, this.#ink);
     const inside = limp ? null : this.#fillableAt(at);
-    if (!sketch && !inside && !blot) return false;
-    this.#pressed = { sketch, inside, blot, at, age: 0 };
+    if (!sketch && !inside) return false;
+    this.#pressed = { sketch, inside, at, age: 0 };
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     return true;
   }
@@ -582,63 +595,14 @@ export class Drawing {
   }
 
   #beginHold() {
-    const { sketch, inside, at } = this.#pressed;
+    const { sketch, inside } = this.#pressed;
     this.#pressed = null;
     if (sketch) {
       this.#beginInking([sketch]);
       return;
     }
-    if (!inside) {
-      this.#beginBlot(at);
-      return;
-    }
     inside.part.fill.pourAt(inside.local, inside.ink);
     this.#pouring = inside;
-  }
-
-  #beginBlot(cursor) {
-    const ink = this.#ink;
-    const at = this.#pens[ink.brush].findStart(cursor, this.#blocks);
-    if (!at || this.reserves.left[ink.id] < BLOT.cost) {
-      if (at) this.hud.refuse(ink.id);
-      this.#loop.targetTimeScale = 1;
-      return;
-    }
-    const art = new BlotArt(at);
-    art.show(0);
-    this.#view.scene.add(art.group);
-    this.#soaking = { at, ink, art, progress: 0, blot: null };
-  }
-
-  /** The longer the pen is held still, the more ink soaks in, until the blot sticks. */
-  #soak(realDt) {
-    const { ink, at, art, progress, blot } = this.#soaking;
-    if (blot) return;
-    const next = Math.min(1, progress + realDt / BLOT_TIME);
-    this.#soaking.progress = next;
-    this.reserves.take(ink, (next - progress) * BLOT.cost);
-    art.show(next);
-    if (next < 1) return;
-    this.#soaking.blot = this.cords.addBlot(at, art);
-    emit('blot', { ...at, ink });
-  }
-
-  /** Dragging away from a blot draws a line that is tied to it. */
-  #dragFromBlot(to) {
-    const { at } = this.#soaking;
-    if (dist(at, to) < HOLD_REACH) return;
-    this.#stopSoaking();
-    this.#loop.targetTimeScale = 1;
-    this.#begin(at);
-  }
-
-  /** A blot that isn't done gives its ink back. */
-  #stopSoaking() {
-    const { ink, art, progress, blot } = this.#soaking;
-    this.#soaking = null;
-    if (blot) return;
-    art.dispose();
-    this.reserves.take(ink, -progress * BLOT.cost);
   }
 
   /** What inking every finished sketch would cost, and whether there is enough ink. */
@@ -770,8 +734,7 @@ export class Drawing {
       tool.release();
       return;
     }
-    if (this.#pouring || this.#pressed || this.#inking || this.#soaking) {
-      if (this.#soaking) this.#stopSoaking();
+    if (this.#pouring || this.#pressed || this.#inking) {
       if (this.#inking) this.#stopInking();
       if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink });
       this.#pouring = null;
@@ -853,7 +816,9 @@ export class Drawing {
       welds.push(...found);
       return found.length;
     });
+    const stuck = joined.flatMap(({ glue }) => [...(glue ?? [])]);
     const stroke = this.#merge(joined, part, welds, { line, continues });
+    this.glue.stick(stroke, [...stuck, ...this.glue.under(stroke, part)]);
     this.#dropHeld(line);
     for (const { wheel, at } of axles) this.#attach(stroke, wheel, at);
   }
@@ -977,7 +942,10 @@ export class Drawing {
     const groups = split(parts, welds, bend.sidesOf(hinge));
     const pieces = groups.map((group) => this.#build(group));
     for (const { art } of parts) if (!groups.some((g) => g.parts.some((part) => part.art === art))) art.dispose();
-    for (const piece of pieces) setMotion(piece, [motion]);
+    for (const piece of pieces) {
+      setMotion(piece, [motion]);
+      if (stroke.glue) this.glue.stick(piece, [...stroke.glue]);
+    }
     // Each wheel stays on the piece that its axle went through.
     const nearest = (p) => {
       const gap = (piece) => Math.min(...piece.parts.map((part) => nearestOn(part, toLocal(piece.body, p)).d));

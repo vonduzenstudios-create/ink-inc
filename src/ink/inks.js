@@ -12,7 +12,7 @@ export const METRES_PER_UNIT = 1.7;
  * cords.js). Only levels with `rope: true` have that brush.
  */
 export const BRUSHES = {
-  rope: { name: 'Rope: hangs from whatever it is tied to. Hold still to make a blot to tie it to', width: 0.07, cost: 0.25, limp: true },
+  rope: { name: 'Rope: hangs from whatever it is tied to, such as glue', width: 0.07, cost: 0.25, limp: true },
   fine: { name: 'Fine brush: half the ink, but it bends and can snap', width: 0.1, cost: 0.5, stiffness: 6500, strength: 7000 },
   medium: { name: 'Medium brush', width: 0.18, cost: 1, stiffness: 38000, strength: 22500 },
   bold: { name: 'Bold brush: holds the most weight, but uses twice the ink', width: 0.32, cost: 2, stiffness: 213000, strength: 71500 },
@@ -60,7 +60,7 @@ export const INKS = {
     fillCost: 2,
   },
   elastic: {
-    name: 'Elastic: stretch it between two places and jump on it. Hold still to make a blot to tie it to',
+    name: 'Elastic: stretch it between two places, such as two dabs of glue, and jump on it',
     limp: true,
     width: 0.1,
     line: 0x141416,
@@ -68,6 +68,16 @@ export const INKS = {
     density: 30,
     cost: 0.5,
     fillCost: 2,
+  },
+  glue: {
+    name: 'Glue: whatever is drawn on it sticks, even in mid-air. More glue holds more weight',
+    icon: 'glue',
+    tool: true,
+    width: 0.56,
+    line: 0xc9b8f5,
+    core: 0x9fe3f2,
+    dab: 1,
+    cost: 3.4,
   },
   whiteout: {
     name: 'Correction fluid: brush it over walls and ground to erase them. Shaded ground is permanent',
@@ -79,12 +89,6 @@ export const INKS = {
     cost: 1,
   },
 };
-
-/**
- * Where the pen is held still, ink soaks into the paper and sticks there, even in mid-air. Only
- * limp lines can be tied to it. r is in metres, and cost in units of the ink in hand.
- */
-export const BLOT = { r: 0.2, cost: 1.5 };
 
 /** The brushes that a level has. */
 export const brushesOf = (level) => Object.keys(BRUSHES).filter((id) => level.rope || !BRUSHES[id].limp);

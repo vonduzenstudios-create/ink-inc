@@ -242,13 +242,13 @@ test('scores and times are easy to read', () => {
   assert.equal(clock(9), '0:09.0');
 });
 
-test('blots count as ink, and only where there is rope to tie to them', () => {
-  const on = { ...level, rope: true };
+test('glue counts as ink, and only in a level that has some', () => {
+  const on = { ...level, ink: { ...level.ink, glue: 6 } };
   const run = makeRun(3000, { on });
-  run.blots = [{ at: 1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }];
-  run.share = 1 - 4500 / 14000;
-  assert.equal(checkRun(run, on).used, 4500);
-  assert.throws(() => checkRun(run, level), /ink/);
-  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'bold' }] }, on), /blot/);
-  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], spent: 10 }] }, on), /blot/);
+  run.paints = [{ at: 1, until: 9, ink: 'glue', width: 56, points: [0, 0, 100, 0], spent: 3000 }];
+  run.share = 1 - 6000 / 20000;
+  assert.equal(checkRun(run, on).used, 6000);
+  assert.throws(() => checkRun(run, level), /paint/);
+  assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], ink: 'black' }] }, on), /paint/);
+  assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], spent: 1000 }] }, on), /patch/);
 });

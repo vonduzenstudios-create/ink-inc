@@ -1,3 +1,4 @@
+import { readContacts } from './contacts.js';
 import { dist } from './geometry.js';
 import { nearestOn, partMass, pieceAt, pieceCount } from './parts.js';
 
@@ -5,6 +6,8 @@ const LOAD_SMOOTHING = 0.2; // seconds, so a landing counts for more than standi
 const MAX_SPRING = 24; // how fast a short line springs to its bent shape, in radians per second
 const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
+
+const HOLD_WIDTH = 0.15; // metres. How well one spot of glue keeps a line from turning in it
 
 const REST = { x: 0, y: 0, angle: 0 };
 
@@ -44,6 +47,11 @@ export class Bend {
     this.contacts = []; // forces on it in the last step
     this.loads = new Map(); // what water and wind do to each block: { fx, fy, torque }, set from outside
     this.pulls = new Map(); // the same for ropes and elastic that are tied to it
+
+    // Where glue holds the drawing to the page, or null: { block, rest, x, y, angle, weight }, with
+    // the place and angle that it keeps. And what glue and axles do to it then, like contacts.
+    this.anchors = null;
+    this.reactions = [];
 
     this.first = new Map(); // the number of each part's first piece
     let count = 0;
@@ -228,9 +236,10 @@ export class Bend {
    */
   update(dt) {
     for (const block of this.blocks) block.before = { ...block.now };
-    if (this.body.isSleeping()) return { changed: false, snapped: null };
+    if (!this.anchors && this.body.isSleeping()) return { changed: false, snapped: null };
     this.#readForces(dt);
-    this.#addAxleForces();
+    if (this.anchors) this.contacts.push(...this.reactions);
+    else this.#addAxleForces();
     this.#updateMoments(dt);
 
     let worst = 1;
@@ -247,7 +256,8 @@ export class Bend {
     }
     if (snapped || motion < 1e-3) return { changed: false, snapped };
     this.#shape();
-    this.#stayOnSupports();
+    if (this.anchors) this.#stayInGlue();
+    else this.#stayOnSupports();
     this.#placeColliders();
     return { changed: true, snapped: null };
   }
@@ -259,19 +269,8 @@ export class Bend {
     const cos = Math.cos(pose.angle);
     const sin = Math.sin(pose.angle);
     for (const { collider: mine, block } of this.colliders) {
-      this.world.contactPairsWith(mine, (other) => {
-        this.world.contactPair(mine, other, (manifold, flipped) => {
-          const normal = manifold.normal();
-          const sign = flipped ? 1 : -1;
-          for (let c = 0; c < manifold.numSolverContacts(); c++) {
-            const force = (sign * manifold.contactImpulse(c)) / dt;
-            const at = force && manifold.solverContactPoint(c);
-            if (!at) continue;
-            const fx = force * (normal.x * cos + normal.y * sin);
-            const fy = force * (normal.y * cos - normal.x * sin);
-            this.contacts.push({ block, ...moveBack(pose, at), fx, fy });
-          }
-        });
+      readContacts(this.world, mine, dt, (at, fx, fy) => {
+        this.contacts.push({ block, ...moveBack(pose, at), fx: fx * cos + fy * sin, fy: fy * cos - fx * sin });
       });
     }
   }
@@ -415,6 +414,26 @@ export class Bend {
     if (!total) return;
     const { x, y } = moveBy({ ...this.body.translation(), angle }, { x: -dx / total, y: -dy / total });
     this.body.setTranslation({ x, y }, true);
+  }
+
+  /** Move the body so that the places in glue stay where they are, facing the same way. */
+  #stayInGlue() {
+    const held = this.anchors.map((a) => ({ ...a, now: this.blocks[a.block].now, at: moveBy(this.blocks[a.block].now, a.rest) }));
+    const total = held.reduce((sum, { weight }) => sum + weight, 0);
+    const mean = (of) => held.reduce((s, h) => ({ x: s.x + (h.weight * of(h).x) / total, y: s.y + (h.weight * of(h).y) / total }), { x: 0, y: 0 });
+    const from = mean(({ at }) => at);
+    const to = mean((h) => h);
+    let dot = 0;
+    let cross = 0;
+    for (const { at, x, y, angle, now, weight } of held) {
+      const [px, py, qx, qy] = [at.x - from.x, at.y - from.y, x - to.x, y - to.y];
+      dot += weight * (px * qx + py * qy + HOLD_WIDTH ** 2 * Math.cos(angle - now.angle));
+      cross += weight * (px * qy - py * qx + HOLD_WIDTH ** 2 * Math.sin(angle - now.angle));
+    }
+    const angle = Math.atan2(cross, dot);
+    const { x, y } = moveBy({ x: 0, y: 0, angle }, from);
+    this.body.setTranslation({ x: to.x - x, y: to.y - y }, true);
+    this.body.setRotation(angle, true);
   }
 
   #placeColliders() {

@@ -1,6 +1,9 @@
+import { GlueArt } from '../ink/glueArt.js';
 import { startOf } from '../ink/whiteout.js';
 import { WhiteoutArt } from '../ink/whiteoutArt.js';
 import { pathLength } from '../ink/geometry.js';
+
+const SHIVER = 0.6; // seconds that glue is seen giving way before it tears
 
 /**
  * How each ink that is brushed onto the page looks in a replay: { inkId: (paint) => art }, where
@@ -11,6 +14,21 @@ import { pathLength } from '../ink/geometry.js';
  *   dispose()
  */
 export const PAINT_ART = {
+  glue({ points: flat, width }) {
+    const points = placesOf(flat);
+    const length = pathLength(points);
+    const art = new GlueArt(width / 200);
+    let shown = -1;
+    return {
+      group: art.group,
+      show(progress, { dt, left }) {
+        if (progress !== shown) art.set(startOf(points, progress * length));
+        shown = progress;
+        art.strain(Math.max(0, 1 - left / SHIVER), dt);
+      },
+      dispose: () => art.dispose(),
+    };
+  },
   whiteout({ points: flat, width }) {
     const points = placesOf(flat);
     const length = pathLength(points);

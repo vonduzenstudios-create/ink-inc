@@ -19,12 +19,12 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. It is in the test area, `?playground`.
 
-## Blots, rope and elastic
+## Glue, rope and elastic
 
-These are only in the test area so far, `?playground`. A level gets the rope brush with `rope: true`, and elastic by listing `elastic` in its `ink`.
+These are only in the test area so far, `?playground`. A level gets the rope brush with `rope: true`, and elastic and glue by listing them in its `ink`.
 
-- **Blots:** with the rope brush or elastic in hand, hold the pen still and the ink soaks into the page. The blot sticks there, even in mid-air. It costs 1.5 units, nothing collides with it, and solid lines can't be tied to it.
-- **Rope:** draw from a blot and let go, and it falls into a hanging rope. Draw between two blots to make one to cross. Rope is also tied to drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
+- **Glue:** brush it on the page, and whatever is drawn there sticks, even in mid-air. So does a drawing that glue is brushed over. Nothing collides with the glue itself. A dab costs 1 unit and holds 40 kg for good. With more than that on it, it turns red and tears, the sooner the heavier: a platform on one dab falls about 0.6 s after the player lands on it, and one on two dabs' worth lasts almost 3 s. Weight far out to the side counts for more. Glue feels less than half of the weight on a rope or elastic, so a dab holds a swinging player. The numbers are at the top of `src/ink/glue.js`.
+- **Rope:** draw from some glue and let go, and it falls into a hanging rope. Draw between two dabs to make one to cross. Rope is also tied to drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
 - **Elastic:** stretch it between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it.
 
 ## Correction fluid
@@ -42,7 +42,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
 - `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `cords.js` has rope, elastic and blots; `chain.js` works out how a limp line hangs, `band.js` how a stretched one pushes back, and `route.js` how it runs around the ground.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has rope and elastic; `chain.js` works out how a limp line hangs, `band.js` how a stretched one pushes back, and `route.js` how it runs around the ground.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.

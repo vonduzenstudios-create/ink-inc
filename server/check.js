@@ -1,4 +1,4 @@
-import { BLOT, brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
+import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
 import { capacityOf, inkUsed } from '../src/scores/rules.js';
 
@@ -29,10 +29,10 @@ export function checkRun(run, level) {
   return { used, seconds: run.clock / 60 };
 }
 
-function checkInk({ lines, pours, blots = [], paints = [] }, level) {
+function checkInk({ lines, pours, paints = [] }, level) {
   const brushes = brushesOf(level);
   const spent = Object.fromEntries(Object.keys(level.ink).map((id) => [id, 0]));
-  for (const stroke of [...lines, ...pours, ...blots]) {
+  for (const stroke of [...lines, ...pours]) {
     demand(Object.hasOwn(spent, stroke.ink) && brushes.includes(stroke.brush), 'ink');
     demand(Number.isInteger(stroke.spent) && stroke.spent >= 0, 'spent');
     spent[stroke.ink] += stroke.spent;
@@ -45,19 +45,16 @@ function checkInk({ lines, pours, blots = [], paints = [] }, level) {
     const least = (INKS[ink].dab + (lengthOf(points) * INKS[ink].cost) / METRES_PER_UNIT) * 1000;
     demand(least <= units * SLACK + 20, `a patch that takes ${least} for ${units}`);
   }
-  for (const { ink } of [...lines, ...pours, ...blots]) demand(!INKS[ink].tool, 'a line of an ink that is brushed on');
+  for (const { ink } of [...lines, ...pours]) demand(!INKS[ink].tool, 'a line of an ink that is brushed on');
   for (const { ink, brush, points, spent } of lines) {
     demand(!INKS[ink].fillOnly, 'a line of an ink that only fills');
     const cost = dip(ink, brush).cost;
     const least = ((lengthOf(points) * cost) / METRES_PER_UNIT) * 1000;
     demand(least <= spent * SLACK + 20, `a line that takes ${least} for ${spent}`);
   }
-  for (const { ink, brush, spent } of blots) {
-    demand(dip(ink, brush).limp && spent >= BLOT.cost * 1000 - 1, 'a blot');
-  }
   checkErased(paints, level);
   // Each stroke is rounded, so using up all of the ink can come out a little over.
-  const spare = lines.length + pours.length + blots.length + paints.length;
+  const spare = lines.length + pours.length + paints.length;
   for (const [id, sum] of Object.entries(spent)) demand(sum <= level.ink[id] * 1000 + spare, 'too much ink');
 }
 
@@ -77,9 +74,9 @@ function checkErased(paints, level) {
 }
 
 /** The frame by which the player has surely begun: they have moved or used ink. */
-function firstAct({ player, lines, pours, blots = [], paints = [] }) {
+function firstAct({ player, lines, pours, paints = [] }) {
   const moved = player.x.findIndex((x) => Math.abs(x - player.x[0]) > 2);
-  return Math.min(moved < 0 ? Infinity : moved, ...[...lines, ...pours, ...blots, ...paints].map(({ at }) => at)) + 1;
+  return Math.min(moved < 0 ? Infinity : moved, ...[...lines, ...pours, ...paints].map(({ at }) => at)) + 1;
 }
 
 function checkPath({ frames, exit, player }, level) {
