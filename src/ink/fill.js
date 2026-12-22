@@ -11,7 +11,7 @@ export class Fill {
   /** Round patches of ink, {x, y, r}. A place is inked if any of them covers it. */
   blots = [];
 
-  /** @param points the closed outline, around the body's centre
+  /** @param points the closed outline
    *  @param width how thick the outline is */
   constructor(points, width) {
     this.rim = lineMass(points, width, true);
@@ -31,6 +31,14 @@ export class Fill {
   /** Square metres that are still empty. */
   get areaLeft() {
     return Math.max(0, this.area * (1 - this.share) - this.owed);
+  }
+
+  /** Move along with the outline. `to` maps an old place to the new one. */
+  move(to) {
+    this.rim.centre = to(this.rim.centre);
+    this.empty = this.empty.map(to);
+    this.inked = this.inked.map(to);
+    for (const blot of this.blots) Object.assign(blot, to(blot));
   }
 
   /** Choose where the ink comes in. */

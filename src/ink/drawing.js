@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { emit } from '../core/events.js';
 import { StrokeArt } from './art.js';
-import { aimsAtWheel, axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
+import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
+import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
-import { containsPoint, dist, pathLength } from './geometry.js';
+import { containsPoint, dist, lineMass, pathLength } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BRUSHES, dip, PENCIL } from './inks.js';
+import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
-import { applyFill, createStrokeBody, loopOf, shapeStroke } from './stroke.js';
+import { createBody, loopOf, makePart, movePart, shapeStroke, updateMass } from './stroke.js';
 
 const DRAWING_TIME_SCALE = 0.04;
 const MIN_STEP = 0.03; // metres the pen moves before the line grows
@@ -21,8 +23,12 @@ const POUR_SPEED = 1.3; // square metres per real second while filling a shape
 const HOLD_TIME = 0.15; // seconds of holding still before a shape fills or a sketch is inked
 const HOLD_REACH = 0.2; // moving further than this in that time starts a line instead
 
+const MAX_STRETCH = 0.3; // metres between a line and what it touched before they no longer join
+
 const SKETCH_REACH = 0.28; // how near a sketch the pen must be held to ink it
 const END_REACH = 0.3; // how near the end of a line to start for the line to continue
+const SIDE_REACH = 0.1; // how near the edge of any other part of a drawing to start to join it
+const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
 
@@ -33,10 +39,12 @@ const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
 export class Drawing {
   /** Set to false to stop new lines, such as once the level is won. */
   enabled = true;
-  /** Finished drawings that are part of the world. */
+  /** Finished drawings that are part of the world. Each is one body, made of one part or more. */
   strokes = [];
   /** Pencil lines. They aren't part of the world. */
   sketches = [];
+  /** Where drawings turn around each other: { frame, wheel, anchor, wheelAnchor }. */
+  axles = [];
 
   #physics;
   #view;
@@ -109,6 +117,7 @@ export class Drawing {
 
   /** Clear the page and refill every reserve. */
   reset() {
+    this.#dropHeld(this.#line ?? this.#inking?.line);
     this.#line?.art?.dispose();
     this.#line?.sketch?.dispose();
     this.#line = null;
@@ -118,8 +127,7 @@ export class Drawing {
     this.#loop.targetTimeScale = 1;
     for (const { art } of this.#waiting) art.dispose();
     this.#waiting = [];
-    for (const stroke of this.strokes) this.#remove(stroke);
-    this.strokes = [];
+    for (const stroke of [...this.strokes]) this.#remove(stroke);
     for (const sketch of this.sketches) sketch.dispose();
     this.sketches = [];
     this.bits.clear();
@@ -136,11 +144,12 @@ export class Drawing {
       return false;
     };
     for (const stroke of this.strokes.filter(touches)) {
-      const points = stroke.bend?.points ?? stroke.points;
-      for (let i = 0; i < points.length; i += 3) this.bits.spray(toWorld(stroke.body, points[i]), stroke.ink.line, 1, 1.5);
+      for (const part of stroke.parts) {
+        const points = worldPoints(stroke, part);
+        for (let i = 0; i < points.length; i += 3) this.bits.spray(points[i], part.ink.line, 1, 1.5);
+      }
       this.#remove(stroke);
-      this.strokes = this.strokes.filter((s) => s !== stroke);
-      if (stroke === this.#pouring) this.#finish();
+      if (stroke === this.#pouring?.stroke) this.#finish();
     }
   }
 
@@ -155,12 +164,10 @@ export class Drawing {
   fixedUpdate(dt) {
     this.#waiting = this.#waiting.filter((line) => !this.#tryToSolidify(line));
     for (const stroke of [...this.strokes]) if (stroke.bend) this.#flex(stroke, dt);
-    this.strokes = this.strokes.filter((stroke) => {
-      if (stroke.body.translation().y > this.killY) return true;
+    for (const stroke of this.strokes.filter(({ body }) => body.translation().y <= this.killY)) {
       this.#remove(stroke);
-      if (stroke === this.#pouring) this.#finish();
-      return false;
-    });
+      if (stroke === this.#pouring?.stroke) this.#finish();
+    }
   }
 
   render(alpha, realDt) {
@@ -172,15 +179,15 @@ export class Drawing {
     if (this.#line?.changed) this.#redraw(this.#line);
     this.#showRing();
     this.#showCosts();
-    for (const stroke of this.strokes) {
-      if (stroke.wet) stroke.wet = stroke.art.dry(realDt);
-      if (!stroke.bend) continue;
-      if (stroke.flexing || stroke.wasFlexing) {
-        stroke.art.setShape({ points: stroke.bend.pointsAt(alpha), closed: false });
-        stroke.wasFlexing = stroke.flexing;
+    for (const { parts, bend, flexing, wasFlexing } of this.strokes) {
+      for (const part of parts) {
+        if (part.wet) part.wet = part.art.dry(realDt);
+        if (!bend) continue;
+        if (flexing || wasFlexing) showBent(part, bend, alpha);
+        if (!part.wet) part.art.showStrain(bend.strainOf(part));
       }
-      if (!stroke.wet) stroke.art.showStrain(stroke.bend.strain);
     }
+    for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
     this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing });
   }
@@ -227,14 +234,13 @@ export class Drawing {
     const pencil = this.#selected === 'pencil';
     const ink = this.#ink;
     if (!pencil && this.reserves.left[ink.id] <= 0) return;
-    // Starting at the end of a line continues it. A sketch can continue ink or another sketch.
+    // A sketch can continue another sketch. Anything can start on a finished drawing.
     const old = pencil ? this.#sketchEnd(at) : null;
-    const end = old ? null : this.#strokeEnd(at, ink);
-    const line = { ink, points: [], base: old?.path ?? [], through: this.#wheelsAt(at), changed: true, joins: false };
-    line.blocks = this.#blocks(line.through, end?.stroke);
-    const tip = (old ?? end)?.path.at(-1);
-    // The end of a line usually rests on something, so lift the pen clear of that first.
-    const start = this.#pens[ink.brush].findStart(tip ?? at, line.blocks);
+    const anchor = old ? null : this.#anchorAt(at);
+    const line = { ink, points: [], base: old?.path ?? [], start: anchor?.stroke, held: new Map(), changed: true, joins: false };
+    const tip = old?.path.at(-1) ?? anchor?.at;
+    // The line it continues usually rests on something, so lift the pen clear of that first.
+    const start = this.#pens[ink.brush].findStart(tip ?? at, this.#blocks);
     if (!start) return;
     if (tip && tip !== start) line.points.push(tip);
     line.points.push(start);
@@ -245,42 +251,54 @@ export class Drawing {
       line.art = new StrokeArt(ink);
       line.art.dry(0);
       this.#view.scene.add(line.art.group);
-      if (end) this.#hold(line, end);
+      if (anchor) {
+        this.#hold(line, anchor.stroke);
+        this.#continue(line, anchor);
+      }
     }
     this.#line = line;
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
-  #wheelsAt(at) {
-    return new Set(
-      this.strokes.filter(({ wheel, points, body }) => wheel && containsPoint(points, toLocal(body, at))),
-    );
-  }
+  /** Whether a line can't pass a collider. It can pass finished drawings, which it then joins. */
+  #blocks = (collider) => {
+    const handle = collider.parent()?.handle;
+    return !this.strokes.some(({ body }) => body.handle === handle);
+  };
 
-  /** Which colliders a line can't pass: all but the wheels it goes through and what it continues. */
-  #blocks(through, extended = null) {
-    return (collider) => {
-      const handle = collider.parent()?.handle;
-      return handle !== extended?.body.handle && ![...through].some(({ body }) => body.handle === handle);
-    };
-  }
-
-  /** The open line of this ink and thickness that has an end here, with its path in the world leading up to that end. */
-  #strokeEnd(at, ink, reach = END_REACH) {
+  /**
+   * The spot on a finished drawing that is near enough for a line of this ink to start from.
+   * Ends reach further than the rest, and are given a `path` that leads up to them.
+   */
+  #anchorAt(at) {
     let best = null;
+    let nearest = Infinity;
     for (const stroke of this.strokes) {
-      if (stroke.closed || stroke.ink.id !== ink.id || stroke.ink.brush !== ink.brush) continue;
-      const first = toWorld(stroke.body, stroke.points[0]);
-      const last = toWorld(stroke.body, stroke.points.at(-1));
-      for (const [end, flip] of [[first, true], [last, false]]) {
-        if (dist(end, at) > reach) continue;
-        reach = dist(end, at);
-        best = { stroke, flip };
+      for (const part of stroke.parts) {
+        const points = worldPoints(stroke, part);
+        const side = nearestOn({ points, closed: part.closed }, at);
+        if (side.d < part.ink.width / 2 + SIDE_REACH && side.d < nearest) {
+          nearest = side.d;
+          best = { stroke, part, at: side.at };
+        }
+        if (part.closed) continue;
+        for (const path of [points, [...points].reverse()]) {
+          const d = dist(path.at(-1), at);
+          // Near an end, that wins over the line right beside it.
+          if (d > END_REACH || d - SIDE_REACH >= nearest) continue;
+          nearest = d - SIDE_REACH;
+          best = { stroke, part, at: path.at(-1), path };
+        }
       }
     }
-    if (!best) return null;
-    const path = best.stroke.points.map((p) => toWorld(best.stroke.body, p));
-    return { stroke: best.stroke, path: best.flip ? path.reverse() : path };
+    return best;
+  }
+
+  /** Going on from the end of a single line of the same ink makes it longer, and it can become a loop. */
+  #continue(line, { stroke, part, path }) {
+    if (!path || stroke.parts.length > 1 || part.ink.id !== line.ink.id || part.ink.brush !== line.ink.brush) return;
+    line.base = path;
+    line.continues = stroke;
   }
 
   #sketchEnd(at) {
@@ -293,26 +311,37 @@ export class Drawing {
     return null;
   }
 
-  /** Hold an ink line still while it is being continued. */
-  #hold(line, { stroke, path }) {
+  /** Hold a drawing still while a line is being joined to it. */
+  #hold(line, stroke) {
+    if (line.held.has(stroke)) return;
     const { body } = stroke;
-    line.extends = { stroke, velocity: body.linvel(), spin: body.angvel() };
-    line.base = path;
+    line.held.set(stroke, { velocity: body.linvel(), spin: body.angvel() });
     body.setBodyType(this.#physics.RAPIER.RigidBodyType.Fixed, true);
   }
 
-  #letGo({ stroke, velocity, spin }) {
-    if (!this.strokes.includes(stroke)) return;
-    stroke.body.setBodyType(this.#physics.RAPIER.RigidBodyType.Dynamic, true);
-    stroke.body.setLinvel(velocity, true);
-    stroke.body.setAngvel(spin, true);
+  #dropHeld(line) {
+    for (const [stroke, { velocity, spin }] of line?.held ?? []) {
+      if (!this.strokes.includes(stroke)) continue;
+      stroke.body.setBodyType(this.#physics.RAPIER.RigidBodyType.Dynamic, true);
+      stroke.body.setLinvel(velocity, true);
+      stroke.body.setAngvel(spin, true);
+    }
+    line?.held?.clear();
+  }
+
+  /** Hold whatever the newest bit of a line touches, except wheels, which may only get an axle. */
+  #holdTouched(line, from) {
+    const points = line.points.slice(from);
+    for (const stroke of this.strokes) {
+      if (!stroke.wheel && !line.held.has(stroke) && isTouched(stroke, points, line.ink)) this.#hold(line, stroke);
+    }
   }
 
   #extend(to) {
     const line = this.#line;
     if (!line || dist(line.points.at(-1), to) < MIN_STEP) return;
-    for (const stroke of this.strokes) if (aimsAtWheel(stroke, to)) line.through.add(stroke);
-    for (const p of this.#pens[line.ink.brush].move(line.points.at(-1), to, line.blocks)) {
+    const known = line.points.length;
+    for (const p of this.#pens[line.ink.brush].move(line.points.at(-1), to, this.#blocks)) {
       const from = line.points.at(-1);
       const step = dist(from, p);
       if (step < 1e-3) continue;
@@ -327,6 +356,7 @@ export class Drawing {
       }
       if (!line.sketch) this.reserves.spend(line.ink, step);
     }
+    if (!line.sketch) this.#holdTouched(line, known);
   }
 
   /** The whole path of a line, including what it continues. */
@@ -348,14 +378,14 @@ export class Drawing {
     line.joins = path.length > 2 && loopOf(path) !== null;
   }
 
-  /** Circles the start of a line that would close if let go, or an end that can be continued. */
+  /** Circles the start of a line that would close if let go, or the spot a new line would join. */
   #showRing() {
     let at = null;
     if (this.#line?.joins) [at] = this.#path(this.#line);
     else if (!this.drawing && this.enabled && this.#hover) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
       const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
-      at = (sketch || this.#strokeEnd(cursor, this.#ink))?.path.at(-1);
+      at = sketch ? sketch.path.at(-1) : this.#anchorAt(cursor)?.at;
     }
     this.joinRing.visible = Boolean(at);
     if (at) this.joinRing.position.set(at.x, at.y, 3);
@@ -375,59 +405,68 @@ export class Drawing {
   #press(at) {
     if (this.#selected === 'pencil') return false;
     const sketch = this.#nearestSketch(at, SKETCH_REACH);
-    const stroke = this.strokes.find(
-      ({ fill, points, body, ink }) =>
-        fill && fill.share < 1 && this.reserves.left[ink.id] > 0 && containsPoint(points, toLocal(body, at)),
-    );
-    if (!sketch && !stroke) return false;
-    this.#pressed = { sketch, stroke, at, local: stroke && toLocal(stroke.body, at), age: 0 };
+    const inside = this.#fillableAt(at);
+    if (!sketch && !inside) return false;
+    this.#pressed = { sketch, inside, at, age: 0 };
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     return true;
   }
 
-  /** Dragging out of a press draws a line, except inside shapes that no line can leave. */
-  #dragFromPress(to) {
-    const { sketch, stroke, at } = this.#pressed;
-    if (dist(at, to) < HOLD_REACH) return;
-    if (!sketch && !stroke.wheel) {
-      this.#beginHold();
-      return;
+  /** The closed shape around a point that has room for ink, and the point as that shape sees it. */
+  #fillableAt(at) {
+    for (const stroke of this.strokes) {
+      for (const part of stroke.parts) {
+        if (!part.fill || part.fill.share >= 1 || this.reserves.left[part.ink.id] <= 0) continue;
+        const onBody = toLocal(stroke.body, at);
+        const local = stroke.bend ? moveBack(stroke.bend.poseOf(part), onBody) : onBody;
+        if (containsPoint(part.points, local)) return { stroke, part, local };
+      }
     }
+    return null;
+  }
+
+  /** Dragging out of a press draws a line. */
+  #dragFromPress(to) {
+    const { at } = this.#pressed;
+    if (dist(at, to) < HOLD_REACH) return;
     this.#pressed = null;
     this.#loop.targetTimeScale = 1;
     this.#begin(at);
   }
 
   #beginHold() {
-    const { sketch, stroke, local } = this.#pressed;
+    const { sketch, inside } = this.#pressed;
     this.#pressed = null;
     if (sketch) {
       this.#beginInking(sketch);
       return;
     }
-    stroke.fill.pourAt(local);
-    this.#pouring = stroke;
+    inside.part.fill.pourAt(inside.local);
+    this.#pouring = inside;
   }
 
   /** Start turning a sketch into ink, if there is enough ink and nothing is in the way. */
   #beginInking(sketch) {
     const { raw, ink } = sketch;
-    const end = this.#strokeEnd(raw[0], ink, 0.12);
-    const other = end ? null : this.#strokeEnd(raw.at(-1), ink, 0.12);
-    const path = other ? [...raw].reverse() : raw;
-    const joined = end ?? other;
-    const through = new Set(this.strokes.filter((stroke) => raw.some((p) => aimsAtWheel(stroke, p))));
-    const blocks = this.#blocks(through, joined?.stroke);
     const player = this.#getPlayerCollider()?.handle;
-    const clear = path.every((p) => this.#pens[ink.brush].fits(p, (c) => c.handle !== player && blocks(c)));
+    const clear = raw.every((p) => this.#pens[ink.brush].fits(p, (c) => c.handle !== player && this.#blocks(c)));
     if (!clear || sketch.cost > this.reserves.left[ink.id] + 1e-6) {
       sketch.refuse();
       this.#loop.targetTimeScale = 1;
       return;
     }
-    const line = { ink, points: path, base: [], through };
-    if (joined) this.#hold(line, joined);
-    if (other) sketch.set(path, sketch.shape);
+    const line = { ink, points: raw, base: [], held: new Map() };
+    this.#holdTouched(line, 0);
+    // Going on from an end works from either end of the sketch.
+    for (const path of [raw, [...raw].reverse()]) {
+      const anchor = this.#anchorAt(path[0]);
+      if (!line.held.has(anchor?.stroke) || dist(anchor.at, path[0]) > ink.width) continue;
+      this.#continue(line, anchor);
+      if (!line.continues) continue;
+      line.points = path;
+      sketch.set(path, sketch.shape);
+      break;
+    }
     this.#inking = { sketch, line, metres: 0, speed: Math.max(INKING_SPEED, sketch.length / INKING_TIME) };
   }
 
@@ -454,7 +493,7 @@ export class Drawing {
     this.#inking = null;
     this.reserves.refund(line.ink, metres);
     sketch.showInked(0);
-    if (line.extends) this.#letGo(line.extends);
+    this.#dropHeld(line);
   }
 
   #removeSketch(sketch) {
@@ -473,11 +512,12 @@ export class Drawing {
   }
 
   #pour(area) {
-    const { fill, ink, body, art } = this.#pouring;
+    const { stroke, part } = this.#pouring;
+    const { fill, ink, art } = part;
     const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(ink));
     fill.pour(poured);
     this.reserves.spendOnFill(ink, poured);
-    applyFill(body, fill, ink);
+    updateMass(stroke);
     art.showFill(fill);
     if (poured < area) this.#finish();
   }
@@ -503,10 +543,10 @@ export class Drawing {
       } else line.sketch.dispose();
       return;
     }
-    if (length < MIN_LENGTH) {
+    if (length < (line.start ? MIN_DETAIL : MIN_LENGTH)) {
       this.reserves.refund(line.ink, length);
       line.art.dispose();
-      if (line.extends) this.#letGo(line.extends);
+      this.#dropHeld(line);
       return;
     }
     this.#complete(line);
@@ -514,103 +554,165 @@ export class Drawing {
 
   /** Make a finished ink line part of the world. */
   #complete(line) {
-    line.length = pathLength(line.points);
     line.shape = shapeStroke(this.#path(line));
     // Until it is solid, a continued line shows only its new part. The old part is still there.
-    line.art.setShape(line.extends ? { points: line.points, closed: false } : line.shape);
+    line.art.setShape(line.continues ? { points: line.points, closed: false } : line.shape);
     if (!this.#tryToSolidify(line)) this.#waiting.push(line);
   }
 
   /** Give the line a body, unless the player is in the way. It hangs in the air until they move. */
   #tryToSolidify(line) {
     if (this.#touchesPlayer(line)) return false;
-    if (this.strokes.includes(line.extends?.stroke)) this.#replace(line);
+    const { points, ink, art } = line;
+    const continues = this.strokes.includes(line.continues) ? line.continues : null;
     // The line it continued may be gone by now, such as into a stain.
-    else this.#solidify(line.extends ? { ...line, shape: shapeStroke(line.points) } : line);
+    const shape = line.continues && !continues ? shapeStroke(points) : line.shape;
+    const { joins, axles } = this.#meets(line);
+    const part = makePart(this.#physics, shape, ink, [...joins, ...axles.map(({ wheel }) => wheel)].map(({ body }) => body));
+    Object.assign(part, { art, wet: true });
+
+    const welds = [];
+    const joined = joins.filter((stroke) => {
+      if (stroke === continues) return true;
+      const found = weldTo(stroke, part);
+      welds.push(...found);
+      return found.length;
+    });
+    const stroke = this.#merge(joined, part, welds, { line, continues });
+    this.#dropHeld(line);
+    for (const { wheel, at } of axles) this.#attach(stroke, wheel, at);
     return true;
   }
 
-  /** Swap a line that was continued for one that includes the new part. */
-  #replace(line) {
-    const { stroke: old, velocity, spin } = line.extends;
-    const { body } = old;
-    const origin = body.translation();
-    const axles = old.axles
-      .filter(({ wheel }) => this.strokes.includes(wheel))
-      .map(({ wheel, anchor }) => ({ wheel, at: toWorld(body, anchor) }));
-    this.strokes = this.strokes.filter((s) => s !== old);
-    this.#remove(old);
-    for (const { wheel } of axles) line.through.delete(wheel);
-
-    const stroke = this.#solidify({ ...line, length: old.length + line.length, axles });
-    const c = stroke.body.translation();
-    stroke.body.setLinvel({ x: velocity.x - spin * (c.y - origin.y), y: velocity.y + spin * (c.x - origin.x) }, true);
-    stroke.body.setAngvel(spin, true);
+  /** What a finished line does to each drawing it touches: join it, or go through it as an axle. */
+  #meets({ points, ink, start, continues }) {
+    let joins = this.strokes.filter((stroke) => stroke === continues || isTouched(stroke, points, ink));
+    let axles = [];
+    for (const wheel of joins) {
+      const at = wheel.wheel && axlePoint(points, wheel);
+      if (at) axles.push({ wheel, at });
+    }
+    joins = joins.filter((stroke) => !axles.some(({ wheel }) => wheel === stroke));
+    // A line can't join both a wheel and the frame that it turns on, or the wheel would be stuck.
+    for (const { frame, wheel } of this.axles) {
+      if (!joins.includes(frame)) continue;
+      axles = axles.filter((axle) => axle.wheel !== wheel);
+      if (joins.includes(wheel)) joins = joins.filter((stroke) => stroke !== (wheel === start ? frame : wheel));
+    }
+    return { joins, axles };
   }
 
-  #solidify({ shape, ink, art, length, through = [], axles: kept = [] }) {
-    const added = [...through]
-      .filter((wheel) => this.strokes.includes(wheel))
-      .map((wheel) => ({ wheel, at: axlePoint(shape.points, wheel) }))
-      .filter(({ at }) => at);
-    const axles = [...kept, ...added];
-    const wheels = axles.map(({ wheel }) => wheel.body);
-    const { body, points, closed, bend, fill } = createStrokeBody(this.#physics, shape, ink, wheels);
-    art.setShape({ points, closed }, { local: true });
-    this.#physics.track(body, art.group);
-    const stroke = { body, art, ink, closed, points, bend, fill, length, wet: true, axles: [] };
-    stroke.wheel = fill ? wheelRadius(points) : 0;
-    for (const { wheel, at } of axles) this.#attach(stroke, wheel, at);
+  /** Make one drawing out of several and a new part. A continued line is replaced by the new part. */
+  #merge(joined, part, welds, { line, continues }) {
+    const motions = joined.map((stroke) => {
+      const { velocity, spin } = line.held.get(stroke) ?? { velocity: stroke.body.linvel(), spin: stroke.body.angvel() };
+      return { velocity, spin, origin: stroke.body.translation(), mass: weightOf(stroke) };
+    });
+    const axles = this.#axlesOf(joined);
+    const parts = [];
+    for (const stroke of joined) {
+      if (stroke === continues) {
+        this.#remove(stroke);
+        continue;
+      }
+      parts.push(...stroke.parts);
+      welds.push(...stroke.welds);
+      this.#takeApart(stroke);
+    }
+    const merged = this.#build({ parts: [...parts, part], welds });
+    setMotion(merged, motions);
+    for (const { frame, wheel, at, wheelAt } of axles) {
+      this.#attach(joined.includes(frame) ? merged : frame, joined.includes(wheel) ? merged : wheel, at, wheelAt);
+    }
+    return merged;
+  }
+
+  /** The axles of some drawings, with the places in the world where they are pinned. */
+  #axlesOf(strokes) {
+    return this.axles
+      .filter(({ frame, wheel }) => strokes.includes(frame) !== strokes.includes(wheel))
+      .map(({ frame, wheel, anchor, wheelAnchor }) => ({
+        frame,
+        wheel,
+        at: toWorld(frame.body, anchor),
+        wheelAt: toWorld(wheel.body, wheelAnchor),
+      }));
+  }
+
+  /** Take a drawing out of the world but keep its parts, placed where they were in the world. */
+  #takeApart(stroke) {
+    for (const part of stroke.parts) {
+      const points = worldPoints(stroke, part);
+      movePart(part, (p) => toWorld(stroke.body, stroke.bend ? moveBy(stroke.bend.poseOf(part), p) : p));
+      part.points = points; // each piece of a line may have bent differently
+      part.art?.group.removeFromParent();
+    }
+    this.#forget(stroke);
+  }
+
+  /** Put parts that are placed in the world together as one drawing. */
+  #build({ parts, welds }) {
+    const { body, bend } = createBody(this.#physics, parts, welds);
+    const group = new THREE.Group();
+    group.position.z = 2;
+    for (const part of parts) {
+      part.art ??= new StrokeArt(part.ink);
+      const { art, fill } = part;
+      art.clearHubs();
+      art.setShape(part, { local: true });
+      if (fill) art.showFill(fill);
+      art.group.position.set(0, 0, 0);
+      art.group.rotation.z = 0;
+      group.add(art.group);
+    }
+    this.#view.scene.add(group);
+    this.#physics.track(body, group);
+    const stroke = { body, bend, parts, welds, group, wheel: findWheel(parts) };
     this.strokes.push(stroke);
+    if (parts.includes(this.#pouring?.part)) this.#pouring.stroke = stroke;
     return stroke;
   }
 
-  #attach(stroke, wheel, at) {
-    const anchor = pin(this.#physics, stroke.body, wheel.body, at);
-    stroke.axles.push({ wheel, anchor });
-    stroke.bend?.axles.push(anchor);
-    stroke.art.addHub(anchor);
+  #attach(frame, wheel, at, wheelAt) {
+    const { anchor, wheelAnchor } = pin(this.#physics, frame.body, wheel.body, at, wheelAt);
+    this.axles.push({ frame, wheel, anchor, wheelAnchor });
+    frame.bend?.addAxle(anchor);
+    const gap = (part) => nearestOn(part, anchor).d;
+    frame.parts.reduce((a, b) => (gap(b) < gap(a) ? b : a)).art.addHub(anchor);
+    frame.group.position.z = 2.1; // in front of its wheels
   }
 
-  /** Bend a line under the load it carries, and snap it if that is too much. */
+  /** Bend a drawing under the load it carries, and snap it if that is too much. */
   #flex(stroke, dt) {
-    const { changed, snapAt } = stroke.bend.update(dt);
+    const { changed, snapped } = stroke.bend.update(dt);
     stroke.flexing = changed;
     stroke.wasFlexing ||= changed;
-    if (snapAt >= 0) this.#snap(stroke, snapAt);
+    if (snapped) this.#snap(stroke, snapped);
   }
 
-  #snap(stroke, at) {
-    const { body, ink, bend } = stroke;
-    const origin = body.translation();
-    const v = body.linvel();
-    const spin = body.angvel();
-    const points = bend.points.map((p) => toWorld(body, p));
-    const axles = stroke.axles.map(({ wheel, anchor }) => ({ wheel, at: toWorld(body, anchor) }));
-    this.#remove(stroke);
-    this.strokes.splice(this.strokes.indexOf(stroke), 1);
-    this.bits.spray(points[at], ink.line, 9, 5);
-    emit('snap', { ...points[at], color: ink.line });
+  #snap(stroke, hinge) {
+    const { body, bend, parts, welds } = stroke;
+    const motion = { velocity: body.linvel(), spin: body.angvel(), origin: body.translation(), mass: 1 };
+    const at = toWorld(body, moveBy(bend.poseOf(hinge.part, 1, hinge.point), hinge.at));
+    const { line: color } = hinge.part.ink;
+    const axles = this.#axlesOf([stroke]);
+    this.#takeApart(stroke);
+    this.bits.spray(at, color, 9, 5);
+    emit('snap', { ...at, color });
 
-    // Leave out the broken point itself, so the two halves don't start inside each other.
-    const pieces = [];
-    for (const half of [points.slice(0, at), points.slice(at + 1)]) {
-      if (pathLength(half) < MIN_LENGTH) continue;
-      const art = new StrokeArt(ink);
-      this.#view.scene.add(art.group);
-      const piece = this.#solidify({ shape: { points: half, closed: false }, ink, art, length: pathLength(half) });
-      piece.wet = false;
-      const c = piece.body.translation();
-      piece.body.setLinvel({ x: v.x - spin * (c.y - origin.y), y: v.y + spin * (c.x - origin.x) }, true);
-      piece.body.setAngvel(spin, true);
-      pieces.push({ piece, half });
-    }
+    const groups = split(parts, welds, bend.sidesOf(hinge));
+    const pieces = groups.map((group) => this.#build(group));
+    for (const { art } of parts) if (!groups.some((g) => g.parts.some((part) => part.art === art))) art.dispose();
+    for (const piece of pieces) setMotion(piece, [motion]);
     // Each wheel stays on the piece that its axle went through.
-    for (const { wheel, at: axle } of axles) {
-      if (!pieces.length || !this.strokes.includes(wheel)) continue;
-      const gap = ({ half }) => Math.min(...half.map((p) => dist(p, axle)));
-      const nearest = pieces.reduce((a, b) => (gap(b) < gap(a) ? b : a));
-      this.#attach(nearest.piece, wheel, axle);
+    const nearest = (p) => {
+      const gap = (piece) => Math.min(...piece.parts.map((part) => nearestOn(part, toLocal(piece.body, p)).d));
+      return pieces.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+    };
+    if (!pieces.length) return;
+    for (const axle of axles) {
+      if (axle.frame === stroke) this.#attach(nearest(axle.at), axle.wheel, axle.at, axle.wheelAt);
+      else this.#attach(axle.frame, nearest(axle.wheelAt), axle.at, axle.wheelAt);
     }
   }
 
@@ -630,9 +732,17 @@ export class Drawing {
     return points.some((p) => player.intersectsShape(ball, p, 0));
   }
 
-  #remove({ body, art }) {
-    this.#physics.remove(body);
-    art.dispose();
+  /** Take a drawing out of the world for good. */
+  #remove(stroke) {
+    this.#forget(stroke);
+    for (const { art } of stroke.parts) art.dispose();
+  }
+
+  #forget(stroke) {
+    this.#physics.remove(stroke.body);
+    stroke.group.removeFromParent();
+    this.strokes = this.strokes.filter((s) => s !== stroke);
+    this.axles = this.axles.filter(({ frame, wheel }) => frame !== stroke && wheel !== stroke);
   }
 
   #makeJoinRing() {
@@ -645,4 +755,67 @@ export class Drawing {
     this.#view.scene.add(ring);
     return ring;
   }
+}
+
+/** Where the points of a part are in the world, as it is bent now. */
+function worldPoints({ body, bend }, part) {
+  return (bend?.pointsOf(part) ?? part.points).map((p) => toWorld(body, p));
+}
+
+const inWorld = (stroke, part) => ({ ...part, points: worldPoints(stroke, part) });
+
+const isTouched = (stroke, points, ink) => stroke.parts.some((part) => touches(points, ink, inWorld(stroke, part)));
+
+const weightOf = ({ parts }) => parts.reduce((sum, part) => sum + partMass(part).area, 0);
+
+/** Welds from a new part to a drawing in the world. */
+function weldTo(stroke, part) {
+  const places = stroke.parts.map((other) => ({ other, there: inWorld(stroke, other) }));
+  const welds = places.flatMap(({ other, there }) => weldsBetween(part, there).map((weld) => ({ ...weld, b: other })));
+  if (welds.length) return welds;
+  // Smoothing the line or closing a loop can pull it just clear of what it touched.
+  let best = { d: MAX_STRETCH };
+  for (const { other, there } of places) {
+    part.points.forEach((p, i) => {
+      const { d, i: j } = nearestOn(there, p);
+      if (d < best.d) best = { d, weld: { a: part, b: other, over: false, pairs: [[i, j]] } };
+    });
+  }
+  return best.weld ? [best.weld] : [];
+}
+
+/** Let a new drawing move on like the ones it came from, by their weight. */
+function setMotion({ body }, motions) {
+  const total = motions.reduce((sum, { mass }) => sum + mass, 0);
+  if (!total) return;
+  const c = body.translation();
+  const sum = { x: 0, y: 0, spin: 0 };
+  for (const { velocity: v, spin, origin, mass } of motions) {
+    sum.x += (mass / total) * (v.x - spin * (c.y - origin.y));
+    sum.y += (mass / total) * (v.y + spin * (c.x - origin.x));
+    sum.spin += (mass / total) * spin;
+  }
+  body.setLinvel({ x: sum.x, y: sum.y }, true);
+  body.setAngvel(sum.spin, true);
+}
+
+/** The round shape that makes a drawing a wheel, if nothing sticks out of it, or null. */
+function findWheel(parts) {
+  for (const { points, fill, ink } of parts) {
+    const radius = fill ? wheelRadius(points) : 0;
+    if (!radius) continue;
+    const { centre } = lineMass(points, ink.width, true);
+    if (parts.every((part) => part.points.every((p) => dist(p, centre) < radius * 1.3))) return { radius, centre };
+  }
+  return null;
+}
+
+function showBent(part, bend, alpha) {
+  if (!part.closed) {
+    part.art.setShape({ points: bend.pointsOf(part, alpha), closed: false });
+    return;
+  }
+  const { x, y, angle } = bend.poseOf(part, alpha);
+  part.art.group.position.set(x, y, 0);
+  part.art.group.rotation.z = angle;
 }

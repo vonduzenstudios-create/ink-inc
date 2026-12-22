@@ -39,7 +39,7 @@ function blotMaterial(color, blots) {
   });
 }
 
-/** Artwork for drawn ink: a bold black line with a thin core that shows the kind of ink. */
+/** Artwork for one line of ink: a bold black line with a thin core that shows the kind of ink. */
 export class StrokeArt {
   group = new THREE.Group();
   #age = 0;
@@ -71,14 +71,21 @@ export class StrokeArt {
     this.#add(lineGeometry(points, this.ink.width * CORE_SHARE, { closed }), this.coreMaterial, 0.03);
   }
 
-  /** Draw an axle at a point on the line, and bring the line in front of its wheels. */
+  /** Draw an axle at a point on the line. */
   addHub(at) {
     const dot = [at];
-    this.group.position.z = 2.1;
     this.#hubs.push(
       this.#add(lineGeometry(dot, this.ink.width + 0.16), this.lineMaterial, 0.04),
       this.#add(lineGeometry(dot, 0.14), this.coreMaterial, 0.05),
     );
+  }
+
+  clearHubs() {
+    for (const hub of this.#hubs) {
+      hub.removeFromParent();
+      hub.geometry.dispose();
+    }
+    this.#hubs = [];
   }
 
   showFill({ blots }) {
