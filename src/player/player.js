@@ -1,3 +1,4 @@
+import { emit } from '../core/events.js';
 import { Animator } from './animator.js';
 import { Figure } from './figure.js';
 import { PlayerInput } from './input.js';
@@ -95,6 +96,7 @@ export class Player {
   }
 
   addPuffs(event, feet) {
+    if (event.type === 'land') emit('land', { ...feet, speed: event.speed });
     if (event.type === 'land' && event.speed > 4) this.puffs.burst(feet.x, feet.y, Math.min(event.speed / 14, 1.2));
     if (event.type === 'jump') this.puffs.burst(feet.x, feet.y, 0.45);
     if (event.type === 'wallJump') {

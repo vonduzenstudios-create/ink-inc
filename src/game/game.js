@@ -19,7 +19,7 @@ export class Game {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
-    this.visuals = new Visuals({ view, loop, getPlayer: () => this.player.position });
+    this.visuals = new Visuals({ view, loop, getPlayer: () => this.player });
     this.progress = new Progress();
     this.header = new Header({
       levels,
@@ -66,6 +66,7 @@ export class Game {
     this.level.reset();
     this.player.reset();
     this.drawing.reset();
+    this.visuals.reset();
     this.#start();
   }
 
@@ -82,6 +83,7 @@ export class Game {
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
+    this.visuals.fixedUpdate();
     if (this.state === 'play') this.#check();
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drainWithPage } from '../art/page.js';
 
 const CAP_SEGMENTS = 6;
 
@@ -18,7 +19,7 @@ export class InkStrokes {
     this.geometry.setAttribute('color', this.colorAttribute);
     this.mesh = new THREE.Mesh(
       this.geometry,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      drainWithPage(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
     );
     this.mesh.frustumCulled = false;
     this.begin();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
+import { emit } from '../core/events.js';
 import { StrokeArt } from './art.js';
 import { aimsAtWheel, axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
 import { Bits } from './bits.js';
@@ -14,6 +15,7 @@ const DRAWING_TIME_SCALE = 0.04;
 const MIN_STEP = 0.03; // metres the pen moves before the line grows
 const MIN_LENGTH = 0.25; // anything shorter is a stray click, and costs nothing
 const ERASER_REACH = 0.3;
+const PAUSE = 0.12; // seconds the pen rests before ink gathers under it
 const POUR_SPEED = 1.3; // square metres per real second while filling a shape
 const HOLD_TIME = 0.15; // seconds of holding still inside a shape before ink pours in
 const HOLD_REACH = 0.2; // moving further than this in that time starts a line instead
@@ -100,6 +102,7 @@ export class Drawing {
     if (this.#pressed && (this.#pressed.age += realDt) > HOLD_TIME) this.#beginPour();
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
     if (this.#pouring) this.#pour(POUR_SPEED * realDt);
+    if (this.#line) this.#rest(this.#line, realDt);
     if (this.#line?.changed) this.#redraw(this.#line);
     this.joinRing.visible = this.#line?.joins ?? false;
     for (const stroke of this.strokes) {
@@ -184,6 +187,12 @@ export class Drawing {
       }
       this.reserves.spend(line.inkId, step);
     }
+  }
+
+  /** Ink gathers in a blot where the pen stops. It is only for show and costs nothing. */
+  #rest(line, realDt) {
+    line.resting = line.changed ? 0 : (line.resting ?? 0) + realDt;
+    if (line.resting > PAUSE && line.ink.icon !== 'pencil') line.art.pool(line.points.at(-1), realDt);
   }
 
   #redraw(line) {
@@ -272,7 +281,7 @@ export class Drawing {
       .filter(({ at }) => at);
     const wheels = axles.map(({ wheel }) => wheel.body);
     const { body, points, closed, bend, fill } = createStrokeBody(this.#physics, shape, ink, wheels);
-    art.setShape({ points, closed });
+    art.setShape({ points, closed }, { local: true });
     this.#physics.track(body, art.group);
     const stroke = { body, art, ink, inkId, closed, points, bend, fill, length, wet: true, axles: [] };
     stroke.wheel = fill ? wheelRadius(points) : 0;
@@ -306,6 +315,7 @@ export class Drawing {
     this.#remove(stroke);
     this.strokes.splice(this.strokes.indexOf(stroke), 1);
     this.bits.spray(points[at], ink.line, 9, 5);
+    emit('snap', { ...points[at], color: ink.line });
 
     // Leave out the broken point itself, so the two halves don't start inside each other.
     const pieces = [];
@@ -374,7 +384,7 @@ export class Drawing {
       const t = (i / 28) * Math.PI * 2;
       return { x: Math.cos(t) * 0.26, y: Math.sin(t) * 0.26 };
     });
-    const ring = new THREE.Mesh(lineGeometry(circle, 0.05, { closed: true }), lineMaterial(0x4fae4a));
+    const ring = new THREE.Mesh(lineGeometry(circle, 0.05, { closed: true }), lineMaterial(0x4fae4a, { vivid: true }));
     ring.visible = false;
     this.#view.scene.add(ring);
     return ring;

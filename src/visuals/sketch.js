@@ -54,7 +54,7 @@ export class Sketch {
         // Outlines run counter-clockwise, so going backward draws floors left to right.
         uniforms.start.value = path.closed ? path.distances[visibleFirst] : 0;
         uniforms.direction.value = path.closed ? -1 : 1;
-        uniforms.length.value = path.length + (path.closed ? 0 : 0.01);
+        uniforms.extent.value = path.length + (path.closed ? 0 : 0.01);
         uniforms.drawn.value = 0;
         job.speed = Math.min(speed, Math.max(6, path.length / 0.7));
         // Ground that runs through the whole view starts with the pen, wherever its middle is.
@@ -94,9 +94,9 @@ export class Sketch {
   #advance(job, t) {
     job.mesh.visible = true;
     if (job.kind === 'line') {
-      const { drawn, length } = job.uniforms;
+      const { drawn, extent } = job.uniforms;
       drawn.value = distanceAt(job, t);
-      if (drawn.value < length.value) return false;
+      if (drawn.value < extent.value) return false;
     } else if (job.kind === 'soak') {
       const k = Math.min(1, t / SOAK);
       job.uniforms.soak.value = 1 - (1 - k) ** 2;
@@ -113,9 +113,9 @@ export class Sketch {
     const leaving = Math.max(0, t - CROSSING);
     this.pen.visible = t > 0 && leaving < 0.4;
     if (!this.pen.visible) return;
-    const { start, length } = job.uniforms;
+    const { start, extent } = job.uniforms;
     const along = start.value - distanceAt(job, Math.min(t, CROSSING));
-    const p = job.mesh.localToWorld(pointAt(job.path, ((along % length.value) + length.value) % length.value));
+    const p = job.mesh.localToWorld(pointAt(job.path, ((along % extent.value) + extent.value) % extent.value));
     const lift = leaving ** 2 * 60;
     this.pen.position.set(p.x + lift * 0.8, p.y + lift, 8);
     this.pen.rotation.z = -0.62 + 0.06 * Math.sin(this.#age * 23) + leaving * 0.6;
@@ -125,7 +125,7 @@ export class Sketch {
 function complete({ kind, mesh, uniforms }) {
   mesh.visible = true;
   if (kind === 'soak') uniforms.soak.value = 1;
-  if (kind === 'line') uniforms.drawn.value = uniforms.length.value = EVERYTHING;
+  if (kind === 'line') uniforms.drawn.value = uniforms.extent.value = EVERYTHING;
 }
 
 /** Steady across the view, then hurrying through whatever is off the screen. */
