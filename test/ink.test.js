@@ -3,12 +3,19 @@ import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
+import { split, weldsBetween } from '../src/ink/parts.js';
 import { Pen } from '../src/ink/pen.js';
 import { Reserves } from '../src/ink/reserves.js';
-import { applyFill, createStrokeBody, shapeStroke } from '../src/ink/stroke.js';
+import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke.js';
 
 const DT = 1 / 60;
 const ink = dip('black');
+
+/** Put a shape into the world as a drawing with one part. */
+function createStroke(physics, shape, brushed = ink, ignored = []) {
+  const part = makePart(physics, shape, brushed, ignored);
+  return { ...createBody(physics, [part]), parts: [part], part, fill: part.fill };
+}
 
 before(loadPhysics);
 
@@ -70,8 +77,9 @@ test('ends that cross are trimmed back to a clean loop', () => {
 
 test('weight comes from the amount of ink, in a line or poured into a loop', async () => {
   const physics = await worldWithFloor();
-  const line = createStrokeBody(physics, shapeStroke([{ x: 0, y: 5 }, { x: 1, y: 5 }]), ink).body;
-  const { body, fill } = createStrokeBody(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5)), ink);
+  const line = createStroke(physics, shapeStroke([{ x: 0, y: 5 }, { x: 1, y: 5 }])).body;
+  const drawing = createStroke(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5)));
+  const { body, fill } = drawing;
   physics.step(DT);
   assert.ok(line.mass() > 5 && line.mass() < 10, `1 m line weighs ${line.mass()} kg`);
   const hollow = body.mass();
@@ -81,13 +89,13 @@ test('weight comes from the amount of ink, in a line or poured into a loop', asy
   const area = fill.areaLeft;
   fill.pourAt({ x: 0.4, y: 0 });
   fill.pour(area / 2);
-  applyFill(body, fill, ink);
+  updateMass(drawing);
   physics.step(DT);
   assert.ok(Math.abs(body.mass() - hollow - (area / 2) * ink.density) < 0.5);
   assert.ok(body.localCom().x > 0.05, `balance point ${body.localCom().x}`);
 
   fill.pour(fill.areaLeft);
-  applyFill(body, fill, ink);
+  updateMass(drawing);
   physics.step(DT);
   assert.equal(fill.share, 1);
   const disc = Math.PI * 0.59 ** 2 * ink.density;
@@ -102,7 +110,7 @@ test('a loop drawn around something is a cage', async () => {
   const crate = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 1.5));
   world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.3).setDensity(30), crate);
   world.step();
-  const { body, fill } = createStrokeBody(physics, shapeStroke(ellipse(0, 1.5, 1, 1)), ink);
+  const { body, fill } = createStroke(physics, shapeStroke(ellipse(0, 1.5, 1, 1)));
   assert.equal(fill, null);
   run(physics, 3);
   const gap = Math.hypot(body.translation().x - crate.translation().x, body.translation().y - crate.translation().y);
@@ -121,7 +129,7 @@ for (const [name, path] of Object.entries({
 })) {
   test(`a ${name} lands on the floor and comes to rest`, async () => {
     const physics = await worldWithFloor();
-    const { body } = createStrokeBody(physics, shapeStroke(path), ink);
+    const { body } = createStroke(physics, shapeStroke(path));
     run(physics, 6);
     const y = body.translation().y;
     assert.ok(y > 0.08 && y < 1.4, `y is ${y}`);
@@ -134,14 +142,14 @@ test('every size of circle gets a body', async () => {
   for (let i = 0; i < 200; i++) {
     const r = 0.15 + i * 0.02;
     const wobble = (i % 5) * 0.03 * r;
-    createStrokeBody(physics, shapeStroke(ellipse(0, 20, r + wobble, r - wobble)), ink);
+    createStroke(physics, shapeStroke(ellipse(0, 20, r + wobble, r - wobble)));
   }
 });
 
 test('a round wheel rolls much further than an oval one', async () => {
   const roll = async (rx, ry) => {
     const physics = await worldWithFloor();
-    const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, ry + 0.09, rx, ry)), ink);
+    const { body } = createStroke(physics, shapeStroke(ellipse(0, ry + 0.09, rx, ry)));
     body.setLinvel({ x: 5, y: 0 }, true);
     body.setAngvel(-5 / (Math.sqrt(rx * ry) + 0.09), true);
     run(physics, 5);
@@ -157,7 +165,7 @@ test('a wheel speeds up on a slope like a real disc', async () => {
   const slope = Math.PI / 12;
   const physics = await worldWithFloor(slope);
   const r = 0.7;
-  const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, (r + 0.09) / Math.cos(slope), r, r)), ink);
+  const { body } = createStroke(physics, shapeStroke(ellipse(0, (r + 0.09) / Math.cos(slope), r, r)));
   physics.step(DT);
   const inertiaRatio = body.principalInertia() / (body.mass() * (r + 0.09) ** 2);
   run(physics, 2);
@@ -205,12 +213,12 @@ function loadBridge(brush, span, weight, drop = 0) {
   const brushed = dip('black', brush);
   const y = brushed.width / 2 + 0.01;
   const shape = shapeStroke([{ x: -span / 2 - 0.4, y }, { x: span / 2 + 0.4, y }]);
-  const { body, bend } = createStrokeBody(physics, shape, brushed);
-  const middle = () => body.translation().y + bend.points[bend.points.length >> 1].y;
+  const { body, bend, part } = createStroke(physics, shape, brushed);
+  const middle = () => body.translation().y + bend.pointsOf(part)[part.points.length >> 1].y;
   const holds = (seconds) => {
     for (let i = 0; i < seconds / DT; i++) {
       physics.step(DT);
-      if (bend.update(DT).snapAt >= 0) return false;
+      if (bend.update(DT).snapped) return false;
     }
     return true;
   };
@@ -250,12 +258,90 @@ test('a long line survives being dropped across several supports', () => {
       world.createCollider(RAPIER.ColliderDesc.cuboid((right - left) / 2, 1).setFriction(0.9), bank);
     }
     const line = shapeStroke([{ x: -0.6, y: 0.5 }, { x: 14.4, y: 0.5 }]);
-    const { bend } = createStrokeBody(physics, line, dip('black', brush));
+    const { bend } = createStroke(physics, line, dip('black', brush));
     for (let i = 0; i < 3 / DT; i++) {
       physics.step(DT);
-      assert.equal(bend.update(DT).snapAt, -1, `${brush} snapped after ${(i * DT).toFixed(2)} s`);
+      assert.equal(bend.update(DT).snapped, null, `${brush} snapped after ${(i * DT).toFixed(2)} s`);
     }
   }
+});
+
+/** Draw several lines, each joined to the ones before it. Returns the drawing. */
+function drawJoined(physics, ...lines) {
+  const parts = [];
+  const welds = [];
+  for (const [path, brush = 'medium'] of lines) {
+    const part = makePart(physics, shapeStroke(path), dip('black', brush));
+    for (const old of parts) welds.push(...weldsBetween(part, old));
+    parts.push(part);
+  }
+  return { ...createBody(physics, parts, welds), parts, welds };
+}
+
+const flat = (from, to, y = 0) => [{ x: from, y }, { x: to, y }];
+
+test('a line joins another where they touch, and only a brace stops them bending', async () => {
+  const physics = await worldWithFloor();
+  const single = drawJoined(physics, [flat(0, 4, 5)]);
+  const branched = drawJoined(physics, [flat(0, 4, 5)], [[{ x: 2, y: 5 }, { x: 2, y: 7 }], 'fine']);
+  assert.equal(branched.welds.length, 1);
+  assert.ok(branched.bend.hinges.length > single.bend.hinges.length, 'the branch bends too');
+  const arch = [{ x: 1, y: 5 }, { x: 2, y: 6 }, { x: 3, y: 5 }];
+  const braced = drawJoined(physics, [flat(0, 4, 5)], [arch]);
+  assert.equal(braced.welds.length, 2);
+  const inside = braced.bend.hinges.filter(({ at }) => at.x + braced.body.translation().x > 1.2 && at.x + braced.body.translation().x < 2.8);
+  assert.equal(inside.length, 0, 'an arch makes the middle rigid');
+  assert.ok(braced.bend.hinges.length > 0, 'the ends still bend');
+});
+
+test('drawing along a line makes it stronger, but not unbreakable', async () => {
+  const physics = await worldWithFloor();
+  const { bend, parts } = drawJoined(physics, [flat(0, 4, 5), 'fine'], [flat(0.5, 3.5, 5.05), 'fine']);
+  const middle = bend.hinges.filter(({ at }) => Math.abs(at.x) < 1);
+  assert.ok(middle.length > 10 && middle.every(({ part }) => part === parts[0]));
+  assert.ok(middle.every(({ strength }) => strength === 2 * BRUSHES.fine.strength));
+});
+
+test('a drawing that snaps keeps its branches on the side they were drawn on', async () => {
+  const physics = await worldWithFloor();
+  const { bend, parts, welds } = drawJoined(
+    physics,
+    [flat(0, 4, 5)],
+    [[{ x: 1, y: 5 }, { x: 1, y: 7 }]],
+    [ellipse(3, 5.6, 0.5, 0.5), 'fine'],
+  );
+  const hinge = bend.hinges.find(({ part, at }) => part === parts[0] && Math.abs(at.x) < 0.1);
+  const [left, right] = split(parts, welds, bend.sidesOf(hinge)).sort((a, b) => a.parts[0].points[0].x - b.parts[0].points[0].x);
+  assert.ok(left.parts.includes(parts[1]) && right.parts.includes(parts[2]));
+  assert.equal(left.parts.length + right.parts.length, 4);
+  assert.ok(left.welds.length === 1 && right.welds.length >= 1);
+});
+
+test('a joined drawing lands and comes to rest in one piece', async () => {
+  const physics = await worldWithFloor();
+  const { body, bend } = drawJoined(
+    physics,
+    [flat(0, 4, 2)],
+    [[{ x: 0.5, y: 2 }, { x: 0.2, y: 1 }]],
+    [[{ x: 3.5, y: 2 }, { x: 3.8, y: 1 }], 'bold'],
+    [[{ x: 2, y: 2 }, { x: 2, y: 3.5 }], 'fine'],
+  );
+  for (let i = 0; i < 5 / DT; i++) {
+    physics.step(DT);
+    assert.equal(bend.update(DT).snapped, null);
+  }
+  assert.ok(body.translation().y > 0.8 && body.translation().y < 1.3, `y is ${body.translation().y}`);
+  assert.ok(Math.hypot(body.linvel().x, body.linvel().y) < 0.1, 'still moving');
+});
+
+test('a line through the middle of a wheel is an axle, and other lines join it', () => {
+  const body = { translation: () => ({ x: 0, y: 0 }), rotation: () => 0 };
+  const wheel = { body, wheel: { radius: 1, centre: { x: 0, y: 0 } } };
+  const line = (...points) => axlePoint(shapeStroke(points).points, wheel);
+  assert.deepEqual(line({ x: 0, y: 0.1 }, { x: 4, y: 0.1 }), { x: 0, y: 0 });
+  assert.ok(line({ x: -3, y: 0.5 }, { x: 3, y: 0.5 }).y > 0.4, 'off-centre axle');
+  assert.equal(line({ x: -1, y: 0 }, { x: 1, y: 0 }), null, 'spoke');
+  assert.equal(line({ x: 0, y: 1 }, { x: 3, y: 1 }), null, 'touches the rim');
 });
 
 test('round shapes take axles and others do not', () => {
@@ -274,14 +360,14 @@ async function rollCar(rx, ry, offCentre = 0) {
     const lift = Math.max(rx, ry) + 0.12;
     const x = d * Math.cos(slope) + lift * Math.sin(slope);
     const y = -d * Math.sin(slope) + lift * Math.cos(slope);
-    const stroke = createStrokeBody(physics, shapeStroke(ellipse(x, y, rx, ry)), ink);
-    return { ...stroke, wheel: wheelRadius(stroke.points) };
+    const stroke = createStroke(physics, shapeStroke(ellipse(x, y, rx, ry)));
+    return { ...stroke, wheel: { radius: wheelRadius(stroke.part.points), centre: { x: 0, y: 0 } } };
   });
   const [a, b] = wheels.map(({ body }) => body.translation());
   const path = [{ x: a.x, y: a.y + offCentre }, { x: b.x, y: b.y + offCentre }];
   const shape = shapeStroke(path);
   const at = wheels.map((w) => axlePoint(shape.points, w));
-  const frame = createStrokeBody(physics, shape, ink, wheels.map((w) => w.body)).body;
+  const frame = createStroke(physics, shape, ink, wheels.map((w) => w.body)).body;
   wheels.forEach((w, i) => pin(physics, frame, w.body, at[i]));
   const start = frame.translation().x;
   run(physics, 4);

@@ -1,12 +1,12 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { Bend } from './bend.js';
 import {
+  combineMass,
   convexHull,
   dist,
   dropFlatCorners,
   findLoop,
   isNearlyConvex,
-  lineMass,
   refineLoop,
   resample,
   signedArea,
@@ -14,6 +14,7 @@ import {
   smooth,
 } from './geometry.js';
 import { Fill } from './fill.js';
+import { partMass } from './parts.js';
 
 const SPACING = 0.06;
 const BEND_SPACING = 0.12;
@@ -34,43 +35,61 @@ export function shapeStroke(raw) {
 }
 
 /**
- * Make a dynamic body for a shape. Returns the body and the points around its
- * centre, with a Bend if the shape is open, or a Fill if it is closed and can hold ink.
- * `pinned` lists bodies that the shape is about to be pinned to, which may overlap it.
+ * Make one part of a drawing from a shape in the world. `ignored` lists bodies that the part
+ * will be joined or pinned to, which may overlap it.
  */
-export function createStrokeBody({ RAPIER, world }, { points, closed }, ink, pinned = []) {
-  if (!closed) points = resample(points, BEND_SPACING);
-  const mass = lineMass(points, ink.width, closed);
-  const local = points.map((p) => ({ x: p.x - mass.centre.x, y: p.y - mass.centre.y }));
+export function makePart(physics, { points, closed }, ink, ignored = []) {
+  if (!closed) return { points: resample(points, BEND_SPACING), closed, ink, fill: null, cage: false };
+  // A loop drawn around something is a cage: only its outline is solid. An empty loop is
+  // solid all through, which looks the same from outside and rolls more smoothly.
+  const cage = holdsSomething(physics, points, ignored);
+  return { points, closed, ink, cage, fill: cage ? null : new Fill(points, ink.width) };
+}
 
+/**
+ * Make a dynamic body for a drawing, from parts that are placed in the world. The parts then
+ * move with the body: their points become relative to its centre. Returns the body, and a
+ * Bend if the drawing can bend.
+ */
+export function createBody({ RAPIER, world }, parts, welds = []) {
+  const mass = combineMass(parts.map(partMass));
+  const { centre } = mass;
+  for (const part of parts) movePart(part, (p) => ({ x: p.x - centre.x, y: p.y - centre.y }));
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(mass.centre.x, mass.centre.y)
-      .setAdditionalMassProperties(mass.area * ink.density, { x: 0, y: 0 }, mass.inertia * ink.density)
+      .setTranslation(centre.x, centre.y)
+      .setAdditionalMassProperties(mass.area, { x: 0, y: 0 }, mass.inertia)
       .setAngularDamping(0.05)
       .setCcdEnabled(true),
   );
-  if (!closed) return { body, points: local, closed, fill: null, bend: new Bend({ RAPIER, world }, body, local, ink, mass.area * ink.density) };
-
-  // A loop drawn around something is a cage: only its outline is solid. An empty loop is
-  // solid all through, which looks the same from outside and rolls more smoothly.
-  const cage = holdsSomething({ RAPIER, world }, points, pinned);
-  for (const desc of colliderShapes(RAPIER, local, ink.width / 2, cage)) {
+  const colliders = new Map();
+  for (const part of parts) {
+    const { points, closed, cage, ink } = part;
+    const pieces = closed ? [colliderShapes(RAPIER, points, ink.width / 2, cage)] : capsules(RAPIER, points, ink.width / 2);
     // The mass is set on the body, because overlapping pieces would be counted twice.
-    desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution);
-    world.createCollider(desc, body);
+    const add = (desc) =>
+      world.createCollider(desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution), body);
+    colliders.set(part, pieces.map((descs) => descs.map(add)));
   }
-  return { body, points: local, closed, bend: null, fill: cage ? null : new Fill(local, ink.width) };
+  const bend = new Bend({ world }, body, { parts, welds }, colliders);
+  return { body, bend: bend.hinges.length ? bend : null };
 }
 
-/** Update a body's weight and balance after ink was poured into it. */
-export function applyFill(body, fill, ink) {
-  const { area, centre, inertia } = fill.mass;
-  body.setAdditionalMassProperties(area * ink.density, centre, inertia * ink.density, true);
+/** Move a part's points and the ink inside it. `to` maps an old place to the new one. */
+export function movePart(part, to) {
+  part.points = part.points.map(to);
+  part.fill?.move(to);
 }
 
-function holdsSomething({ RAPIER, world }, points, pinned) {
-  const ignored = new Set(pinned.map((body) => body.handle));
+/** Update a drawing's weight and balance after ink was poured into it. */
+export function updateMass({ body, bend, parts }) {
+  const { area, centre, inertia } = combineMass(parts.map(partMass));
+  body.setAdditionalMassProperties(area, centre, inertia, true);
+  bend?.updateMass();
+}
+
+function holdsSomething({ RAPIER, world }, points, ignoredBodies) {
+  const ignored = new Set(ignoredBodies.map((body) => body.handle));
   const counts = (collider) => !ignored.has(collider.parent()?.handle);
   const none = undefined;
   return triangles(points).some(([a, b, c]) => {
@@ -99,21 +118,23 @@ function colliderShapes(RAPIER, points, radius, cage) {
   }
 
   const outline = simplifyLoop(points, 0.002);
-  const shapes = [];
-  for (let i = 0; i < outline.length; i++) {
-    const a = outline[i];
-    const b = outline[(i + 1) % outline.length];
-    shapes.push(
-      RAPIER.ColliderDesc.capsule(dist(a, b) / 2, radius)
-        .setTranslation((a.x + b.x) / 2, (a.y + b.y) / 2)
-        .setRotation(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2),
-    );
-  }
+  const shapes = capsules(RAPIER, [...outline, outline[0]], radius).flat();
   if (!cage) {
     // The rim covers any slivers this leaves out.
     for (const [a, b, c] of triangles(outline)) shapes.push(RAPIER.ColliderDesc.triangle(a, b, c));
   }
   return shapes;
+}
+
+/** A list with one capsule for each piece of a line. */
+function capsules(RAPIER, points, radius) {
+  return points.slice(1).map((b, i) => {
+    const a = points[i];
+    const desc = RAPIER.ColliderDesc.capsule(dist(a, b) / 2, radius)
+      .setTranslation((a.x + b.x) / 2, (a.y + b.y) / 2)
+      .setRotation(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2);
+    return [desc];
+  });
 }
 
 function simplifyLoop(points, tolerance) {

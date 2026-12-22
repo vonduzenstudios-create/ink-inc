@@ -1,111 +1,261 @@
+import { dist } from './geometry.js';
+import { nearestOn, partMass, pieceAt, pieceCount } from './parts.js';
+
 const LOAD_SMOOTHING = 0.2; // seconds, so a landing counts for more than standing, but not endlessly
 const MAX_SPRING = 24; // how fast a short line springs to its bent shape, in radians per second
 const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
 
+const REST = { x: 0, y: 0, angle: 0 };
+
+/** Where a point ends up when the piece it is on moves to a pose. */
+export function moveBy({ x, y, angle }, p) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x + p.x * cos - p.y * sin, y: y + p.x * sin + p.y * cos };
+}
+
+/** The opposite of moveBy. */
+export function moveBack({ x, y, angle }, p) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: (p.x - x) * cos + (p.y - y) * sin, y: (p.y - y) * cos - (p.x - x) * sin };
+}
+
 /**
- * Makes one rigid body behave like a bendy stick.
+ * Makes one rigid body behave like a bendy drawing.
  *
- * Each step it reads the forces on the line from the physics engine, works out how hard
+ * Each step it reads the forces on the drawing from the physics engine, works out how hard
  * they bend it at every point (the bending moment, as for a real beam), and curves the
  * body's colliders to match. A chain of jointed pieces would be simpler, but it sags and
  * stretches when something as heavy as the player stands on something this light.
+ *
+ * A drawing bends at a hinge between two pieces if cutting it there would part it in two.
+ * Anything else, such as a closed shape or a frame held up by struts, is braced and stays
+ * rigid. That leaves rigid blocks that branch out from each other like a tree.
  */
 export class Bend {
-  /** @param points the line at rest, around the body's centre, with one collider per gap
-   *  @param mass its weight in kg, which the body only knows after the next step */
-  constructor({ RAPIER, world }, body, points, ink, mass) {
+  /** @param colliders the colliders of each piece of a part: a Map from part to arrays */
+  constructor({ world }, body, { parts, welds }, colliders) {
     this.world = world;
     this.body = body;
-    this.stiffness = ink.stiffness;
-    this.strength = ink.strength;
-    this.rest = points;
-    this.points = points.map((p) => ({ ...p }));
-    this.before = points.map((p) => ({ ...p })); // the same points one step ago
-    const n = points.length;
-    this.turn = new Float64Array(n); // extra angle at each point, compared to rest
-    this.turnRate = new Float64Array(n);
-    this.moment = new Float64Array(n);
-    this.fx = new Float64Array(n);
-    this.fy = new Float64Array(n);
+    this.parts = parts;
+    this.axles = []; // where wheels hold the drawing up
+    this.contacts = []; // forces on it in the last step
 
-    this.axles = []; // points where wheels hold the line up
-    this.weight = mass * Math.hypot(world.gravity.x, world.gravity.y);
-
-    this.colliders = [];
-    this.lengths = [];
-    for (let i = 0; i < n - 1; i++) {
-      const length = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
-      this.lengths.push(length);
-      const desc = RAPIER.ColliderDesc.capsule(length / 2, ink.width / 2)
-        .setDensity(0)
-        .setFriction(ink.friction)
-        .setRestitution(ink.restitution);
-      this.colliders.push(world.createCollider(desc, body));
+    this.first = new Map(); // the number of each part's first piece
+    let count = 0;
+    for (const part of parts) {
+      this.first.set(part, count);
+      count += pieceCount(part);
     }
-    const total = this.lengths.reduce((a, b) => a + b, 0);
-    // How fast a real beam of this length and weight would swing. A quicker spring in a long line
-    // fights the supports it rests on, and shakes itself to pieces.
-    const beam = (Math.PI / total) ** 2 * Math.sqrt((this.stiffness * total) / mass);
-    this.spring = Math.min(MAX_SPRING, beam);
-    this.share = points.map((_, i) => ((this.lengths[i - 1] ?? 0) + (this.lengths[i] ?? 0)) / 2 / total);
-    this.#placeColliders();
+    this.#buildBlocks(count, welds);
+    this.updateMass();
+    this.colliders = parts.flatMap((part) =>
+      colliders.get(part).flatMap((list, i) => {
+        const block = this.#blockOf(part, i);
+        return list.map((collider) => ({
+          collider,
+          block,
+          rest: { ...collider.translationWrtParent(), angle: collider.rotationWrtParent() },
+        }));
+      }),
+    );
+    this.#chooseSpring();
   }
 
-  /** How close the line is to snapping, from 0 to 1. */
-  get strain() {
-    return Math.max(...this.moment.map(Math.abs)) / this.strength;
+  #piece(part, i) {
+    return this.first.get(part) + i;
+  }
+
+  #blockOf(part, i) {
+    return this.blockOfPiece[this.#piece(part, i)];
+  }
+
+  #buildBlocks(count, welds) {
+    const parent = Array.from({ length: count }, (_, i) => i);
+    const root = (i) => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+      return i;
+    };
+    const join = (i, j) => (parent[root(i)] = root(j));
+
+    let hinges = this.parts.flatMap((part) =>
+      Array.from({ length: pieceCount(part) - 1 }, (_, k) => {
+        const [a, at, b] = part.points.slice(k, k + 3);
+        const { stiffness, strength } = part.ink;
+        const from = this.#piece(part, k);
+        return { part, point: k + 1, from, to: from + 1, at, spacing: (dist(a, at) + dist(at, b)) / 2, stiffness, strength };
+      }),
+    );
+    for (const { a, b, pairs, over } of welds) {
+      for (const [i, j] of pairs) join(this.#piece(a, pieceAt(a, i)), this.#piece(b, pieceAt(b, j)));
+      if (!over) continue;
+      // Drawing along a line makes that line stronger, instead of bracing it.
+      const ends = pairs.map(([, j]) => j);
+      const [low, high] = [Math.min(...ends), Math.max(...ends)];
+      const [start, end] = [pairs[0][0], pairs.at(-1)[0]];
+      hinges = hinges.filter(({ part, point }) => part !== a || point <= start || point > end);
+      for (const hinge of hinges) {
+        if (hinge.part !== b || b.closed || hinge.point <= low || hinge.point >= high) continue;
+        hinge.stiffness += a.ink.stiffness;
+        hinge.strength += a.ink.strength;
+      }
+    }
+
+    const bending = findBridges(hinges, count, root);
+    for (const hinge of hinges) if (!bending.has(hinge)) join(hinge.from, hinge.to);
+
+    const numbers = new Map();
+    this.blockOfPiece = parent.map((_, i) => {
+      const r = root(i);
+      if (!numbers.has(r)) numbers.set(r, numbers.size);
+      return numbers.get(r);
+    });
+    this.blocks = Array.from(numbers, () => ({ now: { ...REST }, before: { ...REST }, up: null, links: [] }));
+    for (const hinge of bending) {
+      const from = this.blocks[this.blockOfPiece[hinge.from]];
+      const to = this.blocks[this.blockOfPiece[hinge.to]];
+      from.links.push({ hinge, block: to });
+      to.links.push({ hinge, block: from });
+    }
+    // List the blocks from the first one outward, each with the hinge that leads back.
+    this.order = [this.blocks[0]];
+    for (const block of this.order) {
+      for (const { hinge, block: next } of block.links) {
+        if (hinge === block.up) continue;
+        Object.assign(next, { up: hinge, base: block });
+        this.order.push(next);
+      }
+    }
+    this.hinges = [...bending];
+    for (const hinge of this.hinges) Object.assign(hinge, { turn: 0, rate: 0, moment: 0 });
+  }
+
+  /** Call when a part got heavier. */
+  updateMass() {
+    for (const block of this.blocks) Object.assign(block, { mass: 0, inertia: 0, centre: { x: 0, y: 0 }, list: [] });
+    for (const part of this.parts) {
+      const whole = partMass(part);
+      if (part.closed) {
+        this.blocks[this.#blockOf(part, 0)].list.push(whole);
+        continue;
+      }
+      const lengths = part.points.slice(1).map((p, i) => dist(p, part.points[i]));
+      const total = lengths.reduce((a, b) => a + b, 0);
+      lengths.forEach((length, i) => {
+        const [p, q] = [part.points[i], part.points[i + 1]];
+        const mass = (whole.area * length) / total;
+        const centre = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+        this.blocks[this.#blockOf(part, i)].list.push({ area: mass, centre, inertia: (mass * length * length) / 12 });
+      });
+    }
+    for (const block of this.blocks) {
+      const mass = block.list.reduce((s, p) => s + p.area, 0);
+      const centre = weighted(block.list, mass);
+      const inertia = block.list.reduce((s, p) => s + p.inertia + p.area * dist(p.centre, centre) ** 2, 0);
+      Object.assign(block, { mass, centre, inertia, list: null });
+    }
+    this.mass = this.blocks.reduce((s, b) => s + b.mass, 0);
+    this.centre = weighted(this.blocks.map((b) => ({ area: b.mass, centre: b.centre })), this.mass);
+    this.weight = this.mass * Math.hypot(this.world.gravity.x, this.world.gravity.y);
+  }
+
+  #chooseSpring() {
+    // The longest way through the drawing, from hinge to hinge.
+    const furthest = (from) => {
+      const reach = new Map([[from, 0]]);
+      const list = [from];
+      for (const block of list) {
+        for (const { hinge, block: next } of block.links) {
+          if (reach.has(next)) continue;
+          reach.set(next, reach.get(block) + hinge.spacing);
+          list.push(next);
+        }
+      }
+      return list.map((block) => [block, reach.get(block)]).reduce((a, b) => (b[1] > a[1] ? b : a));
+    };
+    const length = Math.max(0.1, furthest(furthest(this.blocks[0])[0])[1]);
+    const stiffness = Math.min(...this.hinges.map((h) => h.stiffness));
+    // How fast a real beam of this length and weight would swing. A quicker spring in a long line
+    // fights the supports it rests on, and shakes itself to pieces.
+    const beam = (Math.PI / length) ** 2 * Math.sqrt((stiffness * length) / this.mass);
+    this.spring = Math.min(MAX_SPRING, beam);
+  }
+
+  /** How close a part is to snapping, from 0 to 1. */
+  strainOf(part) {
+    let most = 0;
+    for (const h of this.hinges) if (h.part === part) most = Math.max(most, Math.abs(h.moment) / h.strength);
+    return most;
+  }
+
+  /** Where a part is now, or between the last two steps, compared to its place at rest. */
+  poseOf(part, alpha = 1, piece = 0) {
+    const { before, now } = this.blocks[this.#blockOf(part, piece)];
+    const mix = (key) => before[key] + (now[key] - before[key]) * alpha;
+    return { x: mix('x'), y: mix('y'), angle: mix('angle') };
+  }
+
+  /** The points of a part as it is bent now, or between the last two steps. */
+  pointsOf(part, alpha = 1) {
+    return part.points.map((p, i) => moveBy(this.poseOf(part, alpha, pieceAt(part, i)), p));
+  }
+
+  /** Tells which side of a hinge a piece is on. */
+  sidesOf(hinge) {
+    const far = new Set();
+    for (const block of this.order) if (block.up && (block.up === hinge || far.has(block.base))) far.add(block);
+    return (part, piece) => far.has(this.blocks[this.#blockOf(part, piece)]);
+  }
+
+  /** A wheel turns around this point of the body. */
+  addAxle(anchor) {
+    let nearest = { d: Infinity };
+    for (const part of this.parts) {
+      const { d, i } = nearestOn(part, anchor);
+      if (d < nearest.d) nearest = { d, block: this.#blockOf(part, pieceAt(part, i)) };
+    }
+    this.axles.push({ ...anchor, block: nearest.block });
   }
 
   /**
    * Call after each physics step.
-   * Returns { changed, snapAt } where snapAt is the point where the line broke, or -1.
+   * Returns { changed, snapped } where snapped is the hinge where the drawing broke, or null.
    */
   update(dt) {
-    this.points.forEach((p, i) => Object.assign(this.before[i], p));
-    if (this.body.isSleeping()) return { changed: false, snapAt: -1 };
+    for (const block of this.blocks) block.before = { ...block.now };
+    if (this.body.isSleeping()) return { changed: false, snapped: null };
     this.#readForces(dt);
     this.#addAxleForces();
     this.#updateMoments(dt);
 
-    let worst = 0;
-    let snapAt = -1;
+    let worst = 1;
+    let snapped = null;
     let motion = 0;
-    for (let i = 1; i < this.points.length - 1; i++) {
-      const m = Math.abs(this.moment[i]);
-      if (m > worst) [worst, snapAt] = [m, i];
-
-      const spacing = (this.lengths[i - 1] + this.lengths[i]) / 2;
-      const goal = clamp((-this.moment[i] * spacing) / this.stiffness, MAX_TURN);
-      const pull = this.spring * this.spring * (goal - this.turn[i]) - 2 * SPRING_DAMPING * this.spring * this.turnRate[i];
-      this.turnRate[i] += pull * dt;
-      this.turn[i] += this.turnRate[i] * dt;
-      motion = Math.max(motion, Math.abs(this.turnRate[i]));
+    for (const h of this.hinges) {
+      const strain = Math.abs(h.moment) / h.strength;
+      if (strain > worst) [worst, snapped] = [strain, h];
+      const goal = clamp((h.moment * h.spacing) / h.stiffness, MAX_TURN);
+      const pull = this.spring * this.spring * (goal - h.turn) - 2 * SPRING_DAMPING * this.spring * h.rate;
+      h.rate += pull * dt;
+      h.turn += h.rate * dt;
+      motion = Math.max(motion, Math.abs(h.rate));
     }
-    if (worst > this.strength) return { changed: false, snapAt };
-    if (motion < 1e-3) return { changed: false, snapAt: -1 };
+    if (snapped || motion < 1e-3) return { changed: false, snapped };
     this.#shape();
     this.#stayOnSupports();
     this.#placeColliders();
-    return { changed: true, snapAt: -1 };
+    return { changed: true, snapped: null };
   }
 
-  /** The line between the last two steps, for drawing. */
-  pointsAt(alpha) {
-    return this.points.map((p, i) => {
-      const q = this.before[i];
-      return { x: q.x + (p.x - q.x) * alpha, y: q.y + (p.y - q.y) * alpha };
-    });
-  }
-
-  /** Contact forces on each point, in the body's own frame. */
+  /** Contact forces, in the body's own frame. */
   #readForces(dt) {
-    this.fx.fill(0);
-    this.fy.fill(0);
-    const cos = Math.cos(this.body.rotation());
-    const sin = Math.sin(this.body.rotation());
-    const origin = this.body.translation();
-    this.colliders.forEach((mine, i) => {
+    this.contacts = [];
+    const pose = { ...this.body.translation(), angle: this.body.rotation() };
+    const cos = Math.cos(pose.angle);
+    const sin = Math.sin(pose.angle);
+    for (const { collider: mine, block } of this.colliders) {
       this.world.contactPairsWith(mine, (other) => {
         this.world.contactPair(mine, other, (manifold, flipped) => {
           const normal = manifold.normal();
@@ -114,126 +264,113 @@ export class Bend {
             const force = (sign * manifold.contactImpulse(c)) / dt;
             const at = force && manifold.solverContactPoint(c);
             if (!at) continue;
-            const x = (at.x - origin.x) * cos + (at.y - origin.y) * sin;
-            const y = (at.y - origin.y) * cos - (at.x - origin.x) * sin;
             const fx = force * (normal.x * cos + normal.y * sin);
             const fy = force * (normal.y * cos - normal.x * sin);
-            // Share the force between the ends of this piece.
-            const a = this.points[i];
-            const b = this.points[i + 1];
-            const along = ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / this.lengths[i] ** 2;
-            const t = Math.min(1, Math.max(0, along));
-            this.fx[i] += fx * (1 - t);
-            this.fy[i] += fy * (1 - t);
-            this.fx[i + 1] += fx * t;
-            this.fy[i + 1] += fy * t;
+            this.contacts.push({ block, ...moveBack(pose, at), fx, fy });
           }
         });
       });
-    });
+    }
   }
 
   /**
    * The engine doesn't report the forces in joints. Work out what the axles must carry
-   * to hold up the line and whatever rests on it, as if it were standing still.
+   * to hold up the drawing and whatever rests on it, as if it were standing still.
    */
   #addAxleForces() {
     if (!this.axles.length) return;
     const angle = this.body.rotation();
     const up = { x: Math.sin(angle), y: Math.cos(angle) };
-    const along = (p) => p.x * up.y - p.y * up.x; // horizontal distance from the centre
+    const along = (p) => (p.x - this.centre.x) * up.y - (p.y - this.centre.y) * up.x; // horizontal distance
     let load = this.weight;
     let turning = 0;
-    this.points.forEach((p, i) => {
-      const lift = this.fx[i] * up.x + this.fy[i] * up.y;
+    for (const contact of this.contacts) {
+      const lift = contact.fx * up.x + contact.fy * up.y;
       load -= lift;
-      turning -= lift * along(p);
-    });
+      turning -= lift * along(contact);
+    }
     const [a, b] = [this.axles[0], this.axles.at(-1)];
     const gap = along(b) - along(a);
     const onB = Math.abs(gap) < 0.1 ? 0 : (turning - load * along(a)) / gap;
     for (const [axle, force] of [[a, load - onB], [b, onB]]) {
-      const i = this.#nearest(axle);
-      this.fx[i] += force * up.x;
-      this.fy[i] += force * up.y;
+      this.contacts.push({ ...axle, fx: force * up.x, fy: force * up.y });
     }
   }
 
-  #nearest(p) {
-    let best = 0;
-    this.points.forEach((q, i) => {
-      if (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(this.points[best].x - p.x, this.points[best].y - p.y)) best = i;
-    });
-    return best;
-  }
-
-  /** Bending moment at each point, from the contacts and the line's own inertia. */
+  /** Bending moment at each hinge, from the contacts and the drawing's own inertia. */
   #updateMoments(dt) {
-    const { points, fx, fy, share } = this;
-    const n = points.length;
+    const { centre, mass } = this;
+    for (const block of this.blocks) {
+      block.at = moveBy(block.now, block.centre);
+      block.fx = block.fy = block.torque = 0; // about the balance point of the whole drawing
+    }
+    let fx = 0;
+    let fy = 0;
+    let torque = 0;
+    for (const c of this.contacts) {
+      const block = this.blocks[c.block];
+      const t = (c.x - centre.x) * c.fy - (c.y - centre.y) * c.fx;
+      block.fx += c.fx;
+      block.fy += c.fy;
+      block.torque += t;
+      fx += c.fx;
+      fy += c.fy;
+      torque += t;
+    }
     // Gravity pulls every part equally, so it cancels against free fall and only the
     // contact forces count. What they accelerate has to be carried through the line.
-    let sx = 0;
-    let sy = 0;
-    let torque = 0;
-    let inertia = 0;
-    for (let i = 0; i < n; i++) {
-      sx += fx[i];
-      sy += fy[i];
-      torque += points[i].x * fy[i] - points[i].y * fx[i];
-      inertia += share[i] * (points[i].x ** 2 + points[i].y ** 2);
-    }
+    const inertia = this.blocks.reduce((s, b) => s + b.inertia + b.mass * dist(b.at, centre) ** 2, 0);
     const spin = torque / inertia;
-
+    for (const block of this.blocks) {
+      const x = block.at.x - centre.x;
+      const y = block.at.y - centre.y;
+      const qx = -block.mass * (fx / mass - spin * y);
+      const qy = -block.mass * (fy / mass + spin * x);
+      block.fx += qx;
+      block.fy += qy;
+      block.torque += x * qy - y * qx - block.inertia * spin;
+    }
     const blend = 1 - Math.exp(-dt / LOAD_SMOOTHING);
-    // Running force and turning effect about the origin of everything before point k.
-    let px = 0;
-    let py = 0;
-    let pt = 0;
-    for (let k = 0; k < n; k++) {
-      const { x, y } = points[k];
-      const now = pt - (x * py - y * px);
-      this.moment[k] += (now - this.moment[k]) * blend;
-      const qx = fx[k] - share[k] * (sx - spin * y);
-      const qy = fy[k] - share[k] * (sy + spin * x);
-      px += qx;
-      py += qy;
-      pt += x * qy - y * qx;
+    // From the tips inward, add up everything beyond each hinge.
+    for (let i = this.order.length - 1; i > 0; i--) {
+      const { up, base, now, ...block } = this.order[i];
+      const at = moveBy(now, up.at);
+      const moment = block.torque - ((at.x - centre.x) * block.fy - (at.y - centre.y) * block.fx);
+      up.moment += (moment - up.moment) * blend;
+      base.fx += block.fx;
+      base.fy += block.fy;
+      base.torque += block.torque;
     }
   }
 
-  /** Rebuild the line from its angles, keeping its centre and overall direction in place. */
+  /** Place every block from the angles of the hinges, keeping the centre and overall direction. */
   #shape() {
-    const { rest, points, share, lengths } = this;
-    const n = rest.length;
-    let bend = 0;
-    let x = 0;
-    let y = 0;
-    let cx = 0;
-    let cy = 0;
-    for (let i = 0; i < n; i++) {
-      points[i].x = x;
-      points[i].y = y;
-      cx += share[i] * x;
-      cy += share[i] * y;
-      if (i === n - 1) break;
-      bend += this.turn[i];
-      const angle = Math.atan2(rest[i + 1].y - rest[i].y, rest[i + 1].x - rest[i].x) + bend;
-      x += Math.cos(angle) * lengths[i];
-      y += Math.sin(angle) * lengths[i];
+    const { centre, mass } = this;
+    for (const block of this.order) {
+      if (!block.up) {
+        block.now = { ...REST };
+        continue;
+      }
+      const { at, turn } = block.up;
+      const angle = block.base.now.angle + turn;
+      const hinge = moveBy(block.base.now, at);
+      const offset = moveBy({ x: 0, y: 0, angle }, at);
+      block.now = { x: hinge.x - offset.x, y: hinge.y - offset.y, angle };
     }
+    for (const block of this.blocks) block.at = moveBy(block.now, block.centre);
+    const middle = weighted(this.blocks.map((b) => ({ area: b.mass, centre: b.at })), mass);
     let dot = 0;
     let cross = 0;
-    for (let i = 0; i < n; i++) {
-      points[i].x -= cx;
-      points[i].y -= cy;
-      dot += share[i] * (points[i].x * rest[i].x + points[i].y * rest[i].y);
-      cross += share[i] * (points[i].x * rest[i].y - points[i].y * rest[i].x);
+    for (const { at, centre: rest, mass: m, inertia, now } of this.blocks) {
+      const [px, py] = [at.x - middle.x, at.y - middle.y];
+      const [rx, ry] = [rest.x - centre.x, rest.y - centre.y];
+      dot += m * (px * rx + py * ry) + inertia * Math.cos(now.angle);
+      cross += m * (px * ry - py * rx) - inertia * Math.sin(now.angle);
     }
-    const turn = Math.atan2(cross, dot);
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
-    for (const p of points) [p.x, p.y] = [p.x * cos - p.y * sin, p.x * sin + p.y * cos];
+    const angle = Math.atan2(cross, dot);
+    const offset = moveBy({ x: 0, y: 0, angle }, middle);
+    const fix = { x: centre.x - offset.x, y: centre.y - offset.y, angle };
+    for (const block of this.blocks) block.now = { ...moveBy(fix, block.now), angle: block.now.angle + angle };
   }
 
   /**
@@ -242,33 +379,73 @@ export class Bend {
    */
   #stayOnSupports() {
     const angle = this.body.rotation();
-    const cos = Math.cos(angle);
     const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
     let total = 0;
     let dx = 0;
     let dy = 0;
-    this.points.forEach((p, i) => {
-      const lift = this.fx[i] * sin + this.fy[i] * cos;
-      if (lift <= 0) return;
+    for (const { block, x, y, fx, fy } of this.contacts) {
+      const lift = fx * sin + fy * cos;
+      if (lift <= 0) continue;
+      const { before, now } = this.blocks[block];
+      const to = moveBy(now, moveBack(before, { x, y }));
       total += lift;
-      dx += lift * (p.x - this.before[i].x);
-      dy += lift * (p.y - this.before[i].y);
-    });
+      dx += lift * (to.x - x);
+      dy += lift * (to.y - y);
+    }
     if (!total) return;
-    dx /= total;
-    dy /= total;
-    const { x, y } = this.body.translation();
-    this.body.setTranslation({ x: x - (dx * cos - dy * sin), y: y - (dx * sin + dy * cos) }, true);
+    const { x, y } = moveBy({ ...this.body.translation(), angle }, { x: -dx / total, y: -dy / total });
+    this.body.setTranslation({ x, y }, true);
   }
 
   #placeColliders() {
-    this.colliders.forEach((collider, i) => {
-      const a = this.points[i];
-      const b = this.points[i + 1];
-      collider.setTranslationWrtParent({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-      collider.setRotationWrtParent(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2);
-    });
+    for (const { collider, block, rest } of this.colliders) {
+      const { now } = this.blocks[block];
+      collider.setTranslationWrtParent(moveBy(now, rest));
+      collider.setRotationWrtParent(rest.angle + now.angle);
+    }
   }
+}
+
+/** The hinges that hold two halves together on their own, so that cutting one parts the drawing. */
+function findBridges(hinges, count, root) {
+  const links = Array.from({ length: count }, () => []);
+  for (const hinge of hinges) {
+    const [a, b] = [root(hinge.from), root(hinge.to)];
+    if (a === b) continue;
+    links[a].push({ hinge, to: b });
+    links[b].push({ hinge, to: a });
+  }
+  const bridges = new Set();
+  const seen = new Array(count).fill(-1); // when each piece was first reached
+  const low = new Array(count).fill(0); // the earliest piece that can be reached another way
+  let time = 0;
+  // Walks along every line with its own stack, because a long drawing has too many pieces to recurse.
+  const start = root(0);
+  const stack = [{ at: start, via: null, next: 0 }];
+  seen[start] = low[start] = time++;
+  while (stack.length) {
+    const step = stack.at(-1);
+    const link = links[step.at][step.next++];
+    if (!link) {
+      stack.pop();
+      const back = stack.at(-1);
+      if (!back) break;
+      low[back.at] = Math.min(low[back.at], low[step.at]);
+      if (low[step.at] > seen[back.at]) bridges.add(step.via);
+    } else if (link.hinge !== step.via) {
+      if (seen[link.to] < 0) {
+        seen[link.to] = low[link.to] = time++;
+        stack.push({ at: link.to, via: link.hinge, next: 0 });
+      } else low[step.at] = Math.min(low[step.at], seen[link.to]);
+    }
+  }
+  return bridges;
+}
+
+function weighted(list, total) {
+  const sum = (key) => list.reduce((s, p) => s + p.area * p.centre[key], 0) / total;
+  return { x: sum('x'), y: sum('y') };
 }
 
 const clamp = (v, limit) => Math.min(limit, Math.max(-limit, v));
