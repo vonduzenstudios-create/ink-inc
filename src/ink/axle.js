@@ -35,13 +35,24 @@ export function pointThrough(points, centre, radius) {
   return d < radius * SNAP ? centre : { x: nearest.x, y: nearest.y };
 }
 
-/** Pin two bodies together, so that both can turn freely around the points `at` and `wheelAt`. */
+/**
+ * Pin two drawings together, so that both can turn freely around the points `at` and `wheelAt`.
+ * Returns the axle. If a drawing bends, its anchor is a spot that moves along with the ink.
+ */
 export function pin({ RAPIER, world }, frame, wheel, at, wheelAt = at) {
-  const anchor = toLocal(frame, at);
-  const wheelAnchor = toLocal(wheel, wheelAt);
-  const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, wheelAnchor), frame, wheel, true);
+  const place = ({ body, bend }, p) => bend?.follow(toLocal(body, p)) ?? toLocal(body, p);
+  const anchor = place(frame, at);
+  const wheelAnchor = place(wheel, wheelAt);
+  const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, wheelAnchor), frame.body, wheel.body, true);
   joint.setContactsEnabled(false);
-  return { anchor, wheelAnchor };
+  frame.bend?.axles.push(anchor);
+  return { frame, wheel, joint, anchor, wheelAnchor };
+}
+
+/** Call after a drawing bent, to keep the pin in the same spot of its ink. */
+export function movePin({ joint, anchor, wheelAnchor }) {
+  joint.setAnchor1(anchor);
+  joint.setAnchor2(wheelAnchor);
 }
 
 /** A point in the world as seen from a body. */

@@ -3,6 +3,7 @@ import { blobGeometry } from '../art/blob.js';
 import { fillGeometry, inset, lineGeometry, lineMaterial } from '../art/lines.js';
 import { page } from '../art/page.js';
 import { hatch, lineMass } from './geometry.js';
+import { nearestOn } from './parts.js';
 
 const CORE_SHARE = 0.3; // width of the coloured core, compared to the line
 const DRY_SECONDS = 2.6;
@@ -79,7 +80,8 @@ function fillMaterial(kind, uniforms) {
 export class StrokeArt {
   group = new THREE.Group();
   #age = 0;
-  #hubs = [];
+  #points = [];
+  #hubs = []; // axles: { meshes, i, along, off }, their place seen from piece i of the line
   #pools = []; // ink that gathered where the pen paused
   #fill = {
     share: { value: 0 },
@@ -101,7 +103,9 @@ export class StrokeArt {
   /** local means the points are now relative to the line's body, which keeps their order. */
   setShape({ points, closed }, { local = false } = {}) {
     this.#clear();
+    this.#points = points;
     this.#movePools(points, local);
+    this.#moveHubs();
     if (closed) {
       // These only show where ink has been poured in.
       this.#add(fillGeometry(points), fillMaterial(FLAT, this.#fill), 0);
@@ -121,19 +125,42 @@ export class StrokeArt {
     glare.position.set(centre.x, centre.y, 0.01);
   }
 
-  /** Draw an axle at a point on the line. */
+  /** Draw an axle at a point on the line. It stays there when the line gets another shape. */
   addHub(at) {
-    const dot = [at];
-    this.#hubs.push(
+    const dot = [{ x: 0, y: 0 }];
+    const meshes = [
       this.#add(lineGeometry(dot, this.ink.width + 0.16), this.lineMaterial, 0.04),
       this.#add(lineGeometry(dot, 0.14), this.coreMaterial, 0.05),
-    );
+    ];
+    const near = nearestOn({ points: this.#points, closed: false }, at).i;
+    const i = Math.min(near, this.#points.length - 2);
+    const { x, y, cos, sin } = this.#pieceAt(i);
+    const [dx, dy] = [at.x - x, at.y - y];
+    this.#hubs.push({ meshes, i, along: dx * cos + dy * sin, off: dy * cos - dx * sin });
+    this.#moveHubs();
+  }
+
+  #moveHubs() {
+    for (const { meshes, i, along, off } of this.#hubs) {
+      const { x, y, cos, sin } = this.#pieceAt(i);
+      for (const { position } of meshes) {
+        position.x = x + along * cos - off * sin;
+        position.y = y + along * sin + off * cos;
+      }
+    }
+  }
+
+  /** Where a straight piece of the line starts, and which way it goes. */
+  #pieceAt(i) {
+    const [a, b] = [this.#points[i], this.#points[i + 1]];
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: a.x, y: a.y, cos: (b.x - a.x) / length, sin: (b.y - a.y) / length };
   }
 
   clearHubs() {
-    for (const hub of this.#hubs) {
-      hub.removeFromParent();
-      hub.geometry.dispose();
+    for (const mesh of this.#hubs.flatMap(({ meshes }) => meshes)) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
     }
     this.#hubs = [];
   }
@@ -214,8 +241,9 @@ export class StrokeArt {
   }
 
   #clear() {
+    const kept = this.#hubs.flatMap(({ meshes }) => meshes);
     for (const mesh of [...this.group.children]) {
-      if (this.#hubs.includes(mesh) || this.#pools.some((pool) => pool.mesh === mesh)) continue;
+      if (kept.includes(mesh) || this.#pools.some((pool) => pool.mesh === mesh)) continue;
       const { geometry, material } = mesh;
       mesh.removeFromParent();
       geometry.dispose();

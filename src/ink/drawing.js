@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { emit } from '../core/events.js';
 import { StrokeArt } from './art.js';
-import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
+import { axlePoint, movePin, pin, toLocal, toWorld, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { Cords } from './cords.js';
@@ -47,7 +47,7 @@ export class Drawing {
   strokes = [];
   /** Pencil lines. They aren't part of the world. */
   sketches = [];
-  /** Where drawings turn around each other: { frame, wheel, anchor, wheelAnchor }. */
+  /** Where drawings turn around each other: { frame, wheel, joint, anchor, wheelAnchor }. */
   axles = [];
 
   #physics;
@@ -968,11 +968,13 @@ export class Drawing {
   }
 
   #attach(frame, wheel, at, wheelAt) {
-    const { anchor, wheelAnchor } = pin(this.#physics, frame.body, wheel.body, at, wheelAt);
-    this.axles.push({ frame, wheel, anchor, wheelAnchor });
-    frame.bend?.addAxle(anchor);
-    const gap = (part) => nearestOn(part, anchor).d;
-    frame.parts.reduce((a, b) => (gap(b) < gap(a) ? b : a)).art.addHub(anchor);
+    const axle = pin(this.#physics, frame, wheel, at, wheelAt);
+    this.axles.push(axle);
+    const { bend } = frame;
+    const gap = (part) => nearestOn({ ...part, points: bend?.pointsOf(part) ?? part.points }, axle.anchor).d;
+    const part = frame.parts.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+    // The art of a closed part moves as a whole, and that of a line gets new points.
+    part.art.addHub(part.closed && bend ? moveBack(bend.poseOf(part), axle.anchor) : axle.anchor);
     frame.group.position.z = 2.1; // in front of its wheels
   }
 
@@ -981,6 +983,7 @@ export class Drawing {
     const { changed, snapped } = stroke.bend.update(dt);
     stroke.flexing = changed;
     stroke.wasFlexing ||= changed;
+    if (changed) for (const axle of this.axles) if (axle.frame === stroke || axle.wheel === stroke) movePin(axle);
     if (snapped) this.#snap(stroke, snapped);
   }
 
@@ -1039,6 +1042,7 @@ export class Drawing {
     this.#physics.remove(stroke.body);
     stroke.group.removeFromParent();
     this.strokes = this.strokes.filter((s) => s !== stroke);
+    for (const axle of this.axles) if (axle.wheel === stroke) axle.frame.bend?.release(axle.anchor);
     this.axles = this.axles.filter(({ frame, wheel }) => frame !== stroke && wheel !== stroke);
   }
 
