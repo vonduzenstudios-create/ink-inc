@@ -19,6 +19,7 @@ export class Report {
           <tr><th scope="row">Time</th><td class="time"></td><td class="time-points"></td></tr>
           <tr class="sum"><th scope="row">Score</th><td></td><td class="total"></td></tr>
         </table>
+        <p class="race"></p>
         <p class="best"></p>
         <div class="buttons">
           <button type="button" class="retry">Try again <kbd>R</kbd></button>
@@ -38,7 +39,7 @@ export class Report {
     return !this.root.hidden;
   }
 
-  show({ grade, note, score, share, seconds, best, isRecord, hasNext }) {
+  show({ grade, note, score, share, seconds, best, isRecord, race, hasNext }) {
     this.#writing?.remove();
     this.#writing = showGrade({ grade, note, parent: this.part('grade') });
     const write = (name, text) => (this.part(name).textContent = text);
@@ -48,6 +49,8 @@ export class Report {
     write('time-points', points(score.time));
     write('total', points(score.total));
     write('best', isRecord ? 'Your best run yet' : `Your best: ${points(best)}`);
+    write('race', race);
+    this.part('race').hidden = !race;
     this.part('next').hidden = !hasNext;
     this.root.hidden = false;
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import * as THREE from 'three';
-import { emit } from '../src/core/events.js';
+import { emit, on, quietly } from '../src/core/events.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { StrokeArt } from '../src/ink/art.js';
@@ -12,6 +12,7 @@ import { levels } from '../src/levels/index.js';
 import { Player } from '../src/player/player.js';
 import { decode, encode, packPose, unpackPose } from '../src/replay/format.js';
 import { shareOf } from '../src/replay/inkBody.js';
+import { Pace } from '../src/replay/pace.js';
 import { Playback } from '../src/replay/playback.js';
 import { Recorder } from '../src/replay/recorder.js';
 
@@ -138,6 +139,80 @@ test('a replay tells how full a shape is, also one from before ink spread evenly
   const corner = shareOf(await read({ blots: [0, 0, 100] }), square);
   assert.ok(Math.abs(corner - Math.PI / 16) < 0.02, `a quarter of a circle covers ${corner}`);
   await assert.rejects(read({ blots: [], full: 1001 }));
+});
+
+test('a run keeps the pace it had on the clock, also through drawing, plans and waits', async () => {
+  const run = plain((await decode(await encode(play().run))));
+  const { x } = run.player;
+  assert.ok(x[40] !== x[41]);
+  // Four frames of drawing, then a plan of 5 seconds, and it starts on frame 10.
+  const pace = [10, 0, 41, 55, 42, 80, 43, 105, 50, 112, 51, 413];
+  const kept = await decode(await encode({ ...run, clock: 413 + run.exit - 51, pace }));
+  assert.deepEqual([...kept.pace], pace);
+  const at = new Pace(kept);
+  const frames = [0, 30, 42.5, 80, 105, 112, 300, 413, 420].map((step) => at.frameAt(step / 60));
+  assert.deepEqual(frames.map((f) => Math.round(f * 10) / 10), [10, 40, 40.5, 42, 43, 50, 50, 51, 58]);
+  assert.equal(at.finish, kept.clock / 60);
+  assert.ok(Math.abs(at.frameAt(at.finish) - run.exit) < 0.01);
+  for (const bad of [[5, 9, 5, 10], [5, 9, 6, 8], [-1, 0], [1e6, 0], [3], 'x']) {
+    await assert.rejects(async () => decode(await encode({ ...run, pace: bad })));
+  }
+});
+
+test('the recorder notes the pace only when the clock and the frames drift apart', () => {
+  const at = { x: 0, y: 0 };
+  const motor = { state: 'air', facing: 1, body: { translation: () => ({ ...at }) }, events: [], breath: 1 };
+  const game = {
+    level: { movers: [] }, player: { motor, stepOffset: 0 }, state: 'play', hasBegun: false, clock: 0,
+    drawing: { strokes: [], axles: [], reserves: new Reserves(data.ink) },
+  };
+  const recorder = new Recorder(game);
+  recorder.start(data);
+  const go = (count, ticks) => {
+    for (let i = 0; i < count; i++) {
+      at.x += 0.05;
+      if (game.hasBegun) game.clock += ticks / 60;
+      recorder.frame();
+    }
+  };
+  go(20, 1);
+  game.hasBegun = true;
+  go(30, 1);
+  go(3, 25);
+  go(30, 1);
+  recorder.markExit(1, Math.round(game.clock * 60));
+  go(20, 1);
+  const { pace, exit, clock } = recorder.finish();
+  assert.deepEqual(pace, [20, 1, 50, 55, 51, 80, 52, 105]);
+  assert.deepEqual([exit, clock], [82, 135]);
+});
+
+test('a run without a pace still arrives when it did', async () => {
+  const { pace, ...run } = plain(await decode(await encode(play().run)));
+  for (const clock of [run.exit + 200, run.exit, 10]) {
+    const old = new Pace({ ...run, clock });
+    assert.equal(old.finish, clock / 60);
+    let last = 0;
+    for (let t = 0; t < clock / 60 + 1; t += 0.05) {
+      assert.ok(old.frameAt(t) >= last);
+      last = old.frameAt(t);
+    }
+  }
+  const { clock, ...oldest } = run;
+  const guess = new Pace(oldest);
+  assert.ok(Math.abs(guess.frameAt(guess.finish) - run.exit) < 0.01);
+  assert.ok(guess.finish > run.exit / 60 - 1);
+});
+
+test('nothing hears what a ghost does', () => {
+  let heard = 0;
+  const stop = on('land', () => heard++);
+  quietly(() => emit('land', {}));
+  assert.throws(() => quietly(() => { throw new Error('x'); }));
+  assert.equal(heard, 0);
+  emit('land', {});
+  assert.equal(heard, 1);
+  stop();
 });
 
 test('a replay from before time counted has no clock', async () => {
