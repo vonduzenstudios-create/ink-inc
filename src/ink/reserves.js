@@ -2,7 +2,7 @@ import { METRES_PER_UNIT } from './inks.js';
 
 /** A separate reserve for each ink in the level. Ink that became real never comes back. */
 export class Reserves {
-  /** @param {Record<string, number>} capacity units of each ink, such as { black: 14 } */
+  /** @param {Record<string, number>} capacity units of each ink, such as { black: 14 }. Infinity never runs out. */
   constructor(capacity) {
     this.capacity = { ...capacity };
     this.refill();
@@ -49,9 +49,10 @@ export class Reserves {
     this.left[ink.id] = Math.min(this.capacity[ink.id], Math.max(0, this.left[ink.id] - units));
   }
 
-  /** Share of the level's ink that is still left, from 0 to 1. */
+  /** Share of the level's ink that is still left, from 0 to 1. It stays 1 if any of it never runs out. */
   get share() {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-    return sum(this.left) / sum(this.capacity);
+    const capacity = sum(this.capacity);
+    return capacity === Infinity ? 1 : sum(this.left) / capacity;
   }
 }

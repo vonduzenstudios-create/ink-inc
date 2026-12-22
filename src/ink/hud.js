@@ -184,9 +184,10 @@ export class InkHud {
     for (const { id, el } of this.leads) el.classList.toggle('selected', id === lead);
     for (const { ink, el, level, label } of this.gauges) {
       const left = this.reserves.left[ink];
-      const share = left / this.reserves.capacity[ink];
+      const isEndless = left === Infinity;
+      const share = isEndless ? 1 : left / this.reserves.capacity[ink];
       level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
-      const amount = left.toFixed(INKS[ink].whole ? 0 : 1);
+      const amount = isEndless ? '∞' : left.toFixed(INKS[ink].whole ? 0 : 1);
       if (label.textContent !== amount) label.textContent = amount;
       el.classList.toggle('low', share < 0.2);
     }

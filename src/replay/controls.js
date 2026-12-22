@@ -1,3 +1,4 @@
+import { units } from '../scores/text.js';
 import './controls.css';
 
 const SKIP = 3; // seconds that an arrow key moves
@@ -19,7 +20,7 @@ export class Controls {
       <button type="button" class="play"></button>
       <span class="who"></span>
       <input type="range" min="0" step="0.01" aria-label="Time">
-      <span class="left"></span>
+      <span class="used"></span>
       <button type="button" class="speed" title="Speed"></button>
       <button type="button" class="race" title="Play this page with this run as a ghost">Race</button>
       <button type="button" class="close" title="Stop watching (Esc)">Close</button>`;
@@ -57,7 +58,7 @@ export class Controls {
   }
 
   update() {
-    const { playing, ended, speed, time, inkLeft } = this.playback;
+    const { playing, ended, speed, time, inkUsed } = this.playback;
     const label = ended ? 'Watch again' : playing ? 'Pause' : 'Play';
     const button = this.part('.play');
     if (button.title !== label) {
@@ -66,7 +67,7 @@ export class Controls {
       button.innerHTML = playing && !ended ? PAUSE : PLAY;
     }
     this.part('.speed').textContent = `${speed}×`;
-    this.part('.left').textContent = `Ink left: ${Math.round(inkLeft * 100)}%`;
+    this.part('.used').textContent = `Ink used: ${units(inkUsed)}`;
     this.slider.value = time;
   }
 

@@ -1,5 +1,5 @@
-/** One decimal, because the top runs are close together. Rounded down, so 100% means no ink at all. */
-export const percent = (share) => `${(Math.floor(share * 1000 + 1e-6) / 10).toFixed(1)}%`;
+/** Units of ink, from thousandths of one, as the bottles in the toolbar count them. */
+export const units = (used) => (used / 1000).toFixed(1);
 
 /** Points, such as 1,204. */
 export const points = (n) => n.toLocaleString('en-US');

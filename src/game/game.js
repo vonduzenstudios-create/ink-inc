@@ -23,7 +23,7 @@ import { decode, encode } from '../replay/format.js';
 import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
-import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
+import { capacityOf, inkUsed, scoreOf } from '../scores/rules.js';
 import { Sound } from '../sound/index.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
@@ -524,7 +524,7 @@ export class Game {
     this.report.show({
       ...gradeFor(score.total),
       score,
-      share: shareLeft(used, level),
+      used,
       seconds: result.seconds,
       best: this.progress.best(id),
       isRecord,

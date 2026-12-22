@@ -8,12 +8,12 @@ export const NAME_LENGTH = 16;
 export const MAX_REPLAY = 64 * 1024;
 
 /** Parts of a level that don't change what a run on it is worth. */
-const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'time', 'bounds']);
+const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'par', 'time', 'bounds']);
 
 /**
  * The board that runs on a level go on. Moving anything in the level, or changing what ink
  * costs, starts a new board, because old runs can't be compared any more. Changing how much
- * ink or time the level gives does not: every run on the board is scored again.
+ * ink or time the level gives, or its par, does not: every run on the board is scored again.
  */
 export function boardOf(level) {
   const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].dab ?? INKS[id].fillCost]);
@@ -30,6 +30,12 @@ export function boardOf(level) {
 
 export const capacityOf = (level) => Object.values(level.ink).reduce((a, b) => a + b, 0);
 
+/**
+ * Units of ink at which a run gets no more points for ink. Levels give far more than this, so that
+ * there is room to try things out, and a `par` keeps thrift worth as much as if they didn't.
+ */
+export const parOf = (level) => level.par ?? capacityOf(level);
+
 /** Share of a level's ink that is left after using this many thousandths of a unit. */
 export const shareLeft = (used, level) => 1 - used / 1000 / capacityOf(level);
 
@@ -39,26 +45,27 @@ export const TIME_POINTS = 500;
 const TICKS = 60; // of the game's clock in a second
 
 /**
- * What a run is worth: {ink, time, total} in points, from the share of the level's ink and of its
- * time that is left. A run may take longer than the level's time, but gets no points for time then.
+ * What a run is worth: {ink, time, total} in points, from the share of the level's par and of its
+ * time that is left. A run may use more ink than par or take longer than the level's time, but gets no
+ * points for that part then.
  * @param used thousandths of a unit of ink
  * @param seconds on the game's clock, which runs on real time, also while the player draws or plans
  */
 export function scoreOf({ used, seconds }, level) {
   // Whole numbers all the way, so that this and scoreSql never round differently.
-  const most = Math.round(capacityOf(level) * 1000);
+  const par = Math.round(parOf(level) * 1000);
   const limit = level.time * TICKS;
-  const ink = Math.floor((INK_POINTS * Math.max(0, most - used)) / most);
+  const ink = Math.floor((INK_POINTS * Math.max(0, par - used)) / par);
   const time = Math.floor((TIME_POINTS * Math.max(0, limit - Math.round(seconds * TICKS))) / limit);
   return { ink, time, total: ink + time };
 }
 
 /** The same total for a row of the server's table of runs, as SQL. */
 export function scoreSql(row, level) {
-  const most = Math.round(capacityOf(level) * 1000);
+  const par = Math.round(parOf(level) * 1000);
   const limit = level.time * TICKS;
   const ticks = `CAST(ROUND(${row}.seconds * ${TICKS}) AS INTEGER)`;
-  return `(${INK_POINTS} * MAX(0, ${most} - ${row}.used) / ${most} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
+  return `(${INK_POINTS} * MAX(0, ${par} - ${row}.used) / ${par} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
 }
 
 /** Thousandths of a unit of ink that a replay's lines, pours and paints took. */

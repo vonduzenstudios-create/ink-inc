@@ -1,4 +1,4 @@
-import { clock, percent, points } from '../scores/text.js';
+import { clock, points, units } from '../scores/text.js';
 import { showGrade } from '../visuals/grade.js';
 import './game.css';
 
@@ -15,7 +15,7 @@ export class Report {
       <div class="card" role="dialog" aria-label="Level complete">
         <div class="grade"></div>
         <table>
-          <tr><th scope="row">Ink left</th><td class="ink"></td><td class="ink-points"></td></tr>
+          <tr><th scope="row">Ink used</th><td class="ink"></td><td class="ink-points"></td></tr>
           <tr><th scope="row">Time</th><td class="time"></td><td class="time-points"></td></tr>
           <tr class="sum"><th scope="row">Score</th><td></td><td class="total"></td></tr>
         </table>
@@ -40,11 +40,11 @@ export class Report {
     return !this.root.hidden;
   }
 
-  show({ grade, note, score, share, seconds, best, isRecord, race, hasNext, hasReplay = true }) {
+  show({ grade, note, score, used, seconds, best, isRecord, race, hasNext, hasReplay = true }) {
     this.#writing?.remove();
     this.#writing = showGrade({ grade, note, parent: this.part('grade') });
     const write = (name, text) => (this.part(name).textContent = text);
-    write('ink', percent(share));
+    write('ink', units(used));
     write('ink-points', points(score.ink));
     write('time', clock(seconds));
     write('time-points', points(score.time));
