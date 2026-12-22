@@ -100,12 +100,16 @@ export class Weather {
 
   /** True if a point is under water, and not in a dry space such as the inside of a boat. */
   isWet({ x, y }) {
-    if (!this.poolAt(x, y)) return false;
+    return Boolean(this.poolAt(x, y)) && !this.isInside(x, y);
+  }
+
+  /** True if a point is in a space that holds no water, such as the inside of a boat. */
+  isInside(x, y) {
     for (const { silhouette, object } of this.#shapes.values()) {
       const at = toLocal(object.pose, x, y);
-      if (silhouette.isDry(at.x, at.y)) return false;
+      if (silhouette.isDry(at.x, at.y)) return true;
     }
-    return true;
+    return false;
   }
 
   /** Something that isn't an object, such as the player, falls in. */

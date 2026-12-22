@@ -5,6 +5,7 @@ const STREAKS = 34;
 const POINTS = 26; // along each streak
 const SPACING = 0.05; // seconds between them
 const LIFE = 2.6; // seconds
+const STILL = 0.3; // metres per second
 const WIDTH = 0.055;
 const COLOR = 0x8fa3bd;
 const DEPTH = -3;
@@ -78,6 +79,7 @@ export class WindArt {
       const v = this.air.at(streak.x, streak.y);
       streak.x += (v.x * dt) / steps;
       streak.y += (v.y * dt) / steps;
+      if (Math.hypot(v.x, v.y) < STILL) streak.age = Math.max(streak.age, LIFE - 0.25); // it has left the wind
     }
     streak.trail[0] = { x: streak.x, y: streak.y };
     if (streak.owed < SPACING) return;
