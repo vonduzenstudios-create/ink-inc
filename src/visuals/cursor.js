@@ -20,7 +20,7 @@ const TOOLS = {
 export class Cursor {
   #view;
   #tool = 'pen';
-  #width = BRUSHES.medium.width;
+  #width = BRUSHES.pen.width;
 
   constructor(view) {
     this.#view = view;

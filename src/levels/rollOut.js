@@ -25,7 +25,7 @@ const thorny = [...hill.slice(-5), END];
  * Level 3. Thorns cover the whole valley, and they are taller than a plank lying on the
  * ground. A car rolls down the hill and carries the player across. The valley slopes down a
  * little, so wheels drawn by hand get there too. Round wheels are about twice as fast as long
- * ovals by the end. Walking inside a big loop also works, but not with the fine brush.
+ * ovals by the end. Walking inside a big loop also works.
  */
 export const rollOut = {
   id: 'roll-out',
@@ -33,7 +33,8 @@ export const rollOut = {
   hint: 'Draw two round wheels, then a line through the middle of both to join them. Give the car a gentle push and hop on before the hill.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: EXIT.x + 6, y: EXIT.y },
-  ink: { black: 18 },
+  ink: { black: 28 },
+  brushes: ['pen'],
   time: 60,
   bounds: { left: -2, right: EXIT.x + 11, bottom: END.y - 2.5, top: 9 },
   solids: [

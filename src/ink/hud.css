@@ -162,6 +162,10 @@
   display: none;
 }
 
+.ink-cost.ink-stack {
+  color: #2f8a3c;
+}
+
 .ink-cost.ink-lift.rises {
   color: #c8306a;
 }

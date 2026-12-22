@@ -57,7 +57,7 @@ function setup({ spawn = { x: -20, y: 0.82 }, solids = [] } = {}) {
       const ties = [cords.tieAt(points[0], ink), cords.tieAt(points.at(-1), { width: ink.width, from: points[0], elastic: ink === ELASTIC })];
       return cords.add({ points, ink, art, ties });
     },
-    draw(points, brush = 'medium') {
+    draw(points, brush = 'pen') {
       const ink = dip('black', brush);
       const part = makePart(physics, shapeStroke(points), ink);
       const stroke = { ...createBody(physics, [part]), parts: [part] };

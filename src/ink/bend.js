@@ -99,18 +99,30 @@ export class Bend {
         return { part, point: k + 1, from, to: from + 1, at, spacing: (dist(a, at) + dist(at, b)) / 2, stiffness, strength };
       }),
     );
-    for (const { a, b, pairs, over } of welds) {
+    for (const { a, b, pairs } of welds) {
       for (const [i, j] of pairs) join(this.#piece(a, pieceAt(a, i)), this.#piece(b, pieceAt(b, j)));
-      if (!over) continue;
-      // Drawing along a line makes that line stronger, instead of bracing it.
+    }
+    for (const { a, b, pairs } of topFirst(welds.filter(({ over }) => over))) {
+      // Drawing along a line makes that line stronger, instead of bracing it. In a stack, each line
+      // hands its strength and what was drawn over it to one line below, so that all of them count.
       const ends = pairs.map(([, j]) => j);
       const [low, high] = [Math.min(...ends), Math.max(...ends)];
       const [start, end] = [pairs[0][0], pairs.at(-1)[0]];
-      hinges = hinges.filter(({ part, point }) => part !== a || point <= start || point > end);
+      const isHanded = ({ part, point }) => part === a && point > start && point <= end;
+      const handed = new Map(hinges.filter(isHanded).map((hinge) => [hinge.point, hinge]));
+      hinges = hinges.filter((hinge) => !isHanded(hinge));
+      // Where a shaky line strays off the one below for a moment, it still moves along with it.
+      pairs.slice(1).forEach(([i], k) => {
+        for (let p = pairs[k][0]; p < i; p++) join(this.#piece(a, pieceAt(a, p)), this.#piece(a, pieceAt(a, pairs[k][0])));
+      });
       for (const hinge of hinges) {
-        if (hinge.part !== b || b.closed || hinge.point <= low || hinge.point >= high) continue;
-        hinge.stiffness += a.ink.stiffness;
-        hinge.strength += a.ink.strength;
+        if (hinge.part !== b || hinge.point <= low || hinge.point >= high) continue;
+        const [i] = pairs.reduce((x, y) => (Math.abs(y[1] - hinge.point) < Math.abs(x[1] - hinge.point) ? y : x));
+        const above = handed.get(i) ?? handed.get(i + 1);
+        if (!above) continue;
+        hinge.stiffness += above.stiffness;
+        hinge.strength += above.strength;
+        hinge.over = [...(hinge.over ?? []), above.part, ...(above.over ?? [])];
       }
     }
 
@@ -194,10 +206,10 @@ export class Bend {
     this.spring = Math.min(MAX_SPRING, beam);
   }
 
-  /** How close a part is to snapping, from 0 to 1. */
+  /** How close a part, or a line it was drawn over, is to snapping, from 0 to 1. */
   strainOf(part) {
     let most = 0;
-    for (const h of this.hinges) if (h.part === part) most = Math.max(most, Math.abs(h.moment) / h.strength);
+    for (const h of this.hinges) if (h.part === part || h.over?.includes(part)) most = Math.max(most, Math.abs(h.moment) / h.strength);
     return most;
   }
 
@@ -443,6 +455,17 @@ export class Bend {
       collider.setRotationWrtParent(rest.angle + now.angle);
     }
   }
+}
+
+/** Welds in an order where every line comes before the ones that it was drawn over. */
+function topFirst(welds) {
+  const left = [...welds];
+  const sorted = [];
+  while (left.length) {
+    const top = left.findIndex(({ a }) => !left.some(({ b }) => b === a));
+    sorted.push(...left.splice(Math.max(0, top), 1));
+  }
+  return sorted;
 }
 
 /** The hinges that hold two halves together on their own, so that cutting one parts the drawing. */

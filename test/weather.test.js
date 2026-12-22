@@ -34,7 +34,7 @@ function basin({ winds = [], water = true, top = 20 } = {}) {
     physics,
     weather,
     pool: weather.pools[0],
-    draw(lines, brush = 'medium') {
+    draw(lines, brush = 'pen') {
       const parts = [];
       const welds = [];
       for (const line of lines) {
@@ -100,7 +100,7 @@ test('an open boat floats, and fills up and sinks once it is tipped over', () =>
 
 test('a cup carries water, which weighs it down until it is poured out', () => {
   const { physics, draw, run, insides, pool } = basin();
-  const cup = draw([path([8, 5], [8.2, 3], [10.4, 3], [10.6, 5])], 'bold');
+  const cup = draw([path([8, 5], [8.2, 3], [10.4, 3], [10.6, 5])], 'marker');
   run(DT);
   const empty = cup.body.mass();
   insides()[0].hollows[0].water = 1.5;
@@ -127,7 +127,7 @@ test('a sinking shape raises the water', () => {
 function pushOn(lines) {
   const wind = { x: 0, y: -3, w: 40, h: 14, vx: 8 };
   const { weather, draw, physics } = basin({ winds: [wind], water: false });
-  const strokes = lines.map((line) => draw([line], 'bold'));
+  const strokes = lines.map((line) => draw([line], 'marker'));
   const homes = strokes.map(({ body }) => ({ ...body.translation() }));
   const sums = strokes.map(() => 0);
   for (let i = 0; i < 300; i++) {
@@ -208,11 +208,11 @@ test('helium lifts a shape by how much is in it, against how heavy the drawing i
   const [empty, little, full] = [0, 0.2, 1].map((share) => rise('fine', share));
   assert.ok(empty < -1 && little < -1, `${empty} and ${little}: too little helium falls`);
   assert.ok(full > 5 && full < 15, `a full one floats up gently: ${full}`);
-  assert.ok(rise('medium', 1) < full - 2, 'a heavier outline rises more slowly');
-  assert.ok(rise('bold', 1) < 0, 'and can be too heavy');
+  assert.ok(rise('pen', 1) < full - 2, 'a heavier outline rises more slowly');
+  assert.ok(rise('marker', 1) < 0, 'and can be too heavy');
   const string = path([20, 2], [20, 0.5]);
   const plank = path([18, 0.5], [22, 0.5]);
-  assert.ok(rise('medium', 1, [circle(20, 3, 1), string, plank]) < 0, 'so can its load');
+  assert.ok(rise('pen', 1, [circle(20, 3, 1), string, plank]) < 0, 'so can its load');
 });
 
 test('a balloon comes to rest below the top of the page', () => {
@@ -244,7 +244,7 @@ test('wind carries a balloon along', () => {
 test('helium brings up what would sink', () => {
   const { draw, run } = basin();
   const plank = path([18, -3], [22, -3]);
-  const weight = draw([circle(20, -1.9, 1), plank], 'bold');
+  const weight = draw([circle(20, -1.9, 1), plank], 'marker');
   run(1);
   const deep = heightOf(weight);
   inflate(weight);

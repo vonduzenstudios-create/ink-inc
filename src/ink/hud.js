@@ -61,7 +61,7 @@ export class InkHud {
         <svg viewBox="0 0 40 24" aria-hidden="true">
           <path d="M9 15C15 5 23 19 31 9" stroke-width="${(width * 40).toFixed(1)}"/>
         </svg>
-        <span>${{ 0.25: '¼', 0.5: '½' }[cost] ?? cost}×</span>`;
+        <span>${{ 0.25: '¼', 0.5: '½', 1.5: '1½' }[cost] ?? cost}×</span>`;
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         onBrush(id);
@@ -71,7 +71,8 @@ export class InkHud {
     });
     row.insertAdjacentHTML('afterbegin', '<kbd>Q</kbd>');
     row.insertAdjacentHTML('beforeend', '<kbd>E</kbd>');
-    this.root.append(row);
+    // With a single brush there is nothing to choose.
+    if (brushes.length > 1) this.root.append(row);
 
     this.inkAll = document.createElement('button');
     this.inkAll.type = 'button';

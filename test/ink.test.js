@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
+import { unfold } from '../src/ink/geometry.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
 import { split, weldsBetween } from '../src/ink/parts.js';
 import { Pen } from '../src/ink/pen.js';
@@ -217,8 +218,8 @@ test('each ink drains only its own reserve, by the cost of the brush', () => {
   assert.equal(reserves.share, 0.9);
   reserves.spend(dip('test', 'fine'), 1.7);
   assert.equal(reserves.left.test, 7);
-  reserves.spend(dip('test', 'bold'), 1.7);
-  assert.equal(reserves.left.test, 3);
+  reserves.spend(dip('test', 'marker'), 1.7);
+  assert.equal(reserves.left.test, 4);
   delete INKS.test;
 });
 
@@ -256,20 +257,20 @@ function loadBridge(brush, span, weight, drop = 0) {
 }
 
 test('every brush holds the player, and thicker lines bend less', () => {
-  const [fine, medium, bold] = SOLID.map((brush) => {
+  const [fine, pen, marker] = SOLID.map((brush) => {
     assert.notEqual(loadBridge(brush, 4.5, 60, 1.5), null, `${brush} holds a jump`);
     return loadBridge(brush, 3, 60);
   });
   assert.ok(fine > 0.05 && fine < 0.2, `fine sags ${fine} m`);
-  assert.ok(medium < fine / 3, `medium sags ${medium} m`);
-  assert.ok(bold < medium / 3, `bold sags ${bold} m`);
+  assert.ok(pen < fine / 3, `pen sags ${pen} m`);
+  assert.ok(marker < pen / 3, `marker sags ${marker} m`);
 });
 
 test('thicker lines hold heavier loads before they snap', () => {
   assert.equal(loadBridge('fine', 4.5, 300), null);
-  assert.notEqual(loadBridge('medium', 4.5, 300), null);
-  assert.equal(loadBridge('medium', 4.5, 1000), null);
-  assert.notEqual(loadBridge('bold', 4.5, 1000), null);
+  assert.notEqual(loadBridge('pen', 4.5, 300), null);
+  assert.equal(loadBridge('pen', 4.5, 1000), null);
+  assert.notEqual(loadBridge('marker', 4.5, 1000), null);
 });
 
 test('a long line survives being dropped across several supports', () => {
@@ -293,7 +294,7 @@ test('a long line survives being dropped across several supports', () => {
 function drawJoined(physics, ...lines) {
   const parts = [];
   const welds = [];
-  for (const [path, brush = 'medium'] of lines) {
+  for (const [path, brush = 'pen'] of lines) {
     const part = makePart(physics, shapeStroke(path), dip('black', brush));
     for (const old of parts) welds.push(...weldsBetween(part, old));
     parts.push(part);
@@ -346,7 +347,7 @@ test('a joined drawing lands and comes to rest in one piece', async () => {
     physics,
     [flat(0, 4, 2)],
     [[{ x: 0.5, y: 2 }, { x: 0.2, y: 1 }]],
-    [[{ x: 3.5, y: 2 }, { x: 3.8, y: 1 }], 'bold'],
+    [[{ x: 3.5, y: 2 }, { x: 3.8, y: 1 }], 'marker'],
     [[{ x: 2, y: 2 }, { x: 2, y: 3.5 }], 'fine'],
   );
   for (let i = 0; i < 5 / DT; i++) {
@@ -409,4 +410,49 @@ test('a car rolls downhill, and round wheels beat oval ones', async () => {
   assert.ok(round.distance > 9, `round: ${round.distance} m`);
   assert.ok(oval.distance < round.distance * 0.3, `oval: ${oval.distance} m`);
   assert.ok(lopsided.distance > 5 && lopsided.gap < 2.6, `off-centre axles hold: ${lopsided.gap}`);
+});
+
+/** Straight back and forth between these places, as shaky as a hand. */
+function backAndForth(...xs) {
+  const path = [];
+  xs.slice(1).forEach((to, k) => {
+    const from = xs[k];
+    const n = Math.round(Math.abs(to - from) / 0.05);
+    for (let i = k ? 1 : 0; i <= n; i++) {
+      const x = from + ((to - from) * i) / n;
+      path.push({ x, y: 5 + 0.05 * Math.sin(x * 4 + k * 2) });
+    }
+  });
+  return path;
+}
+
+test('going back over a line cuts it into lines on top of each other, and corners do not', () => {
+  const ends = (path) => unfold(path, 0.18).map((piece) => Math.round(piece.at(-1).x * 5) / 5);
+  assert.deepEqual(ends(backAndForth(0, 4)), [4]);
+  assert.deepEqual(ends(backAndForth(0, 4, 0)), [4, 0]);
+  assert.deepEqual(ends(backAndForth(0, 4, 1, 3)), [4, 1, 3]);
+  const zigzag = [0, 1, 2, 3, 4].flatMap((k) => backAndForth(0, 1).map(({ x }) => ({ x: (k + x) * 0.5, y: k % 2 ? 1 - x : x })));
+  assert.equal(unfold(zigzag, 0.18).length, 1);
+  assert.equal(unfold(ellipse(0, 0, 1, 1), 0.18).length, 1);
+});
+
+test('every line of a stack adds its strength, in whatever way they overlap', async () => {
+  const physics = await worldWithFloor();
+  for (const ys of [[5, 5.05, 5.1], [5, 5.12, 5.24], [5, 5.12, 5], [5, 5.1, 4.9]]) {
+    const { bend } = drawJoined(physics, ...ys.map((y) => [flat(0, 4, y)]));
+    const middle = bend.hinges.filter(({ at }) => Math.abs(at.x) < 1);
+    assert.ok(middle.length > 10, ys.join());
+    assert.ok(middle.every(({ strength }) => Math.abs(strength / BRUSHES.pen.strength - 3) < 1e-6), `${ys}: ${middle.map(({ strength }) => strength)}`);
+  }
+  const { bend, parts } = drawJoined(physics, ...unfold(backAndForth(0, 4, 0, 4, 0), 0.18).map((path) => [path]));
+  assert.ok(bend.hinges.filter(({ at }) => Math.abs(at.x) < 1).every(({ strength }) => strength > 3.9 * BRUSHES.pen.strength));
+  assert.equal(new Set(bend.order).size, bend.blocks.length, 'everything moves along');
+  for (const h of bend.hinges) h.moment = h.strength / 2;
+  assert.ok(parts.every((part) => Math.abs(bend.strainOf(part) - 0.5) < 1e-6), 'all of them redden');
+});
+
+test('a marker beats the same ink in pen lines', () => {
+  const { pen, marker } = BRUSHES;
+  assert.ok(marker.strength / marker.cost > 2 * (pen.strength / pen.cost));
+  assert.ok(marker.stiffness / marker.cost > 3 * (pen.stiffness / pen.cost));
 });

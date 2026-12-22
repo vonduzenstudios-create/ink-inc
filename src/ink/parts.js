@@ -9,7 +9,7 @@ import { combineMass, containsPoint, dist, lineMass, pathLength } from './geomet
  * point j of b. `over` means that a was drawn along b, rather than across or away from it.
  */
 
-const OVER_LENGTH = 0.5; // metres two lines run along each other before one counts as drawn over
+export const OVER_LENGTH = 0.5; // metres two lines run along each other before one counts as drawn over
 const OVER_GAP = 0.5; // a shaky line may stray this far along without starting a new contact
 const MIN_SCRAP = 0.2; // metres of line; shorter bits are lost when a line snaps
 
@@ -50,6 +50,9 @@ function gapTo(part, p, ink) {
 }
 
 export const touches = (points, ink, part) => points.some((p) => gapTo(part, p, ink).gap < 0);
+
+/** Whether a line runs along a part the whole way, instead of across it or beside it. */
+export const runsAlong = (points, ink, part) => !part.closed && points.every((p) => gapTo(part, p, ink).gap < 0);
 
 /** Fix a new part to an older one wherever they overlap. Returns a weld for each contact. */
 export function weldsBetween(a, b) {
