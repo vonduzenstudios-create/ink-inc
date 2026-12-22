@@ -14,9 +14,9 @@ import { levels } from '../src/levels/index.js';
 
 before(loadPhysics);
 
-test('grades follow the share of ink left', () => {
-  const grades = [1, 0.7, 0.695, 0.69, 0.5, 0.49, 0.3, 0.29, 0].map((share) => gradeFor(share).grade);
-  assert.deepEqual(grades, ['S', 'S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
+test('grades follow the points', () => {
+  const grades = [1500, 1000, 999, 700, 699, 400, 399, 0].map((points) => gradeFor(points).grade);
+  assert.deepEqual(grades, ['S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
 });
 
 test('only a better run replaces the best one, and it survives a reload', () => {
@@ -24,11 +24,22 @@ test('only a better run replaces the best one, and it survives a reload', () => 
   const storage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
   const progress = new Progress(storage);
   assert.equal(progress.best('a'), null);
-  assert.equal(progress.record('a', 0.6), true);
-  assert.equal(progress.record('a', 0.4), false);
-  assert.equal(new Progress(storage).best('a'), 0.6);
-  storage.setItem('ink-inc.best', 'not json');
+  assert.equal(progress.record('a', 600), true);
+  assert.equal(progress.record('a', 400), false);
+  assert.equal(new Progress(storage).best('a'), 600);
+  storage.setItem('ink-inc.best-scores', 'not json');
   assert.equal(new Progress(storage).best('a'), null);
+});
+
+test('a best run from before time counted keeps its points for ink', () => {
+  const storage = { getItem: (k) => (k === 'ink-inc.best' ? '{"a":0.834}' : null), setItem() {} };
+  const progress = new Progress(storage);
+  assert.equal(progress.best('a'), 834);
+  assert.equal(progress.record('a', 900), true);
+});
+
+test('every level gives time', () => {
+  for (const { name, time } of levels) assert.ok(Number.isInteger(time) && time > 0, name);
 });
 
 test('every level has its own id', () => {

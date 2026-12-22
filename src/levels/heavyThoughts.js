@@ -15,6 +15,7 @@ export const heavyThoughts = {
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 20.5, y: SHELF },
   ink: { black: 18 },
+  time: 30,
   bounds: { left: -2, right: 26, bottom: -2.5, top: 17 },
   solids: [
     {

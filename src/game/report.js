@@ -1,3 +1,4 @@
+import { clock, percent, points } from '../scores/text.js';
 import { showGrade } from '../visuals/grade.js';
 import './game.css';
 
@@ -12,7 +13,11 @@ export class Report {
     this.root.innerHTML = `
       <div class="card" role="dialog" aria-label="Level complete">
         <div class="grade"></div>
-        <p class="ink"></p>
+        <table>
+          <tr><th scope="row">Ink left</th><td class="ink"></td><td class="ink-points"></td></tr>
+          <tr><th scope="row">Time</th><td class="time"></td><td class="time-points"></td></tr>
+          <tr class="sum"><th scope="row">Score</th><td></td><td class="total"></td></tr>
+        </table>
         <p class="best"></p>
         <div class="buttons">
           <button type="button" class="retry">Try again <kbd>R</kbd></button>
@@ -32,12 +37,16 @@ export class Report {
     return !this.root.hidden;
   }
 
-  show({ grade, note, share, best, isRecord, hasNext }) {
-    const percent = (n) => `${Math.round(n * 100)}%`;
+  show({ grade, note, score, share, seconds, best, isRecord, hasNext }) {
     this.#writing?.remove();
     this.#writing = showGrade({ grade, note, parent: this.part('grade') });
-    this.part('ink').textContent = `Ink left: ${percent(share)}`;
-    this.part('best').textContent = isRecord ? 'Your best run yet' : `Your best: ${percent(best)}`;
+    const write = (name, text) => (this.part(name).textContent = text);
+    write('ink', percent(share));
+    write('ink-points', points(score.ink));
+    write('time', clock(seconds));
+    write('time-points', points(score.time));
+    write('total', points(score.total));
+    write('best', isRecord ? 'Your best run yet' : `Your best: ${points(best)}`);
     this.part('next').hidden = !hasNext;
     this.root.hidden = false;
   }
