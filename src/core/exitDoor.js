@@ -39,9 +39,9 @@ export class ExitDoor {
     this.#pose();
   }
 
-  /** True if someone with their feet at this point is standing in the doorway. */
+  /** True if someone with their feet at this point is in the doorway, on foot or riding through. */
   contains({ x, y }) {
-    return Math.abs(x - this.x) < WIDTH * 0.35 && y > this.y - 0.2 && y < this.y + 0.5;
+    return Math.abs(x - this.x) < WIDTH * 0.35 && y > this.y - 0.2 && y < this.y + 1.5;
   }
 
   get isShut() {

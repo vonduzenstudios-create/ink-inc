@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
+import { signedArea } from '../ink/geometry.js';
 import { INK } from '../art/palette.js';
 import { ExitDoor } from './exitDoor.js';
+import { Seesaw } from './seesaw.js';
+import { Stain } from './stain.js';
 import { Thorns } from './thorns.js';
 
 const LINE = 0.16;
@@ -16,8 +19,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     // Solid triangles rather than a hollow outline, so nothing can get stuck inside a wall.
     const outline = points.map((p) => new THREE.Vector2(p.x, p.y));
     for (const triangle of THREE.ShapeUtils.triangulateShape(outline, [])) {
-      const corners = new Float32Array(triangle.flatMap((i) => [points[i].x, points[i].y]));
-      world.createCollider(RAPIER.ColliderDesc.convexHull(corners).setFriction(0.9), ground);
+      const [a, b, c] = triangle.map((i) => points[i]);
+      // Corners in a straight line can give a triangle with no area.
+      if (Math.abs(signedArea([a, b, c])) < 1e-4) continue;
+      world.createCollider(RAPIER.ColliderDesc.triangle(a, b, c).setFriction(0.9), ground);
     }
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     root.add(outlinedShape(inset(points, LINE / 2), color, { line: LINE }));
@@ -40,6 +45,12 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
 
+  const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
+  for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
+
+  const stains = (data.stains ?? []).map((spec) => new Stain(spec, { RAPIER, world }));
+  for (const stain of stains) root.add(stain.group);
+
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
   const exit = data.exit ? new ExitDoor(data.exit) : null;
@@ -50,12 +61,14 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root,
     exit,
     thorns,
+    stains,
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
     /** Put everything that can move back where it started. */
     reset() {
       for (const { body, home } of movable) physics.place(body, home);
+      for (const seesaw of seesaws) seesaw.reset();
       exit?.reset();
     },
     /** Remove the artwork. The bodies go away with the physics world. */

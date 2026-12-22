@@ -83,6 +83,8 @@ export class Game {
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
+    const { stains } = this.level;
+    if (stains.length) this.drawing.dissolve(stains.map((stain) => stain.collider));
     this.visuals.fixedUpdate();
     if (this.state === 'play') this.#check();
   }
