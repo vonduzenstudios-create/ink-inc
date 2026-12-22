@@ -324,14 +324,16 @@ export function crossing(point, s, lean, time) {
   });
 }
 
-/** Leaning on something heavy. The legs come from the walk cycle. */
-export function push(phase, speed, strain) {
+/** Leaning on something heavy with the hands at a place. The legs come from the walk cycle. */
+export function push(phase, speed, strain, hands = { x: BODY.halfWidth, y: 1.05 }) {
   const walk = run(phase, Math.max(speed, 0.5) * 0.7);
-  const lean = lerp(0.16, 0.5, strain);
+  const low = clamp01((1.05 - hands.y) / 0.8); // they stoop for something low
+  const ahead = Math.max(0, hands.x - BODY.halfWidth) * 0.7; // the feet stay behind when it is further off
   return build({
-    hipX: -0.3 * strain - 0.04, hipY: 0.76 - 0.07 * strain, lean, bend: 0.05, nod: 0.12 * strain,
-    near: [walk.nearFootX - 0.42 * strain, walk.nearFootY, walk.nearFootA],
-    far: [walk.farFootX - 0.42 * strain, walk.farFootY, walk.farFootA],
-    nearArm: { x: BODY.halfWidth + 0.02, y: 1.12 }, farArm: { x: BODY.halfWidth + 0.02, y: 0.98 },
+    hipX: lerp(-0.04, lerp(-0.34, -0.2, low) + ahead, strain), hipY: 0.76 - lerp(0.07, 0.16, low) * strain,
+    lean: lerp(0.16, lerp(0.5, 1.2, low), strain), bend: 0.05, nod: lerp(0.12, -0.5, low) * strain,
+    near: [walk.nearFootX - 0.42 * strain + ahead, walk.nearFootY, walk.nearFootA],
+    far: [walk.farFootX - 0.42 * strain + ahead, walk.farFootY, walk.farFootA],
+    nearArm: { x: hands.x + 0.02, y: hands.y + 0.07 }, farArm: { x: hands.x + 0.02, y: hands.y - 0.07 },
   });
 }
