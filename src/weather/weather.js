@@ -1,5 +1,4 @@
 import { Air, AIR_DENSITY } from './air.js';
-import { gatesOf } from './gates.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
 import { Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
@@ -55,11 +54,10 @@ export class Weather {
   constructor({ water = [], winds = [], solids = [], bounds, ink }, gravity = 20) {
     this.top = bounds?.top ?? Infinity;
     this.gravity = gravity;
-    this.pools = water.map((spec) => new Pool(spec, solids, gravity));
+    this.pools = water.length ? [new Pool(water, solids, gravity, bounds)] : [];
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
-    /** Drops of water: what the player paints, and what runs out of a pool into a hole beside it. */
-    this.paint = ink?.watercolor || (water.length && ink?.whiteout) ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
-    this.#findGates();
+    /** Drops of water that the player paints. */
+    this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
   }
 
   /** Part of the level's ground was erased, or put back. */
@@ -67,12 +65,6 @@ export class Weather {
     for (const pool of this.pools) pool.setGround(solids);
     this.air?.setGround(solids);
     this.paint?.setGround(solids);
-    this.#findGates();
-  }
-
-  #findGates() {
-    const { paint } = this;
-    if (paint) paint.gates = this.pools.flatMap((pool) => gatesOf(pool, (x, y) => !paint.isInGround(x, y)));
   }
 
   /** The shapes in the water and wind now: [{ silhouette, object }]. */
@@ -95,7 +87,6 @@ export class Weather {
   flow(dt, objects) {
     const { paint } = this;
     if (!paint) return;
-    for (const gate of paint.gates) gate.update(paint);
     paint.update(dt, objects);
     if (!this.pools.length) return;
     // What falls into a pool becomes part of it.
@@ -105,8 +96,8 @@ export class Weather {
       if (!pool || this.isInside(x, y)) continue;
       const speed = -paint.vy[i];
       paint.remove(i);
-      pool.pour(x, DROP_AREA);
-      if (speed > SPLASH_SPEED) this.#noteSplash(x, pool.surfaceAt(x), speed, DROP);
+      pool.pour(x, y, DROP_AREA);
+      if (speed > SPLASH_SPEED) this.#noteSplash(x, pool.surfaceAt(x, y), speed, DROP);
     }
   }
 
@@ -117,7 +108,7 @@ export class Weather {
     for (const shape of this.#shapes.values()) {
       const { silhouette, object } = shape;
       const spilled = silhouette.tilt(object.pose.angle);
-      if (spilled) this.#give(object.pose.x, spilled);
+      if (spilled) this.#give(object.pose, spilled);
       if (spilled || shape.sides === undefined || shape.revision !== silhouette.revision) {
         shape.sides = silhouette.facets.map((facet) => silhouette.sidesOf(facet));
         shape.revision = silhouette.revision;
@@ -145,12 +136,17 @@ export class Weather {
 
   /** The pool that has water at (x, y), or undefined. */
   poolAt(x, y) {
-    return this.pools.find((pool) => pool.surfaceAt(x) > y && pool.holds(x, y));
+    return this.pools.find((pool) => pool.surfaceAt(x, y) > y);
   }
 
   /** True if a point is under water, and not in a dry space such as the inside of a boat. */
   isWet({ x, y }) {
     return Boolean(this.poolAt(x, y)) && !this.isInside(x, y);
+  }
+
+  /** The same, and also true in water that the player painted. */
+  isUnderWater({ x, y }) {
+    return this.isWet({ x, y }) || (this.paint?.fullnessAt(x, y) ?? 0) > 0.5;
   }
 
   /** True if a point is in a space that holds no water, such as the inside of a boat. */
@@ -165,17 +161,17 @@ export class Weather {
   /** What flows past a point: its speed, how dense it is, and whether it is water. */
   flowAt(x, y) {
     const pool = this.poolAt(x, y);
-    if (pool) return { x: pool.speedAt(x), y: 0, density: WATER_DENSITY, wet: true };
+    if (pool) return { x: pool.speedAt(x, y), y: 0, density: WATER_DENSITY, wet: true };
     const { x: vx, y: vy } = this.air?.at(x, y) ?? STILL;
     return { x: vx, y: vy, density: AIR_DENSITY, wet: false };
   }
 
   /** Something that isn't an object, such as the player, falls in. */
-  splashAt(x, speed, size = 0.6) {
-    const pool = this.pools.find((p) => x > p.x && x < p.right);
+  splashAt(x, y, speed, size = 0.6) {
+    const pool = this.poolAt(x, y);
     if (!pool) return;
-    pool.splash(x, speed, size);
-    this.splashes.push({ x, y: pool.surfaceAt(x), speed, size });
+    pool.splash(x, y, speed, size);
+    this.splashes.push({ x, y: pool.surfaceAt(x, y), speed, size });
   }
 
   /** Notice objects that are new or gone. Water in the ones that are gone runs back. */
@@ -189,19 +185,18 @@ export class Weather {
         const before = shape.silhouette;
         shape.silhouette = new Silhouette(object.outlines(), object.solid);
         shape.bent = object.shape;
-        this.#give(object.pose.x, shape.silhouette.replace(before));
+        this.#give(object.pose, shape.silhouette.replace(before));
         shape.sides = undefined;
       }
       shape.object = object;
       this.#shapes.set(object.key, shape);
     }
-    for (const { silhouette, object } of old.values()) if (silhouette.water) this.#give(object.pose.x, silhouette.water);
+    for (const { silhouette, object } of old.values()) if (silhouette.water) this.#give(object.pose, silhouette.water);
   }
 
   /** Water that ran out of something falls into the pool below it, if there is one. */
-  #give(x, area) {
-    if (!area) return;
-    this.pools.find((pool) => x > pool.x && x < pool.right)?.pour(x, area);
+  #give({ x, y }, area) {
+    if (area) this.pools[0]?.pour(x, y, area);
   }
 
   #poolNear({ silhouette, object: { pose } }) {
@@ -217,8 +212,8 @@ export class Weather {
     const pool = this.#poolNear(shape);
     if (!pool) return;
     eachCell(shape, (rx, ry, x, y) => {
-      const share = Math.min(1, (pool.mean - y) / CELL + 0.5);
-      if (share > 0 && pool.holds(x, y)) pool.displace(x, share * CELL ** 2);
+      const share = Math.min(1, (pool.calmAt(x, y) - y) / CELL + 0.5);
+      if (share > 0) pool.displace(x, y, share * CELL ** 2);
     });
   }
 
@@ -282,11 +277,11 @@ export class Weather {
     for (const hollow of silhouette.hollows) {
       hollow.pouring = 0;
       const lip = toWorld(pose, hollow.lip.x, hollow.lip.y);
-      const over = pool.surfaceAt(lip.x) - (pose.y + hollow.spill);
+      const over = pool.surfaceAt(lip.x, lip.y) - (pose.y + hollow.spill);
       const room = hollow.capacity - hollow.water;
-      if (over <= 0 || !pool.holds(lip.x, lip.y) || room <= 1e-6) continue;
+      if (over <= 0 || room <= 1e-6) continue;
       const wanted = Math.min(room, POUR_IN * over ** 1.5 * dt);
-      const got = -pool.pour(lip.x, -wanted);
+      const got = -pool.pour(lip.x, lip.y, -wanted);
       hollow.water += got;
       hollow.pouring = got / dt;
       changed = true;
@@ -308,8 +303,8 @@ export class Weather {
   #float(shape, pool, push) {
     const lift = WATER_DENSITY * this.gravity * CELL ** 2;
     eachCell(shape, (rx, ry, x, y, owner) => {
-      const share = Math.min(1, (pool.surfaceAt(x) - y) / CELL + 0.5);
-      if (share > 0 && pool.holds(x, y)) push.force(rx, ry, -lift * share * pool.slopeAt(x), lift * share, owner);
+      const share = Math.min(1, (pool.surfaceAt(x, y) - y) / CELL + 0.5);
+      if (share > 0) push.force(rx, ry, -lift * share * pool.slopeAt(x, y), lift * share, owner);
     });
     if (push.lifted) this.#afloat.add(push.body.handle);
   }
@@ -371,10 +366,10 @@ export class Weather {
       const y = pose.y + ry;
       const [front, back] = sides[i];
       const v = push.speedAt(rx, ry);
-      const surface = pool?.holds(x, y) ? pool.surfaceAt(x) : -Infinity;
+      const surface = pool ? pool.surfaceAt(x, y) : -Infinity;
       const wet = surface > y;
       if (wet) {
-        const flowing = pool.speedAt(x);
+        const flowing = pool.speedAt(x, y);
         const into = (v.x - flowing) * nx + v.y * ny;
         const along = (v.x - flowing) * -ny + v.y * nx;
         const share = pushOn(into, front, back, WATER_FRONT, WATER_BACK);
@@ -384,7 +379,7 @@ export class Weather {
           push.drag(rx, ry, -ny, nx, c * WATER_RUB * (Math.abs(along) + 0.2), flowing, 0, facet.owner);
           push.drag(rx, ry, 0, 1, c * WATER_CALMS * Math.abs(ny), 0, 0, facet.owner);
         }
-        if (facet.wet === false && Math.abs(into) > SPLASH_SPEED) this.#splash(pool, x, surface, Math.abs(into), facet.length, shape);
+        if (facet.wet === false && Math.abs(into) > SPLASH_SPEED) this.#splash(pool, x, y, surface, Math.abs(into), facet.length, shape);
       } else if (air) {
         const wind = this.#windOn(x, y, nx, ny, across);
         const into = (v.x - wind.x) * nx + (v.y - wind.y) * ny;
@@ -417,13 +412,13 @@ export class Weather {
     return { x: ahead.x + nx * more, y: ahead.y + ny * more };
   }
 
-  #splash(pool, x, y, speed, length, { silhouette, object: { pose } }) {
-    pool.splash(x, speed * length * 2, 0.5);
+  #splash(pool, x, y, surface, speed, length, { silhouette, object: { pose } }) {
+    pool.splash(x, y, speed * length * 2, 0.5);
     // Drops fly up beside a hull, not inside it.
-    const near = silhouette.facets.map((facet) => toWorld(pose, facet.x, facet.y)).filter((p) => p.y < y + 0.6);
+    const near = silhouette.facets.map((facet) => toWorld(pose, facet.x, facet.y)).filter((p) => p.y < surface + 0.6);
     const left = Math.min(x, ...near.map((p) => p.x)) - 0.1;
     const right = Math.max(x, ...near.map((p) => p.x)) + 0.1;
-    this.#noteSplash(x - left < right - x ? left : right, y, speed, length);
+    this.#noteSplash(x - left < right - x ? left : right, surface, speed, length);
   }
 
   /** Splashes that happen in the same place are drawn as one. */

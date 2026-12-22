@@ -80,7 +80,7 @@ test('floating things come to rest instead of feeding the waves', () => {
   let fastest = 0;
   run(5, () => (fastest = Math.max(fastest, Math.hypot(loop.body.linvel().x, loop.body.linvel().y - 0))));
   assert.ok(fastest < 0.45, `still moves at ${fastest}`);
-  assert.ok(Math.max(...pool.surface) - pool.mean < 0.12, 'calm water');
+  assert.ok(pool.highest - pool.mean < 0.12, 'calm water');
 });
 
 test('an open boat floats, and fills up and sinks once it is tipped over', () => {
@@ -128,7 +128,7 @@ test('water is calm around a boat right after jumping in a replay', () => {
   run(8);
   weather.reset();
   let highest = -Infinity;
-  run(2, () => (highest = Math.max(highest, ...pool.surface)));
+  run(2, () => (highest = Math.max(highest, pool.highest)));
   assert.ok(highest - pool.mean < 0.2, `rises by ${highest - pool.mean}`);
 });
 
@@ -213,9 +213,9 @@ test('things without a body, as in a recording, still stir the water', () => {
     }]);
   }
   assert.ok(weather.splashes.length > 0, 'splashes');
-  assert.ok(Math.max(...weather.pools[0].surface) > 0.05, 'waves');
+  assert.ok(weather.pools[0].highest > 0.05, 'waves');
   weather.reset();
-  assert.ok(Math.max(...weather.pools[0].surface) < 1e-9, 'calm after a reset');
+  assert.ok(weather.pools[0].highest < 1e-9, 'calm after a reset');
 });
 
 /** Pour helium into every closed shape of a drawing, up to a share of its room. */

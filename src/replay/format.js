@@ -48,8 +48,8 @@
  *   water      [{ at, all, points, pools }]  drops of water. Either those that a watercolor stroke
  *              added, one entry for each such stroke in `paints`, or `all` there were at that
  *              moment, about once a second while water flows. Playback works out how it moves in
- *              between, and these keep it true. `pools` is how much water each of the level's
- *              pools held, in square centimetres, if some ran into a hole. Can be left out
+ *              between, and these keep it true. `pools` is how much water the level's
+ *              pools held, in square centimetres. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
