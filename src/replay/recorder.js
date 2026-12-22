@@ -88,6 +88,11 @@ export class Recorder {
     return run;
   }
 
+  /** The player died in one of the ways in src/deaths. a and b are in metres. */
+  markDeath(kind, a, b) {
+    this.#event(kind, cm(a), cm(b));
+  }
+
   /** Call after every physics step. */
   frame() {
     const run = this.#run;
@@ -107,6 +112,7 @@ export class Recorder {
       this.heard.add(event);
       this.#event(event.type, cm(event.speed ?? event.side ?? 0), cm(event.vx ?? 0));
     }
+    news ||= this.#game.state === 'hurt'; // the player is still while dying is shown
     news ||= run.events.at(-1)?.[0] === run.frames || row.some(([track, value]) => track.at(-1) !== value);
     this.quiet = news ? 0 : this.quiet + 1;
     if (this.quiet > WAIT) return;

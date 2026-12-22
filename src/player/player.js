@@ -1,4 +1,5 @@
 import { emit } from '../core/events.js';
+import { Deaths } from '../deaths/index.js';
 import { Animator } from './animator.js';
 import { Figure } from './figure.js';
 import { PlayerInput } from './input.js';
@@ -14,7 +15,7 @@ const DEPTH = 3; // drawn in front of the level and its crates
  * the last two steps. Animation runs on physics time, so it slows down with it.
  */
 export class Player {
-  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope }) {
+  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope, getSolids, isUnderWater }) {
     this.spawn = { ...spawn };
     this.bottom = bottom; // falling below this starts the player over
     this.input = input;
@@ -24,6 +25,7 @@ export class Player {
     this.puffs = new Puffs();
     this.scene = scene;
     scene.add(this.figure.mesh, this.puffs.mesh);
+    this.deaths = new Deaths({ scene, getSolids, isUnderWater });
 
     this.previous = { ...spawn };
     this.position = { ...spawn }; // body centre as drawn, for the camera
@@ -48,6 +50,22 @@ export class Player {
     this.previous = { ...this.spawn };
     Object.assign(this.position, this.spawn);
     this.stepOffset = 0;
+  }
+
+  /** Die in one of the ways in src/deaths. What it leaves behind stays on the page after they are back. */
+  die(kind, a = 0, b = 0) {
+    const { x, y } = this.motor.body.translation();
+    this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b });
+    this.motor.events = [];
+  }
+
+  /** Let time go by while the player is dead, in place of `fixedUpdate`. */
+  wait(dt) {
+    const { x, y } = this.motor.body.translation();
+    this.previous = { x, y };
+    this.stepOffset = 0;
+    this.clock += dt;
+    this.dt = dt;
   }
 
   /** Step up onto a line that was drawn through the player's feet. */
@@ -89,10 +107,12 @@ export class Player {
     this.trailPuffs(dt, feet);
 
     const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
+    this.shownPose = pose;
     this.figure.draw(pose, this.animator.turn, this.animator.time);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
+    this.deaths.update(dt);
   }
 
   groundAt(feet, x) {
@@ -135,6 +155,7 @@ export class Player {
     this.scene.remove(this.figure.mesh, this.puffs.mesh);
     this.figure.dispose();
     this.puffs.dispose();
+    this.deaths.clear();
     this.motor.world.removeRigidBody(this.motor.body);
   }
 }

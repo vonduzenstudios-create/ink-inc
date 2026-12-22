@@ -1,6 +1,6 @@
+import { DEATHS } from '../deaths/index.js';
 import { Animator } from '../player/animator.js';
 import { Player } from '../player/player.js';
-import { BODY } from '../player/tuning.js';
 import { EVENTS, FOOT_REACH, FRAME_RATE, unpackPose } from './format.js';
 
 const VELOCITY_SPAN = 2; // frames to each side, which evens out the rounding of saved places
@@ -23,8 +23,8 @@ class Puppet {
 
 /** The player in a replay: the same figure and animation, led by saved places. */
 export class Ghost extends Player {
-  constructor({ run, scene }) {
-    super({ scene, spawn: run.level.spawn, input: {}, motor: new Puppet() });
+  constructor({ run, scene, getSolids, isUnderWater }) {
+    super({ scene, getSolids, isUnderWater, spawn: run.level.spawn, input: {}, motor: new Puppet() });
     this.run = run;
     this.pose(0);
   }
@@ -41,7 +41,6 @@ export class Ghost extends Player {
     const moved = Math.hypot(player.x[next] - player.x[i], player.y[next] - player.y[i]) > FAR;
     const mix = (track) => (moved ? track[i] : track[i] + (track[next] - track[i]) * (at - i));
     const { motor } = this;
-    const { x, y } = motor.position;
     Object.assign(motor, unpackPose(player.pose[i]));
     motor.position = { x: mix(player.x) / 100, y: mix(player.y) / 100 };
     motor.ledge = { point: { x: motor.position.x + mix(player.ledgeX) / 100, y: motor.position.y + mix(player.ledgeY) / 100 } };
@@ -56,16 +55,17 @@ export class Ghost extends Player {
     motor.velocity = this.#velocityAt(i);
     this.ground = [mix(player.left) / 100, mix(player.right) / 100];
     this.previous = motor.position;
-    return { x, y };
   }
 
   /** Move on to a frame, `dt` seconds of game time after the last one. */
   advance(at, dt) {
     const wasGone = this.gone;
-    const from = this.pose(at);
+    this.pose(at);
     if (this.gone && !wasGone) {
-      this.puffs.burst(from.x, from.y - BODY.halfHeight + 0.5, 1.2);
-      this.puffs.burst(from.x, from.y - BODY.halfHeight + 1, 0.8);
+      // Runs from before there were several deaths don't say which one it was.
+      const { kind, a, b } = this.fate ?? { kind: 'burst' };
+      this.fate = null;
+      this.die(kind, a, b);
     }
     this.clock += dt;
     this.render(1);
@@ -76,6 +76,8 @@ export class Ghost extends Player {
     this.animator = new Animator();
     this.motor.events = [];
     this.puffs.items = [];
+    this.deaths.clear();
+    this.fate = null;
     this.pose(at);
     this.clock += 1e-3;
     this.render(1);
@@ -84,6 +86,10 @@ export class Ghost extends Player {
   /** Play something that happened, such as a landing. */
   handle(type, a, b) {
     const name = EVENTS[type];
+    if (name in DEATHS) {
+      this.fate = { kind: name, a: a / 100, b: b / 100 };
+      return;
+    }
     this.motor.events.push({ type: name, speed: a / 100, side: Math.sign(a), vx: b / 100 });
   }
 

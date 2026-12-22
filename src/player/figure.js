@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { INK as INK_HEX } from '../art/palette.js';
+import { ACCENT as ACCENT_HEX, INK as INK_HEX } from '../art/palette.js';
 import { BONES } from './poses.js';
 import { InkStrokes } from './inkStrokes.js';
 
 const INK = new THREE.Color(INK_HEX);
-const ACCENT = new THREE.Color(0xff5a36);
+const ACCENT = new THREE.Color(ACCENT_HEX);
 const PAPER = new THREE.Color(0xfffdf6);
 
 const BOLD = 0.11;
@@ -59,8 +59,14 @@ export class Figure {
     this.mesh = this.strokes.mesh;
   }
 
-  draw(pose, turn, time) {
+  /**
+   * `warp` moves every point, after turning, for a figure that is no longer in one piece.
+   * `ink(p)` is the share of its width that a line still has at a point.
+   */
+  draw(pose, turn, time, { warp = null, ink = null } = {}) {
     const { strokes } = this;
+    this.warp = warp ?? ((p) => p);
+    this.ink = ink;
     this.frame = Math.floor(time * BOIL_RATE);
     this.seed = 0;
     this.turn = Math.sign(turn || 1) * Math.max(Math.abs(turn), THINNEST);
@@ -112,9 +118,9 @@ export class Figure {
       const r = BONES.head * (1 + 0.018 * Math.sin(a * 2 + wobble) + 0.012 * Math.sin(a * 3 - wobble * 2));
       points.push({ x: x * this.turn + Math.cos(a) * r, y: y + Math.sin(a) * r });
     }
-    this.strokes.disc(x * this.turn, y, BONES.head, PAPER);
-    this.strokes.line(points, () => BOLD * 0.95, INK, true);
-    this.strokes.line(points, () => INNER, ACCENT, true);
+    if (!this.ink) this.strokes.fan(this.warp({ x: x * this.turn, y }), points.map(this.warp), PAPER);
+    this.line(points, () => BOLD * 0.95, INK, true);
+    this.line(points, () => INNER, ACCENT, true);
   }
 
   /** A dark line with the coloured one inside. Sizes scale the width at each end. */
@@ -123,8 +129,14 @@ export class Figure {
     const flipped = points.map((p) => ({ x: p.x * this.turn, y: p.y }));
     const thick = (t) =>
       (startSize + (endSize - startSize) * t) * (1 + 0.07 * Math.sin(t * 5 + noise(seed) * 6));
-    this.strokes.line(flipped, (t) => BOLD * thick(t), INK);
-    this.strokes.line(flipped, (t) => INNER * thick(t), ACCENT);
+    this.line(flipped, (t) => BOLD * thick(t), INK);
+    this.line(flipped, (t) => INNER * thick(t), ACCENT);
+  }
+
+  line(points, width, color, closed = false) {
+    const { ink } = this;
+    const share = (t) => ink(points[Math.round(t * (points.length - 1))]);
+    this.strokes.line(points.map(this.warp), ink ? (t) => width(t) * share(t) : width, color, closed);
   }
 
   dispose() {

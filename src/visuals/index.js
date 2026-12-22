@@ -36,6 +36,7 @@ export class Visuals {
     this.page = new PageTurn(view);
     this.cursor = new Cursor(view);
     on('land', (e) => this.#onLand(e));
+    on('splat', ({ x, y, size, color }) => this.#onSplat(x, y, size, color));
     on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
 
@@ -86,6 +87,11 @@ export class Visuals {
   reset() {
     this.splats.clear();
     this.knocks.clear();
+  }
+
+  #onSplat(x, y, size, color) {
+    if (size > 1) this.knocks.spread(x, y, 1);
+    this.splats.add(x, y, size, color);
   }
 
   #onLand({ x, y, speed }) {

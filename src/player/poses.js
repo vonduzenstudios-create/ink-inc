@@ -33,7 +33,7 @@ export function shoulder(pose) {
   };
 }
 
-function build({ hipX = 0, hipY = 0.8, lean = 0, bend = 0, nod = 0, near, far, nearArm, farArm }) {
+export function build({ hipX = 0, hipY = 0.8, lean = 0, bend = 0, nod = 0, near, far, nearArm, farArm }) {
   const pose = {
     hipX, hipY, lean, bend, nod,
     nearFootX: near[0], nearFootY: near[1], nearFootA: near[2] ?? 0,
