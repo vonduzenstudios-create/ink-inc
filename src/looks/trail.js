@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { InkStrokes } from '../player/inkStrokes.js';
 
@@ -106,7 +107,8 @@ export class Trail {
     const t = item.age / kind.life;
     if (t >= 1) return false;
     item.vx *= Math.exp(-dt * 2);
-    item.vy -= kind.fall * dt;
+    item.vx += page.down.value.x * kind.fall * dt;
+    item.vy += page.down.value.y * kind.fall * dt;
     item.x += item.vx * dt;
     item.y += item.vy * dt;
     item.angle += item.spin * dt;

@@ -1,3 +1,5 @@
+import { page } from '../art/page.js';
+
 const STEP = 1 / 120;
 const GRAVITY = 13;
 const AIR = 3.4; // share of its speed that still air takes per second, which is what makes it stream out behind
@@ -59,6 +61,7 @@ export class Cloth {
   #step(top) {
     this.age += STEP;
     const { world, gap } = this;
+    const down = page.down.value; // it hangs askew on a tipped page
     const keep = Math.exp(-AIR * STEP);
     world.forEach((p, i) => {
       if (!i) return;
@@ -67,8 +70,8 @@ export class Cloth {
       const speed = Math.min(1, Math.hypot(vx, vy) / STEP / 7);
       p.px = p.x;
       p.py = p.y;
-      p.x += vx;
-      p.y += vy + (Math.sin(this.age * 21 - i * 0.9) * FLUTTER * speed * (i / world.length) * 3 - GRAVITY) * STEP * STEP;
+      p.x += vx + down.x * GRAVITY * STEP * STEP;
+      p.y += vy + (Math.sin(this.age * 21 - i * 0.9) * FLUTTER * speed * (i / world.length) * 3 + down.y * GRAVITY) * STEP * STEP;
     });
     world[0].x = top.x;
     world[0].y = top.y;
