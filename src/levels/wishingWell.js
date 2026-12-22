@@ -9,7 +9,7 @@ const FAR = -2;
 /**
  * An apple floats at the bottom of a well. Once the water stands near the rim, the wind blows the
  * apple over it and down to the basket. There is too little paint water for that, so other things
- * have to push the water up. What runs over goes past the basket and into the drain, or the
+ * have to push the water up. With 6 units, pouring alone would do, so this stays scarce. What runs over goes past the basket and into the drain, or the
  * apple would float out again.
  */
 export const wishingWell = {
@@ -18,7 +18,8 @@ export const wishingWell = {
   hint: ['Whatever sinks in the well makes the water rise. An apple floats.', 'Drop two big circles in the well and fill them with ink, then pour in all of your water. The wind does the rest.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 28, y: FAR },
-  ink: { black: 68, watercolor: 5 },
+  ink: { black: 204, watercolor: 5 },
+  par: 73,
   brushes: ['pen', 'marker'],
   time: 200,
   bounds: { left: -2, right: 33, bottom: -8, top: 11 },

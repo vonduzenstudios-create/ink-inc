@@ -47,7 +47,6 @@ export class Playback {
     this.visuals = visuals;
     this.timeline = new Timeline(run);
     this.duration = this.timeline.duration;
-    this.capacity = Object.values(run.level.ink).reduce((a, b) => a + b, 0) * 1000;
     this.physics = createPhysics();
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
@@ -84,11 +83,10 @@ export class Playback {
     this.visuals.openPage(this.level, this.physics);
   }
 
-  /** Share of the ink that is left at this moment. */
-  get inkLeft() {
+  /** Thousandths of a unit of ink used up to this moment. */
+  get inkUsed() {
     const { stops } = this.timeline;
-    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
-    return Math.max(0, 1 - spent / this.capacity);
+    return stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
   }
 
   /** How far the page is tipped at this moment, in radians. */

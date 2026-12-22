@@ -24,7 +24,7 @@
   white-space: nowrap;
 }
 
-.replay .left {
+.replay .used {
   flex: none;
 }
 
@@ -81,7 +81,7 @@ body:has(.replay) .level-title p {
     flex-wrap: wrap;
   }
 
-  .replay .left {
+  .replay .used {
     margin-left: auto;
   }
 

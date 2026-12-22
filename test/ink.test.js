@@ -46,6 +46,19 @@ const run = (physics, seconds) => {
   for (let i = 0; i < seconds / DT; i++) physics.step(DT);
 };
 
+test('a supply without end never runs out, and leaves the others alone', () => {
+  const reserves = new Reserves({ black: Infinity, glue: 5 });
+  const pen = dip('black');
+  reserves.spend(pen, 1e6);
+  reserves.spendOnFill(pen, 1e6);
+  reserves.take(pen, 100);
+  reserves.refund(pen, 10);
+  reserves.take({ id: 'glue' }, 2);
+  assert.deepEqual([reserves.left.black, reserves.left.glue, reserves.share], [Infinity, 3, 1]);
+  assert.equal(reserves.metresLeft(pen), Infinity);
+  assert.ok(reserves.covers([{ ink: pen, cost: 1e9 }]) && !reserves.covers([{ ink: { id: 'glue' }, cost: 4 }]));
+});
+
 test('a line stays open and a loop closes', () => {
   assert.equal(shapeStroke([{ x: 0, y: 0 }, { x: 4, y: 0.5 }]).closed, false);
   assert.equal(shapeStroke(ellipse(0, 0, 1, 1)).closed, true);
