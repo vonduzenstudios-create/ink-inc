@@ -1,9 +1,11 @@
 import { balloonDay } from './balloonDay.js';
 import { boldStrokes } from './boldStrokes.js';
+import { bookFort } from './bookFort.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
 import { fieldTrip } from './fieldTrip.js';
+import { finalExam } from './finalExam.js';
 import { firstStroke } from './firstStroke.js';
 import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
@@ -18,6 +20,7 @@ import { secondDraft } from './secondDraft.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { windowSeat } from './windowSeat.js';
+import { wishingWell } from './wishingWell.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
@@ -30,10 +33,11 @@ export const chapters = [
   { name: 'Marker', levels: [boldStrokes, longDivision, windowSeat] },
   { name: 'Glue', levels: [craftTime, coffeeBreak] },
   { name: 'Fine tip', levels: [recess, swingSet, teachersApple] },
-  { name: 'Helium', levels: [balloonDay, fieldTrip] },
-  { name: 'Watercolor', levels: [paintWater, highTide] },
+  { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
+  { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
   { name: 'White-out', levels: [secondDraft, looseLeaf] },
   { name: 'Fire', levels: [burningPage] },
+  { name: 'Everything at once', levels: [finalExam] },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

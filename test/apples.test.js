@@ -5,6 +5,8 @@ import { checkRun } from '../server/check.js';
 import { appleIndexes } from '../src/core/goal.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
+import { bookFort } from '../src/levels/bookFort.js';
+import { levels } from '../src/levels/index.js';
 import { teachersApple } from '../src/levels/teachersApple.js';
 import { decode, encode } from '../src/replay/format.js';
 
@@ -80,4 +82,28 @@ test('the score server refuses a run that left with an apple outside the basket'
   assert.equal((await check(basket.x, basket.y + 0.6)).used, 0);
   await assert.rejects(() => check(9.8, -3.9), /basket/);
   await assert.rejects(() => check(basket.x + 2, basket.y + 0.6), /basket/);
+});
+
+test('an apple in a notch or a hole rests there, and none starts in a basket', () => {
+  for (const data of levels.filter(({ apples }) => apples)) {
+    const { physics, level, step } = build(data);
+    const apples = appleIndexes(data).map((i) => level.movers[i]);
+    step(180);
+    assert.ok(!level.exit.contains(level.exit), data.name);
+    for (const { body, home } of data.water ? [] : apples) {
+      const { x, y } = body.translation();
+      assert.ok(Math.hypot(x - home.x, y - home.y) < 0.15, `${data.name}: ${x}, ${y}`);
+    }
+    physics.dispose();
+  }
+});
+
+test('the stack of books stands still', () => {
+  const { physics, level, step } = build(bookFort);
+  step(300);
+  for (const { body, home } of level.movers) {
+    const { x, y } = body.translation();
+    assert.ok(Math.abs(x - home.x) < 0.03 && Math.abs(y - home.y) < 0.15, `${x - home.x}, ${y - home.y}`);
+  }
+  physics.dispose();
 });
