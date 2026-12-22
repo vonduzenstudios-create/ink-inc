@@ -67,7 +67,7 @@ export class Ground {
       built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
       for (const piece of loose) this.#drop(piece, part.color);
     }
-    this.#changed(boundsOf(brushArea(points, width)));
+    this.#changed(boundsOf([...brushArea(points, width), ...changes.flatMap(({ gone }) => gone)]));
   }
 
   /** Make a piece that came loose fall. */

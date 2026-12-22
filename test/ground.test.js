@@ -5,6 +5,7 @@ import { on } from '../src/core/events.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { containsPoint, signedArea } from '../src/ink/geometry.js';
+import { playground } from '../src/levels/playground.js';
 import { Player } from '../src/player/player.js';
 import { Weather } from '../src/weather/weather.js';
 
@@ -60,8 +61,9 @@ test('a crate falls into a hole under it', () => {
 });
 
 test('the player walks through a hole in a wall, and stops at one without', () => {
+  // The wall reaches past the top of the page, which holds up what is above the hole.
   const run = (holed) => {
-    const { physics, level, step } = build({ solids: [floor, { points: box(3, 0, 0.8, 6), color: 0 }] });
+    const { physics, level, step } = build({ solids: [floor, { points: box(3, 0, 0.8, 14), color: 0 }] });
     const { RAPIER, world } = physics;
     const input = { x: 1, up: false, down: false, jumpHeld: false, jumpPressed: false, upPressed: false };
     const player = new Player({ RAPIER, world, scene: new THREE.Scene(), spawn: page.spawn, input: { read: () => input } });
@@ -88,12 +90,74 @@ test('a hole inside the ground leaves one outline that goes around it', () => {
   assert.ok(signedArea(level.solids[0].points) > 0);
 });
 
-test('the rest of a wall stays on the page when a way through it is erased', () => {
-  const { level } = build({ solids: [floor, { points: box(6, 0, 1, 5), color: 0 }] });
-  level.ground.erase([{ x: 5.5, y: 1 }, { x: 7.5, y: 1 }], BRUSH);
+const across = (y) => [{ x: 5.5, y }, { x: 7.5, y }];
+
+test('the top of a wall that is cut through falls, and its foot stays', () => {
+  const { level, step } = build({ solids: [floor, { points: box(6, 0, 1, 5), color: 0 }] });
+  level.ground.erase(across(1), BRUSH);
+  assert.equal(level.movers.length, 1);
+  assert.ok(isSolid(level, 6.5, 0.3) && !isSolid(level, 6.5, 3));
+  const { body } = level.movers[0];
+  const { y } = body.translation();
+  step(120);
+  assert.ok(body.translation().y < y - 0.7, `${body.translation().y}`);
+});
+
+test('what still hangs on the edge of the page or on other ground stays', () => {
+  const { level } = build({ solids: [floor, { points: box(6, 0, 1, 14), color: 0 }, { points: box(7, 6, 3, 1), color: 0 }] });
+  level.ground.erase(across(1), BRUSH);
   assert.equal(level.movers.length, 0);
-  assert.equal(level.solids.length, 3);
-  assert.ok(isSolid(level, 6.5, 0.3) && isSolid(level, 6.5, 3));
+  assert.ok(isSolid(level, 6.5, 3) && isSolid(level, 9, 6.5));
+  // A second cut takes away what the wall hung on. The shelf beside it comes down too.
+  level.ground.erase(across(9), BRUSH);
+  assert.equal(level.movers.length, 2);
+  assert.ok(!isSolid(level, 6.5, 3) && !isSolid(level, 9, 6.5) && isSolid(level, 6.5, 11));
+});
+
+test('a wall that floats in its level keeps floating by the biggest piece', () => {
+  const { level } = build({ solids: [floor, { points: box(6, 2, 1, 6), color: 0 }] });
+  level.ground.erase([{ x: 5.5, y: 5 }, { x: 6.2, y: 5 }], BRUSH);
+  assert.equal(level.movers.length, 0);
+  level.ground.erase(across(4), BRUSH);
+  assert.equal(level.movers.length, 1);
+  assert.ok(!isSolid(level, 6.5, 2.5) && isSolid(level, 6.5, 7));
+});
+
+test('a hilltop falls when one cut goes in at the slope and out at the cliff', () => {
+  const { bounds, spawn, solids } = playground;
+  const { level, step } = build({ bounds, spawn, solids });
+  level.ground.erase([{ x: 7, y: 1.4 }, { x: 14.5, y: 1.4 }], BRUSH);
+  assert.equal(level.movers.length, 1);
+  assert.ok(!isSolid(level, 12.5, 2.5) && isSolid(level, 12.5, 0.5));
+  const { body } = level.movers[0];
+  const { y } = body.translation();
+  step(120);
+  assert.ok(body.translation().y < y - 0.6, `${body.translation().y}`);
+});
+
+test('a heavy piece that comes down on the player pushes them aside', () => {
+  for (const x of [5, 5.6, 6.5, 7.4, 8]) {
+    const { physics, level, step } = build({ solids: [floor, { points: box(5, 0, 3, 6), color: 0 }] });
+    const { RAPIER, world } = physics;
+    const input = { x: 0, up: false, down: false, jumpHeld: false, jumpPressed: false, upPressed: false };
+    const player = new Player({ RAPIER, world, scene: new THREE.Scene(), spawn: page.spawn, input: { read: () => input } });
+    for (const y of [0.35, 0.95, 1.55, 2]) level.ground.erase([{ x: 4.5, y }, { x: 8.5, y }], BRUSH);
+    const [{ body }] = level.movers;
+    player.body.setTranslation({ x, y: 0.85 }, true);
+    const walk = (seconds) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        player.fixedUpdate(DT);
+        step();
+      }
+    };
+    walk(2.5);
+    const at = player.body.translation();
+    assert.ok(body.mass() > 400 && !level.ground.holds(at) && at.y > 0.6, `${x}: ${at.x} ${at.y}`);
+    const from = at.x;
+    input.x = from < 6.5 ? -1 : 1;
+    walk(1);
+    assert.ok(Math.abs(player.body.translation().x - from) > 2, `${x}: stuck at ${from}`);
+  }
 });
 
 test('a block that is cut out of the ground comes loose', () => {
