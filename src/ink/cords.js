@@ -3,6 +3,7 @@ import { toLocal, toWorld } from './axle.js';
 import { pushes } from './band.js';
 import { moveBy } from './bend.js';
 import { Chain } from './chain.js';
+import { cutLine, erasedFrom, gapToBrush } from './cut.js';
 import { containsPoint, dist, pathLength, resample } from './geometry.js';
 import { CORD_CORES } from './inks.js';
 import { nearestOn, pieceAt } from './parts.js';
@@ -325,6 +326,46 @@ export class Cords {
     const lost = this.list.filter(({ chain }) => chain.nodes.some((p) => colliders.some((c) => c.containsPoint(p))));
     for (const cord of lost) this.remove(cord);
     return lost;
+  }
+
+  /** Square metres of these lines that correction fluid would erase with a brush (see cut.js). */
+  sizeUnder(brush) {
+    return this.list.reduce((sum, cord) => sum + erasedFrom(shapeOf(cord), brush), 0);
+  }
+
+  /**
+   * Cut lines where a brush covers them, and untie them from ink that it erases. Call it before the
+   * drawings are cut. The player stays on the piece that they hold.
+   * @param makeArt gives new artwork for a line of an ink
+   */
+  cut(brush, makeArt) {
+    for (const cord of [...this.list]) {
+      cord.ties = cord.ties.map((tie) => (tie?.stroke && gapToBrush(brush, this.placeOf(tie)) < brush.width / 2 ? null : tie));
+      for (const tie of cord.ties) if (tie?.stroke) tie.last = this.placeOf(tie);
+      const pieces = cutLine(shapeOf(cord), brush);
+      if (!pieces) continue;
+      const { nodes } = cord.chain;
+      const whole = pathLength(cord.points);
+      const grip = this.#getMotor()?.grip;
+      for (const { points, from, to } of pieces) {
+        const ties = [from > 0 ? null : cord.ties[0], to < whole - 1e-6 ? null : cord.ties[1]];
+        const piece = new Cord({ points, ink: cord.ink, art: makeArt(cord.ink), ties });
+        // The same share of its length, which was stretched if it was tight.
+        const start = (from / whole) * cord.length;
+        piece.chain.setLength(((to - from) / whole) * cord.length);
+        for (const node of piece.chain.nodes) {
+          const { vx, vy } = nodes.reduce((a, b) => (dist(b, node) < dist(a, node) ? b : a));
+          Object.assign(node, { vx, vy });
+        }
+        piece.art.tint(CORD_CORES.slack);
+        piece.art.setShape({ points: piece.points, closed: false });
+        this.list.push(piece);
+        if (grip?.cord !== cord || grip.s < start || grip.s > start + piece.length) continue;
+        grip.cord = piece;
+        grip.s -= start;
+      }
+      this.remove(cord);
+    }
   }
 
   /** One fixed step, after the player's and before the physics engine's. */
@@ -694,6 +735,8 @@ export class Cords {
     }
   }
 }
+
+const shapeOf = ({ points, ink }) => ({ points, closed: false, width: ink.width, solid: false });
 
 /** Count a push on a drawing as a load on the part that takes it, so that it bends and can snap. */
 function load(bend, block, body, at, impulse, dt) {

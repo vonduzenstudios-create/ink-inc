@@ -1,10 +1,14 @@
+import { brushOf, erasedFrom } from '../src/ink/cut.js';
+import { resample } from '../src/ink/geometry.js';
 import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
+import { placePart, toPoints } from '../src/replay/shapes.js';
 import { capacityOf, inkUsed } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
 const NEAR = 1.5; // metres from the start or the exit that still count as there
 const FASTEST = 1; // metres per frame. Falling or being launched is well below this.
+const UNSURE = 0.08; // metres that a drawing may have been from where a replay puts it
 const SLACK = 1.05; // replays round points, which can make a line seem a little longer
 
 /** Whether a run was made on this exact version of a level. Replays leave out the level's words. */
@@ -30,7 +34,8 @@ export function checkRun(run, level) {
   return { used, seconds: run.clock / 60 };
 }
 
-function checkInk({ lines, pours, paints = [] }, level) {
+function checkInk(run, level) {
+  const { lines, pours, paints = [] } = run;
   const brushes = brushesOf(level);
   const spent = Object.fromEntries(Object.keys(level.ink).map((id) => [id, 0]));
   for (const stroke of [...lines, ...pours]) {
@@ -53,25 +58,52 @@ function checkInk({ lines, pours, paints = [] }, level) {
     const least = ((lengthOf(points) * cost) / METRES_PER_UNIT) * 1000;
     demand(least <= spent * SLACK + 20, `a line that takes ${least} for ${spent}`);
   }
-  checkErased(paints, level);
+  checkErased(run, level);
   // Each stroke is rounded, so using up all of the ink can come out a little over.
   const spare = lines.length + pours.length + paints.length;
   for (const [id, sum] of Object.entries(spent)) demand(sum <= level.ink[id] * 1000 + spare, 'too much ink');
 }
 
-/** Correction fluid is paid for by the ground that it erases, so erase the same ground again. */
-function checkErased(paints, level) {
+/** Correction fluid is paid for by the ground and ink that it erases, so erase the same again. */
+function checkErased(run, level) {
+  const { paints = [] } = run;
   const { width, cost } = INKS.whiteout;
   const strokes = paints.filter(({ ink }) => ink === 'whiteout');
   if (!strokes.length) return;
   const terrain = new Terrain(level);
-  for (const { points: flat, width: brush, spent } of strokes) {
+  // Time can stand still between strokes. Then the replay only has the drawings from before them all.
+  const together = new Map();
+  for (const { at, points: flat, width: brush, spent } of strokes) {
     demand(brush === Math.round(width * 100), 'a wider brush');
-    const points = Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
+    const points = toPoints(flat);
     const least = terrain.sizeUnder(points, width) * cost * 1000;
     demand(least <= spent * SLACK + 20, `a hole that takes ${least} for ${spent}`);
     terrain.erase(points, width);
+    const sum = together.get(at) ?? { paths: [], least: 0, spent: 0 };
+    sum.paths.push(points);
+    sum.least += least;
+    sum.spent += spent;
+    together.set(at, sum);
   }
+  for (const [at, { paths, least, spent }] of together) {
+    const total = least + inkUnder(run, at, brushOf(paths, width - 2 * UNSURE)) * cost * 1000;
+    demand(total <= spent * SLACK + 20 * paths.length, `a cut that takes ${total} for ${spent}`);
+  }
+}
+
+/** Square metres of the drawings on a frame that are under a brush. Ropes are left out: they hardly count, and are saved less exactly. */
+function inkUnder({ bodies, pours }, at, brush) {
+  let sum = 0;
+  bodies.forEach((body, i) => {
+    if (at < body.from || at >= body.to) return;
+    body.parts.forEach((part, k) => {
+      const poured = pours.some((pour) => pour.body === i && pour.part === k && pour.at < at && !INKS[pour.ink].lift);
+      const solid = part.closed && (poured || (part.full > 0 && !INKS[part.fill]?.lift));
+      const points = placePart(body, k, at, (line) => resample(line, 0.12));
+      sum += erasedFrom({ points, closed: part.closed, width: part.width / 100, solid }, brush);
+    });
+  });
+  return sum;
 }
 
 /** The frame by which the player has surely begun: they have moved or used ink. */

@@ -54,9 +54,18 @@ These are only in the test area so far, `?playground`. A level gets the fine-tip
 
 ## Correction fluid
 
-Brush it over walls and ground to erase them. Letting go leaves a real hole. One unit erases one square metre, and brushing past the ground costs nothing. Whatever is no longer connected to the edge of the page or to permanent ground falls, so the top of a freestanding wall drops when it is cut through. A solid with `superglue: true` is stuck to the page, with glue showing around its edges: it can be cut, but no piece of it falls. Every wall that floats in the air needs that, and a test checks it. Fallen pieces can be cut further or erased, wherever they lie. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
+Brush it over walls, ground and your own drawings to erase them. Letting go leaves a real hole. One unit erases one square metre, and only what is really erased costs anything. Whatever is no longer connected to the edge of the page or to permanent ground falls, so the top of a freestanding wall drops when it is cut through. A solid with `superglue: true` is stuck to the page, with glue showing around its edges: it can be cut, but no piece of it falls. Every wall that floats in the air needs that, and a test checks it. Fallen pieces can be cut further or erased, wherever they lie. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
 
 A hole beside or under a pond fills up, and the surface of the pond drops by what ran in. Ponds and the holes they reach are one body of water: `src/weather/pool.js` lets it flow wherever the ground is open, also through tunnels and up shafts.
+
+It is the only way to erase ink, and the only way out of a shape that players drew around themselves (`src/ink/cut.js`):
+
+- A line, thin or thick, is cut where the brush covers its middle. Lines on top of each other each cost fluid. What nothing holds any more falls.
+- A hollow shape becomes an open line. Helium escapes, and water runs out. Closing the gap with the pen makes it a shape again.
+- A shape filled with ink is solid, so any piece can be cut out of it, also a hole in the middle. Every piece keeps its share of the ink, but no more can be poured in.
+- A wheel comes off its axle if the ink around the axle is gone. For a hollow wheel that is any cut through its rim. A filled one rolls on with a bite out of it.
+- Ropes and trampolines are cut too, and a cut trampoline goes slack. What is tied to erased ink comes loose.
+- Glue isn't erased. It goes on holding what is still on it.
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
@@ -81,7 +90,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
 - `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.

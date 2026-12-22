@@ -2,9 +2,10 @@ import { combineMass, containsPoint, dist, lineMass, pathLength, signedArea } fr
 
 /*
  * A drawing is made of parts, one for each stroke of the pen that joined it:
- * { points, closed, ink, art, fill, cage }. An open part is a chain of straight pieces, one
- * between each pair of points. A closed part is a single piece. It is a cage if something is
- * inside it, such as the player: then only its outline is solid, and only gas can fill it.
+ * { points, closed, ink, art, fill, cage }, and `rims` and `scribble` if it was cut out of a filled
+ * shape (see cut.js). An open part is a chain of straight pieces, one between each pair of points.
+ * A closed part is a single piece. It is a cage if something is inside it, such as the player:
+ * then only its outline is solid, and only gas can fill it.
  *
  * Welds hold parts together: { a, b, pairs, over }. Each pair [i, j] fixes point i of a to
  * point j of b. `over` means that a was drawn along b, rather than across or away from it.
@@ -12,16 +13,16 @@ import { combineMass, containsPoint, dist, lineMass, pathLength, signedArea } fr
 
 export const OVER_LENGTH = 0.5; // metres two lines run along each other before one counts as drawn over
 const OVER_GAP = 0.5; // a shaky line may stray this far along without starting a new contact
-const MIN_SCRAP = 0.2; // metres of line; shorter bits are lost when a line snaps
+export const MIN_SCRAP = 0.2; // metres of line; shorter bits are lost when a line snaps
 
 export const pieceCount = (part) => (part.closed ? 1 : part.points.length - 1);
 export const pieceAt = (part, point) => (part.closed ? 0 : Math.min(point, part.points.length - 2));
 
 /** Weight in kg, balance point and moment of inertia of one part. */
 export function partMass({ points, closed, ink, fill }) {
-  const outline = weigh(fill?.rim ?? lineMass(points, ink.width, closed), ink);
+  const rim = fill ? fill.rim : lineMass(points, ink.width, closed); // a piece cut out of the middle has none
   const inside = fill?.inside;
-  return inside ? combineMass([outline, weigh(inside, fill.ink)]) : outline;
+  return combineMass([...(rim ? [weigh(rim, ink)] : []), ...(inside ? [weigh(inside, fill.ink)] : [])]);
 }
 
 /** Weight in kg of a whole drawing, with the water in it. */
@@ -153,9 +154,13 @@ export function split(parts, welds, sideOf) {
     }
   }
 
-  // Parts that are still held together stay one drawing.
-  const groups = [...scraps.values()].flat().map(({ part }) => ({ parts: [part], welds: [] }));
-  for (const { a, b, pairs, over } of kept) {
+  return groupUp([...scraps.values()].flat().map(({ part }) => part), kept);
+}
+
+/** Sort parts into drawings: those that welds hold together, directly or through others, are one. */
+export function groupUp(parts, welds) {
+  const groups = parts.map((part) => ({ parts: [part], welds: [] }));
+  for (const { a, b, pairs, over } of welds) {
     const one = groups.find((g) => g.parts.includes(a));
     const two = groups.find((g) => g.parts.includes(b));
     one.welds.push({ a, b, pairs, over });

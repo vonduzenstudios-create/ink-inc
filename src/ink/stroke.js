@@ -82,6 +82,9 @@ export function createBody({ RAPIER, world }, parts, welds = []) {
 export function movePart(part, to) {
   part.points = part.points.map(to);
   part.fill?.move(to);
+  if (!part.rims) return;
+  part.rims = part.rims.map((rim) => rim.map(to));
+  part.scribble = { ...part.scribble, places: part.scribble.places.map(to) };
 }
 
 /** Update a drawing's weight and balance after ink was poured into it, or water got in. */

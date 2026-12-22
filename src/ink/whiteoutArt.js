@@ -3,8 +3,8 @@ import { lineGeometry } from '../art/lines.js';
 import { NOISE_GLSL, page } from '../art/page.js';
 
 const RIM = 0.05; // metres of thin, bluish fluid around the edge
-const ABOVE = 0.6; // over the ground and its lines while it is being brushed on
-const BELOW = -0.6; // behind the ground once that is erased, so it only shows in the hole
+const ABOVE = 2.5; // over the ground and all drawings, but under the player, while it is being brushed on
+const BELOW = -0.6; // behind the ground once that is erased, so there it only shows in the hole
 const DRY_TIME = 2.5; // seconds
 
 /** Correction fluid on the page: thick white with the streaks of a brush in it. */

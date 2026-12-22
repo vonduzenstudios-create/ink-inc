@@ -31,11 +31,15 @@
  *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
- *              A drawing that is added to or that snaps ends, and new bodies start in its place
- *                parts  [{ ink, brush, width, closed, points, blots, full, fill }]  relative to the body.
+ *              A drawing that is added to, that snaps or that is cut ends, and new bodies start in its place
+ *                parts  [{ ink, brush, width, closed, points, blots, full, fill, rims, scribble }]  relative to the body.
  *                       fill is the ink inside. Runs from before there were several have none.
  *                       full is how full it is, in thousandths. In runs from before ink spread
  *                       evenly it is left out, and blots are the round patches that were inked
+ *                       rims is only there for pieces that were cut out of a filled shape: a list of
+ *                       lines, like points, where the shape's outline is still there. scribble then says
+ *                       where the strokes of its ink go: the middle of the shape it came from, that
+ *                       one's first point, and how far it reached, as [x, y, x, y, reach]
  *                hubs   [x, y, ...]  axles
  *                bends  { part: tracks }  how a part is bent. Open: how far each of BEND_POINTS
  *                       places along it moved, as x, y, x, y, ... Closed: x, y, angle
@@ -110,7 +114,7 @@ export async function encode(run) {
       y: pack(y),
       angle: pack(angle),
       bends: mapValues(bends, (tracks) => tracks.map(pack)),
-      parts: parts.map((part) => ({ ...part, points: packPoints(part.points) })),
+      parts: parts.map((part) => ({ ...part, points: packPoints(part.points), ...(part.rims && { rims: part.rims.map(packPoints) }) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
     water: (run.water ?? []).map((drops) => ({ ...drops, points: packPoints(drops.points) })),
@@ -156,6 +160,12 @@ function readRun(run) {
   const ink = (o) => ({ ink: text(o.ink), brush: text(o.brush) });
   const full = (o) => (o.full === undefined ? {} : { full: whole(o.full, 0, 1000) });
 
+  const cut = ({ rims, scribble, closed }) => {
+    if (rims === undefined) return {};
+    check(closed && list(scribble, 5, 5), 'part');
+    return { rims: list(rims, 200).map((rim) => readPoints(rim, 1)), scribble: scribble.map((n) => whole(n)) };
+  };
+
   check(typeof run.share === 'number' && run.share >= 0 && run.share <= 1, 'share');
   const bodies = list(run.bodies, 1000).map((body) => {
     const from = frame(body.from);
@@ -163,7 +173,7 @@ function readRun(run) {
     const parts = list(body.parts, 200, 1).map((part) => {
       check(typeof part.closed === 'boolean', 'part');
       const points = readPoints(part.points, part.closed ? 3 : 2);
-      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3), ...full(part), fill: text(part.fill ?? part.ink) };
+      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3), ...full(part), fill: text(part.fill ?? part.ink), ...cut(part) };
     });
     check(isObject(body.bends), 'bends');
     const bends = Object.fromEntries(
