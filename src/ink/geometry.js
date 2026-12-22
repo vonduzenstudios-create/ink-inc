@@ -125,35 +125,36 @@ export function findLoop(points, spacing) {
   const length = (n - 1) * spacing;
   if (n < 8 || length < 0.8) return null;
   const tail = Math.floor(n * 0.2);
-  let loop = null;
+  const candidates = [];
 
-  // Ends that cross: cut at the crossing.
-  for (let i = 0; i < tail && !loop; i++) {
-    for (let j = n - 2; j >= n - 1 - tail && !loop; j--) {
+  // Ends that cross: cut at the crossing. Ends drawn over each other can cross several times.
+  for (let i = 0; i < tail; i++) {
+    for (let j = n - 2; j >= n - 1 - tail; j--) {
       const x = crossing(points[i], points[i + 1], points[j], points[j + 1]);
-      if (x) loop = [x, ...points.slice(i + 1, j + 1)];
+      if (x) candidates.push([x, ...points.slice(i + 1, j + 1)]);
     }
   }
+  candidates.sort((a, b) => b.length - a.length);
+
   // Ends that nearly touch: join the closest pair, preferring to trim less.
-  if (!loop) {
-    let best = Infinity;
-    for (let i = 0; i < tail; i++) {
-      for (let j = n - 1; j >= n - tail; j--) {
-        const d = dist(points[i], points[j]);
-        const score = d + 0.5 * spacing * (i + n - 1 - j);
-        if (d <= joinDistance(length) && score < best) {
-          best = score;
-          loop = points.slice(i, j + 1);
-        }
+  let best = Infinity;
+  let joined = null;
+  for (let i = 0; i < tail; i++) {
+    for (let j = n - 1; j >= n - tail; j--) {
+      const d = dist(points[i], points[j]);
+      const score = d + 0.5 * spacing * (i + n - 1 - j);
+      if (d <= joinDistance(length) && score < best) {
+        best = score;
+        joined = [i, j];
       }
     }
   }
-  if (!loop) return null;
+  if (joined) candidates.push(points.slice(joined[0], joined[1] + 1));
 
   // A line that doubles back on itself encloses next to nothing, so it stays a line.
-  const area = signedArea(loop);
-  if (Math.abs(area) < 0.04 * length || !isSimple(loop)) return null;
-  return area > 0 ? loop : loop.reverse();
+  const loop = candidates.find((c) => Math.abs(signedArea(c)) >= 0.04 * length && isSimple(c));
+  if (!loop) return null;
+  return signedArea(loop) > 0 ? loop : loop.reverse();
 }
 
 /** Convex hull, counter-clockwise. */

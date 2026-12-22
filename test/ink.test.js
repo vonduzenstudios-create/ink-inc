@@ -45,6 +45,19 @@ test('a line stays open and a loop closes', () => {
   assert.equal(shapeStroke(thereAndBack).closed, false, 'doubled line');
 });
 
+test('a circle whose ends are drawn over each other closes', () => {
+  for (let i = 0; i < 100; i++) {
+    const past = 1 + (i % 10) * 0.015;
+    const drift = Math.sin(i * 7) * 0.05;
+    const path = Array.from({ length: 80 }, (_, k) => {
+      const t = (k / 79) * past * Math.PI * 2;
+      const r = 1 + (drift * k) / 79 + 0.012 * Math.sin(k * 2.3 + i);
+      return { x: Math.cos(t) * r, y: Math.sin(t) * r };
+    });
+    assert.equal(shapeStroke(path).closed, true, `circle ${i}`);
+  }
+});
+
 test('ends that cross are trimmed back to a clean loop', () => {
   const path = [{ x: 0.1, y: -0.2 }, { x: 0.1, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 0 }, { x: -0.1, y: 0 }];
   const { closed, points } = shapeStroke(path);
