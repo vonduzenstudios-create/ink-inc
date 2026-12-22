@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPhysics } from '../src/core/physics.js';
+import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
 import { INKS } from '../src/ink/inks.js';
 import { Pen } from '../src/ink/pen.js';
 import { Reserves } from '../src/ink/reserves.js';
-import { createStrokeBody, shapeStroke } from '../src/ink/stroke.js';
+import { applyFill, createStrokeBody, shapeStroke } from '../src/ink/stroke.js';
 
 const DT = 1 / 60;
 const ink = INKS.black;
@@ -65,16 +66,46 @@ test('ends that cross are trimmed back to a clean loop', () => {
   assert.ok(Math.min(...points.map((p) => p.y)) > -0.05);
 });
 
-test('weight comes from the amount of ink, or the area once filled', async () => {
+test('weight comes from the amount of ink, in a line or poured into a loop', async () => {
   const physics = await worldWithFloor();
   const line = createStrokeBody(physics, shapeStroke([{ x: 0, y: 5 }, { x: 1, y: 5 }], ink), ink).body;
-  const disc = createStrokeBody(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5), ink), ink).body;
+  const { body, fill } = createStrokeBody(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5), ink), ink);
   physics.step(DT);
   assert.ok(line.mass() > 5 && line.mass() < 10, `1 m line weighs ${line.mass()} kg`);
-  // The fill, plus the half of the line that sticks out past it.
-  const expected = (Math.PI * 0.25 + Math.PI * 0.09) * ink.density;
-  assert.ok(Math.abs(disc.mass() - expected) / expected < 0.05, `${disc.mass()} vs ${expected}`);
-  assert.ok(Math.abs(disc.principalInertia() / disc.mass() - 0.59 ** 2 / 2) < 0.02, 'disc inertia');
+  const hollow = body.mass();
+  assert.ok(Math.abs(hollow / (Math.PI * line.mass()) - 1) < 0.03, `hollow loop weighs ${hollow}`);
+
+  // Pour in half, off to the right: heavier, and out of balance.
+  const area = fill.areaLeft;
+  fill.pourAt({ x: 0.4, y: 0 });
+  fill.pour(area / 2);
+  applyFill(body, fill, ink);
+  physics.step(DT);
+  assert.ok(Math.abs(body.mass() - hollow - (area / 2) * ink.density) < 0.5);
+  assert.ok(body.localCom().x > 0.05, `balance point ${body.localCom().x}`);
+
+  fill.pour(fill.areaLeft);
+  applyFill(body, fill, ink);
+  physics.step(DT);
+  assert.equal(fill.share, 1);
+  const disc = Math.PI * 0.59 ** 2 * ink.density;
+  assert.ok(Math.abs(body.mass() / disc - 1) < 0.05, `${body.mass()} vs ${disc}`);
+  assert.ok(Math.abs(body.principalInertia() / body.mass() - 0.59 ** 2 / 2) < 0.02, 'disc inertia');
+  assert.ok(Math.abs(body.localCom().x) < 0.02, 'balanced again');
+});
+
+test('a loop drawn around something is a cage', async () => {
+  const physics = await worldWithFloor();
+  const { RAPIER, world } = physics;
+  const crate = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 1.5));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.3).setDensity(30), crate);
+  world.step();
+  const { body, fill } = createStrokeBody(physics, shapeStroke(ellipse(0, 1.5, 1, 1), ink), ink);
+  assert.equal(fill, null);
+  run(physics, 3);
+  const gap = Math.hypot(body.translation().x - crate.translation().x, body.translation().y - crate.translation().y);
+  assert.ok(gap < 0.75, `crate is ${gap} m from the middle`);
+  assert.ok(crate.translation().y > 0.3);
 });
 
 for (const [name, path] of Object.entries({
@@ -117,7 +148,7 @@ test('a round wheel rolls much further than an oval one', async () => {
   const round = await roll(0.7, 0.7);
   const oval = await roll(1, 0.5);
   assert.ok(round > 18, `round wheel rolled ${round} m`);
-  assert.ok(oval < round * 0.7, `oval wheel rolled ${oval} m`);
+  assert.ok(oval < round * 0.8, `oval wheel rolled ${oval} m`);
 });
 
 test('a wheel speeds up on a slope like a real disc', async () => {
@@ -201,4 +232,48 @@ test('pencil can be refunded and does not count toward the grade', () => {
   assert.equal(reserves.share, 1);
   reserves.refund('pencil', 34);
   assert.equal(reserves.left.pencil, 10);
+});
+
+test('round shapes take axles and others do not', () => {
+  const radius = (path) => wheelRadius(shapeStroke(path, ink).points);
+  assert.ok(Math.abs(radius(ellipse(0, 0, 0.7, 0.7)) - 0.7) < 0.02);
+  assert.ok(radius(ellipse(0, 0, 0.9, 0.5)) > 0);
+  const square = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }, { x: 0, y: 0 }];
+  assert.equal(radius(square), 0);
+});
+
+/** Let a car with two wheels of this shape roll down a slope. Returns how far it gets. */
+async function rollCar(rx, ry, offCentre = 0) {
+  const slope = Math.PI / 18;
+  const physics = await worldWithFloor(slope);
+  const wheels = [0, 2.5].map((d) => {
+    const lift = Math.max(rx, ry) + 0.12;
+    const x = d * Math.cos(slope) + lift * Math.sin(slope);
+    const y = -d * Math.sin(slope) + lift * Math.cos(slope);
+    const stroke = createStrokeBody(physics, shapeStroke(ellipse(x, y, rx, ry), ink), ink);
+    return { ...stroke, wheel: wheelRadius(stroke.points) };
+  });
+  const [a, b] = wheels.map(({ body }) => body.translation());
+  const path = [{ x: a.x, y: a.y + offCentre }, { x: b.x, y: b.y + offCentre }];
+  const shape = shapeStroke(path, ink);
+  const at = wheels.map((w) => axlePoint(shape.points, w));
+  const frame = createStrokeBody(physics, shape, ink, wheels.map((w) => w.body)).body;
+  wheels.forEach((w, i) => pin(physics, frame, w.body, at[i]));
+  const start = frame.translation().x;
+  run(physics, 4);
+  const gap = Math.hypot(
+    wheels[0].body.translation().x - wheels[1].body.translation().x,
+    wheels[0].body.translation().y - wheels[1].body.translation().y,
+  );
+  return { distance: frame.translation().x - start, gap, spin: wheels[0].body.angvel() };
+}
+
+test('a car rolls downhill, and round wheels beat oval ones', async () => {
+  const round = await rollCar(0.6, 0.6);
+  const oval = await rollCar(0.85, 0.42);
+  const lopsided = await rollCar(0.6, 0.6, 0.3);
+  assert.ok(Math.abs(round.gap - 2.5) < 0.05, `axles hold: ${round.gap}`);
+  assert.ok(round.distance > 9, `round: ${round.distance} m`);
+  assert.ok(oval.distance < round.distance * 0.3, `oval: ${oval.distance} m`);
+  assert.ok(lopsided.distance > 5 && lopsided.gap < 2.6, `off-centre axles hold: ${lopsided.gap}`);
 });

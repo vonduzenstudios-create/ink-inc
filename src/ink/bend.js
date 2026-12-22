@@ -30,6 +30,9 @@ export class Bend {
     this.fx = new Float64Array(n);
     this.fy = new Float64Array(n);
 
+    this.axles = []; // points where wheels hold the line up
+    this.weight = body.mass() * Math.hypot(world.gravity.x, world.gravity.y);
+
     this.colliders = [];
     this.lengths = [];
     for (let i = 0; i < n - 1; i++) {
@@ -59,6 +62,7 @@ export class Bend {
     this.points.forEach((p, i) => Object.assign(this.before[i], p));
     if (this.body.isSleeping()) return { changed: false, snapAt: -1 };
     this.#readForces(dt);
+    this.#addAxleForces();
     this.#updateMoments(dt);
 
     let worst = 0;
@@ -123,6 +127,40 @@ export class Bend {
         });
       });
     });
+  }
+
+  /**
+   * The engine doesn't report the forces in joints. Work out what the axles must carry
+   * to hold up the line and whatever rests on it, as if it were standing still.
+   */
+  #addAxleForces() {
+    if (!this.axles.length) return;
+    const angle = this.body.rotation();
+    const up = { x: Math.sin(angle), y: Math.cos(angle) };
+    const along = (p) => p.x * up.y - p.y * up.x; // horizontal distance from the centre
+    let load = this.weight;
+    let turning = 0;
+    this.points.forEach((p, i) => {
+      const lift = this.fx[i] * up.x + this.fy[i] * up.y;
+      load -= lift;
+      turning -= lift * along(p);
+    });
+    const [a, b] = [this.axles[0], this.axles.at(-1)];
+    const gap = along(b) - along(a);
+    const onB = Math.abs(gap) < 0.1 ? 0 : (turning - load * along(a)) / gap;
+    for (const [axle, force] of [[a, load - onB], [b, onB]]) {
+      const i = this.#nearest(axle);
+      this.fx[i] += force * up.x;
+      this.fy[i] += force * up.y;
+    }
+  }
+
+  #nearest(p) {
+    let best = 0;
+    this.points.forEach((q, i) => {
+      if (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(this.points[best].x - p.x, this.points[best].y - p.y)) best = i;
+    });
+    return best;
   }
 
   /** Bending moment at each point, from the contacts and the line's own inertia. */

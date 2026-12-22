@@ -1,20 +1,19 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { Bend } from './bend.js';
 import {
-  combineMass,
   convexHull,
   dist,
   dropFlatCorners,
   findLoop,
   isNearlyConvex,
   lineMass,
-  polygonMass,
   refineLoop,
   resample,
   signedArea,
   simplify,
   smooth,
 } from './geometry.js';
+import { Fill } from './fill.js';
 import { LINE_WIDTH } from './inks.js';
 
 const SPACING = 0.06;
@@ -36,13 +35,14 @@ export function shapeStroke(raw, ink) {
   return { closed: true, points: smooth(resample(loop, SPACING, true), 2, true) };
 }
 
-/** Make a dynamic body for a shape. Returns the body, the points around its centre, and how it bends. */
-export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
+/**
+ * Make a dynamic body for a shape. Returns the body and the points around its
+ * centre, with a Bend if the ink is bendy, or a Fill if the shape is closed and can hold ink.
+ * `pinned` lists bodies that the shape is about to be pinned to, which may overlap it.
+ */
+export function createStrokeBody({ RAPIER, world }, { points, closed }, ink, pinned = []) {
   if (ink.bendy) points = resample(points, BENDY_SPACING);
-  // Closed shapes are solid. The rim is partly inside the fill, so count half of it.
-  const mass = closed
-    ? combineMass([polygonMass(points), lineMass(points, RADIUS, true)])
-    : lineMass(points, LINE_WIDTH);
+  const mass = lineMass(points, LINE_WIDTH, closed);
   const local = points.map((p) => ({ x: p.x - mass.centre.x, y: p.y - mass.centre.y }));
 
   const body = world.createRigidBody(
@@ -52,21 +52,49 @@ export function createStrokeBody({ RAPIER, world }, { points, closed }, ink) {
       .setAngularDamping(0.05)
       .setCcdEnabled(true),
   );
-  if (ink.bendy) return { body, points: local, closed, bend: new Bend({ RAPIER, world }, body, local, ink) };
-  for (const desc of colliderShapes(RAPIER, local, closed)) {
+  if (ink.bendy) return { body, points: local, closed, fill: null, bend: new Bend({ RAPIER, world }, body, local, ink) };
+
+  // A loop drawn around something is a cage: only its outline is solid. An empty loop is
+  // solid all through, which looks the same from outside and rolls more smoothly.
+  const cage = closed && holdsSomething({ RAPIER, world }, points, pinned);
+  for (const desc of colliderShapes(RAPIER, local, closed, cage)) {
     // The mass is set on the body, because overlapping pieces would be counted twice.
     desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution);
     world.createCollider(desc, body);
   }
-  return { body, points: local, closed, bend: null };
+  return { body, points: local, closed, bend: null, fill: closed && !cage ? new Fill(local) : null };
 }
 
-function colliderShapes(RAPIER, points, closed) {
+/** Update a body's weight and balance after ink was poured into it. */
+export function applyFill(body, fill, ink) {
+  const { area, centre, inertia } = fill.mass;
+  body.setAdditionalMassProperties(area * ink.density, centre, inertia * ink.density, true);
+}
+
+function holdsSomething({ RAPIER, world }, points, pinned) {
+  const ignored = new Set(pinned.map((body) => body.handle));
+  const counts = (collider) => !ignored.has(collider.parent()?.handle);
+  const none = undefined;
+  return triangles(points).some(([a, b, c]) => {
+    const triangle = new RAPIER.Triangle(a, b, c);
+    return world.intersectionWithShape({ x: 0, y: 0 }, 0, triangle, none, none, none, none, counts) !== null;
+  });
+}
+
+/** Split a closed outline into triangles, without slivers that have no area. */
+function triangles(points) {
+  const corners = points.map((p) => new Vector2(p.x, p.y));
+  return ShapeUtils.triangulateShape(corners, [])
+    .map((triangle) => triangle.map((i) => points[i]))
+    .filter((triangle) => Math.abs(signedArea(triangle)) > 1e-4);
+}
+
+function colliderShapes(RAPIER, points, closed, cage) {
   const flat = (list) => new Float32Array(list.flatMap((p) => [p.x, p.y]));
 
   // One smooth piece, so a round wheel rolls without bumping over seams. It needs far more
   // corners than the eye can see: every flat side costs a rolling wheel some speed.
-  if (closed && isNearlyConvex(points, 0.02)) {
+  if (closed && !cage && isNearlyConvex(points, 0.02)) {
     const hull = dropFlatCorners(convexHull(refineLoop(points, 3)), MIN_TURN);
     return [RAPIER.ColliderDesc.roundConvexPolyline(flat(hull), RADIUS)];
   }
@@ -82,13 +110,9 @@ function colliderShapes(RAPIER, points, closed) {
         .setRotation(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2),
     );
   }
-  if (closed) {
-    const corners = outline.map((p) => new Vector2(p.x, p.y));
-    for (const triangle of ShapeUtils.triangulateShape(corners, [])) {
-      const [a, b, c] = triangle.map((i) => outline[i]);
-      // Rapier can't use slivers with no area. The rim covers them anyway.
-      if (Math.abs(signedArea([a, b, c])) > 1e-4) shapes.push(RAPIER.ColliderDesc.triangle(a, b, c));
-    }
+  if (closed && !cage) {
+    // The rim covers any slivers this leaves out.
+    for (const [a, b, c] of triangles(outline)) shapes.push(RAPIER.ColliderDesc.triangle(a, b, c));
   }
   return shapes;
 }
