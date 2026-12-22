@@ -11,6 +11,7 @@ import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
 import { GlueTrack } from './glueTrack.js';
 import { PAINT_ART } from './paintArt.js';
+import { FilingsArt } from '../ink/filingsArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
 import { toPoints } from './shapes.js';
@@ -63,6 +64,7 @@ export class Playback {
       getSolids: () => this.level.solids,
       isUnderWater: (at) => this.weather?.isUnderWater(at) ?? false,
     });
+    this.filings = new FilingsArt(this.#root);
     this.bits = new Bits(this.#root);
     this.pen = penArt();
     this.pen.rotation.z = -0.62;
@@ -118,6 +120,7 @@ export class Playback {
     this.#showCords(frame);
     this.#showPaints(frame, jumped ? Infinity : dt);
     this.#showLines(frame, stop);
+    this.filings.show([...[...this.#bodies.values()].filter(({ group }) => group.visible), ...this.#lines.values()].flatMap(({ spots }) => spots));
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
     this.#showWeather(frame, gameDt, jumped);
@@ -132,6 +135,7 @@ export class Playback {
     this.loop.targetTimeScale = 1;
     for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values(), this.#glue]) art.dispose();
     this.bits.clear();
+    this.filings.dispose();
     this.ghost.dispose();
     this.weatherArt?.dispose();
     this.level.dispose();

@@ -18,6 +18,8 @@ const MARGIN = 100; // metres around the page
  * `superglue: true` is stuck to the page itself: it can be erased, but no piece of it ever falls.
  * Every solid that a level lets float in the air needs that.
  *
+ * Magnets stick to a solid with `steel: true`, and to any piece of it.
+ *
  * Some parts can't be erased: solids with `permanent: true`, the boxes in the level's `permanent`
  * list ({ x, y, w, h }), everything outside its bounds, and what the start, the exit, seesaws and
  * thorns stand on.
@@ -30,9 +32,9 @@ export class Terrain {
   #kept = null; // the area that can't be erased, or null if nothing can be
 
   constructor(level) {
-    this.parts = level.solids.map(({ points, color, permanent = false, superglue = false }) => {
+    this.parts = level.solids.map(({ points, color, permanent = false, superglue = false, steel = false }) => {
       const whole = areaFrom(points);
-      return { points, color, permanent, superglue, whole, box: boundsOf(whole), pieces: [whole] };
+      return { points, color, permanent, superglue, steel, whole, box: boundsOf(whole), pieces: [whole] };
     });
     if (!level.ink.whiteout) return;
     const marked = [...(level.permanent ?? []), ...neededBoxes(level)].reduce((area, box) => unite(area, boxArea(box)), []);
