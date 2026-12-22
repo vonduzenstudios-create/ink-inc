@@ -164,7 +164,8 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool, or something like fire. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
-- A level's `hint` is one text, or a list of two: the second one takes over after a minute in the level, for whoever is stuck. Keep each under two lines of the toolbar.
+- A level's `hint` is one text, or a list of two: the second one takes over after a minute in the level, for whoever is stuck. Keep each under two lines of the toolbar. Name things by what the player sees, such as "the purple post".
+- `notes` are arrows that the teacher drew on the page in red pencil, each `{ from, to }`. They show an idea, change nothing in the level, and are left out of replays.
 - A level can have `apples: [{ x, y, r }]` and a `basket: { x, y, w, h }`, with (x, y) the middle of the basket's floor. The exit is then locked until every apple lies in the basket, which the score server checks too (`src/core/goal.js`). `blocks: [{ x, y, w, h, density, color }]` are heavy boxes that can move.
 
 ## Top 100 boards

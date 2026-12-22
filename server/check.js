@@ -13,7 +13,7 @@ const UNSURE = 0.08; // metres that a drawing may have been from where a replay 
 const SLACK = 1.05; // replays round points, which can make a line seem a little longer
 
 /** Whether a run was made on this exact version of a level. Replays leave out the level's words. */
-export function isOn(run, { name, hint, ...level }) {
+export function isOn(run, { name, hint, notes, ...level }) {
   return JSON.stringify(run.level) === JSON.stringify(level);
 }
 

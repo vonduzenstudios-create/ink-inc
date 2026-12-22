@@ -5,21 +5,21 @@ const HILL = { from: 14, to: 16, top: 1.8 };
 const DIP = { left: 19.5, right: 25.7, bottom: -2.1 }; // the basket stands in here, up to its rim
 const WALL = { left: 30, right: 32.6, top: 4.8 };
 const NOTCH = { left: 30.5, right: 32.1, bottom: 3.8 };
-const BOARD = { x: 18.9, y: 4.2, w: 0.7, h: 6 };
+const POST = { x: 18.9, y: 4.2, w: 0.7, h: 6 };
 const CELL = { x: 10.6, y: 7.6, size: 2.4, thick: 0.45 };
 
 const box = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 
 /**
  * Three apples, each in trouble of its own: one in a hole, one locked up over a hill that rolls it
- * into the same hole, and one sunk into the top of a wall that the player has to get over too. The board
+ * into the same hole, and one sunk into the top of a wall that the player has to get over too. The post
  * is something to pull them to: on its left they fall on the slope down to the basket, and on its
  * right straight in. Every tool so far is there, with little of each.
  */
 export const finalExam = {
   id: 'final-exam',
   name: 'Final Exam',
-  hint: ['Three apples, and nothing you have not done before. Show your work.', 'White-out opens the box: stand below it to catch the apple. Tight lines to the long board pull the others out.'],
+  hint: ['Three apples, and nothing you have not done before. Show your work.', 'White-out opens the purple box: stand below it to catch the apple. Tight lines to the purple post pull the others out.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 37, y: 0 },
   ink: { black: 50, glue: 8, helium: 8, watercolor: 5, whiteout: 3 },
@@ -59,7 +59,7 @@ export const finalExam = {
         { x: -8, y: 21 },
       ],
     },
-    { color: STONE, superglue: true, points: box(BOARD.x, BOARD.y, BOARD.w, BOARD.h) },
+    { color: STONE, superglue: true, points: box(POST.x, POST.y, POST.w, POST.h) },
     ...[
       box(CELL.x, CELL.y, CELL.size, CELL.thick),
       box(CELL.x, CELL.y + CELL.size - CELL.thick, CELL.size, CELL.thick),

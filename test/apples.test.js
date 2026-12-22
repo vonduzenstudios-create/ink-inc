@@ -68,7 +68,7 @@ test('apples come after everything else that a level can move, as the score serv
 
 test('the score server refuses a run that left with an apple outside the basket', async () => {
   const frames = 600;
-  const { name, hint, ...level } = teachersApple;
+  const { name, hint, notes, ...level } = teachersApple;
   const { spawn, exit } = teachersApple;
   const still = Array(frames).fill(0);
   const track = (from, to) => still.map((_, i) => Math.round((from + ((to - from) * i) / (frames - 1)) * 100));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { outlinedShape } from '../art/lines.js';
+import { teacherNote } from '../art/teacherNotes.js';
 import { makeApple } from './apple.js';
 import { Basket } from './basket.js';
 import { makeBlock } from './block.js';
@@ -53,6 +54,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   if (basket) root.add(basket.group);
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
+  for (const note of data.notes ?? []) root.add(teacherNote(note));
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);

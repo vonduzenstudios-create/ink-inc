@@ -32,7 +32,7 @@ export class Recorder {
 
   /** Forget the last run and start a new one. Call it when the level is in place. */
   start(level) {
-    const { name, hint, ...rest } = level;
+    const { name, hint, notes, ...rest } = level;
     this.#run = {
       v: VERSION,
       level: rest,

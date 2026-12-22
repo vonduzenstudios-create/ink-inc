@@ -24,10 +24,10 @@ export class Pen {
     return !this.world.intersectionWithShape(p, 0, this.ball, ...NO_FILTER, blocks);
   }
 
-  /** The nearest free spot to where the player clicked, or null if it is deep inside something. */
-  findStart(p, blocks) {
+  /** The nearest free spot to where the player clicked, or null if it is deeper than `reach` inside something. */
+  findStart(p, blocks, reach = 0.5) {
     if (this.#isFree(p, blocks)) return p;
-    for (let r = 0.05; r <= 0.5; r += 0.05) {
+    for (let r = 0.05; r <= reach; r += 0.05) {
       for (let i = 0; i < 24; i++) {
         const t = Math.PI / 2 + (i / 24) * Math.PI * 2;
         const q = { x: p.x + Math.cos(t) * r, y: p.y + Math.sin(t) * r };
