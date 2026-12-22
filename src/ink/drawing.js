@@ -11,7 +11,7 @@ import { Eraser, ERASER_WIDTH } from './eraser.js';
 import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
-import { BRUSHES, dip, INKS, PENCIL, penInk } from './inks.js';
+import { BRUSHES, dip, INKS, PENCIL, penInk, toolOf } from './inks.js';
 import { FilingsArt } from './filingsArt.js';
 import { Magnets } from './magnets.js';
 import { drawsLines, isPlanner, keyOf, MouseTools, toolsOf } from './mouseTools.js';
@@ -74,7 +74,8 @@ export class Drawing {
   #selected; // the tool in use, or else the one on the left button: a brush, an ink, 'pencil', 'eraser' or 'bucket'
   #button = 0; // the mouse button that was pressed last
   #rounds = new WeakMap(); // the wheels that sketched shapes would become
-  #ink; // the ink on the pen that was held last, which sketches are priced in
+  #ink; // the ink on the pen that was held last, or that the pencil in hand sketches for
+  #lead; // the pen that the pencil sketches for. Each sketch keeps the one it was drawn for
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch, which may still become a line
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
@@ -142,10 +143,12 @@ export class Drawing {
     const { left, right } = this.#mouse.held;
     this.#selected = left;
     const pen = [left, right].find(drawsLines);
-    if (pen) this.#dip(pen);
+    if (pen) this.#ink = penInk(pen);
+    this.#lead = toolOf(this.#ink);
     this.hud = new InkHud({
       reserves: this.reserves, tools: this.#ids, bar, stage: view.stage,
       onPick: (id, button) => this.#pick(id, button),
+      onLead: (id) => this.sketchFor(id),
       onInkAll: () => this.inkAll(),
     });
     this.joinRing = this.#makeJoinRing();
@@ -157,8 +160,8 @@ export class Drawing {
 
   #reportTool() {
     const tool = this.#selected;
-    const widths = { pencil: SKETCH_WIDTH, eraser: ERASER_WIDTH, bucket: 0 };
-    this.onSelect({ tool, width: widths[tool] ?? (this.#tool ? INKS[tool].width : this.#ink.width) });
+    const widths = { eraser: ERASER_WIDTH, bucket: 0 };
+    this.onSelect({ tool, width: widths[tool] ?? (this.#tool ? INKS[tool].width : this.#ink.width), lead: tool === 'pencil' ? this.#lead : null });
   }
 
   /** Have the tool of a mouse button in hand. */
@@ -166,7 +169,7 @@ export class Drawing {
     const id = this.#mouse.held[button];
     if (id === this.#selected) return;
     this.#selected = id;
-    if (drawsLines(id)) this.#dip(id);
+    this.#dip();
     this.#reportTool();
   }
 
@@ -190,7 +193,7 @@ export class Drawing {
    * world. Sketches that turn into ink have a `speed` in metres per second instead.
    */
   get atWork() {
-    if (this.#inking) return { tool: this.#ink.brush, at: null, speed: INKING_SPEED };
+    if (this.#inking) return { tool: this.#inking.jobs[0].line.ink.brush, at: null, speed: INKING_SPEED };
     if (this.#line) return { tool: this.#selected, at: this.#line.points.at(-1) };
     if (this.#using || this.#pouring) return { tool: this.#selected, at: this.#view.screenToWorld(this.#cursor.x, this.#cursor.y) };
     return null;
@@ -201,8 +204,7 @@ export class Drawing {
     if (this.drawing || !this.#ids.includes(id)) return;
     this.#mouse.pick(id, button);
     this.#take('left');
-    // With no pen on the left button, sketches are priced for the one that was picked last.
-    if (drawsLines(id) && !drawsLines(this.#selected)) this.#dip(id);
+    if (drawsLines(id)) this.#setLead(id);
     if (!this.isPlanning) this.forgetUndo();
     this.hud.tellTool(id, button);
   }
@@ -213,10 +215,32 @@ export class Drawing {
     else this.select(id, button);
   }
 
-  /** Make this the pen that sketches would be inked with. */
-  #dip(id) {
-    this.#ink = penInk(id);
-    for (const sketch of this.sketches) sketch.ink = this.#ink;
+  /** Get the ink of the pen in hand, or of the one that the pencil in hand sketches for. */
+  #dip() {
+    const id = this.#selected === 'pencil' ? this.#lead : this.#selected;
+    if (drawsLines(id)) this.#ink = penInk(id);
+  }
+
+  /** The next sketches are for this pen. Those on the page stay as they are. */
+  #setLead(id) {
+    this.#lead = id;
+    if (this.#selected !== 'pencil') return;
+    this.#dip();
+    this.#reportTool();
+  }
+
+  /** Take the pencil, if no button holds it, and sketch for this pen from now on. */
+  sketchFor(id) {
+    if (this.drawing || !this.#ids.includes(id) || !drawsLines(id)) return;
+    if (!Object.values(this.#mouse.held).includes('pencil')) this.select('pencil');
+    this.#setLead(id);
+    this.hud.tellLead(id);
+  }
+
+  /** Sketch for the next pen of the level, if it has more than one. */
+  #nextLead() {
+    const pens = this.#ids.filter(drawsLines);
+    if (pens.length > 1) this.sketchFor(pens[(pens.indexOf(this.#lead) + 1) % pens.length]);
   }
 
   /**
@@ -274,20 +298,20 @@ export class Drawing {
     if (!this.#before || this.drawing) return;
     const before = this.#before;
     this.#before = null;
-    const isSame = ({ sketch, raw }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length;
+    const isSame = ({ sketch, raw, ink }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length && toolOf(sketch.ink) === toolOf(ink);
     if (before.length !== this.sketches.length || !before.every(isSame)) this.#undo = before;
   }
 
   #saveSketches() {
-    return this.sketches.map((sketch) => ({ sketch, raw: sketch.raw, shape: sketch.shape }));
+    return this.sketches.map((sketch) => ({ sketch, raw: sketch.raw, shape: sketch.shape, ink: sketch.ink }));
   }
 
   #restoreSketches(saved) {
     const now = this.sketches;
     for (const sketch of now) if (!saved.some((s) => s.sketch === sketch)) sketch.dispose();
-    this.sketches = saved.map(({ sketch, raw, shape }) => {
+    this.sketches = saved.map(({ sketch, raw, shape, ink }) => {
       if (!now.includes(sketch) || sketch.raw !== raw) sketch.restore(this.#view.scene, raw, shape);
-      sketch.ink = this.#ink;
+      sketch.ink = ink;
       return sketch;
     });
   }
@@ -394,7 +418,7 @@ export class Drawing {
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
     this.#loop.targetTimeScale = this.#pace;
-    this.hud.update({ held: this.#mouse.held, planning: this.isPlanning, sketched: this.#sketched, drawing: this.drawing });
+    this.hud.update({ held: this.#mouse.held, lead: this.#lead, planning: this.isPlanning, sketched: this.#sketched, drawing: this.drawing });
   }
 
   /** The poles of magnets that aren't part of the world yet. */
@@ -450,6 +474,7 @@ export class Drawing {
       const id = key && this.#ids.find((tool) => keyOf(tool) === key);
       if (id && !e.repeat) this.#pick(id, e.shiftKey ? 'right' : 'left');
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
+      if (e.code === 'KeyX' && !e.repeat) this.#nextLead();
     });
   }
 
@@ -478,7 +503,7 @@ export class Drawing {
     if (tip && tip !== start) line.points.push(tip);
     line.points.push(start);
     if (pencil) {
-      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink });
+      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink, isNamed: this.#ids.filter(drawsLines).length > 1 });
       this.sketches = this.sketches.filter((sketch) => sketch !== line.sketch);
     } else {
       line.art = this.#wetArt(ink);
@@ -497,7 +522,8 @@ export class Drawing {
    */
   #startAt(at) {
     const old = this.#selected === 'pencil' ? this.#sketchEnd(at) : null;
-    if (old) return { old, tip: old.path.at(-1) };
+    // A sketch for another pen isn't made longer, but the new one starts right at its end.
+    if (old) return { old: toolOf(old.sketch.ink) === toolOf(this.#ink) ? old : null, tip: old.path.at(-1) };
     const tie = this.#selected === 'pencil' && this.#ink.limp ? this.cords.tieAt(at, { ...this.#ink, snap: true }) : null;
     if (tie?.glue) return { tie };
     const anchor = this.#anchorAt(at);
@@ -768,13 +794,14 @@ export class Drawing {
   }
 
   #showCosts() {
+    const tags = [];
     for (const sketch of this.sketches) {
       // While it is being inked, its ink has already been taken out of the reserve.
       const paid = this.#inking?.jobs.some((job) => job.sketch === sketch) ? Infinity : 0;
-      sketch.updateLabel(this.#view, this.reserves.left[sketch.ink.id] + paid);
+      sketch.updateLabel(this.#view, this.reserves.left[sketch.ink.id] + paid, tags);
     }
     const { sketch, points, ink } = this.#line ?? {};
-    if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[ink.id], points.at(-1));
+    if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[ink.id], tags, points.at(-1));
   }
 
   /**
@@ -866,7 +893,7 @@ export class Drawing {
   get #sketched() {
     if (!this.sketches.length || this.#inking) return null;
     const cost = this.sketches.reduce((sum, sketch) => sum + sketch.cost, 0);
-    return { cost, enough: cost <= this.reserves.left[this.#ink.id] + 1e-6 };
+    return { cost, enough: this.reserves.covers(this.sketches) };
   }
 
   /**
@@ -885,8 +912,7 @@ export class Drawing {
   /** Start turning sketches into ink, if there is enough ink and nothing is in the way. */
   #beginInking(sketches, { all = false } = {}) {
     const isClear = ({ raw, ink }) => raw.every((p) => this.#pens[ink.brush].fits(p, this.#blocks));
-    const cost = sketches.reduce((sum, sketch) => sum + sketch.cost, 0);
-    const refused = cost > this.reserves.left[this.#ink.id] + 1e-6 ? sketches : sketches.filter((s) => !isClear(s));
+    const refused = this.reserves.covers(sketches) ? sketches.filter((s) => !isClear(s)) : sketches;
     if (refused.length) {
       for (const sketch of refused) sketch.refuse();
       return;
@@ -935,11 +961,10 @@ export class Drawing {
       if (!line.ink.limp) return this.#present(line);
       this.reserves.spend(sketch.ink, sketch.length);
       emit('line', line);
+      line.art.setShape({ points: line.points, closed: false });
       return [line];
     });
-    const solid = lines.filter(({ ink }) => !ink.limp);
-    if (solid.length) this.#solidifySoon(solid);
-    for (const line of lines) if (line.ink.limp) this.#hang(line);
+    this.#solidifySoon(lines);
     // In plan mode, time waits until all of it is on the page.
     if (all) this.#stopPlanning();
   }
@@ -1008,7 +1033,12 @@ export class Drawing {
       if (path.length) {
         line.sketch.set(path, shapeStroke(path));
         this.sketches.push(line.sketch);
-      } else line.sketch.dispose();
+      } else {
+        line.sketch.dispose();
+        // A click on a sketch makes it one for the pen that the pencil sketches for now.
+        const clicked = this.#nearestSketch(line.points[0], SKETCH_REACH);
+        if (clicked) clicked.ink = line.ink;
+      }
       return;
     }
     if (length < (line.start ? MIN_DETAIL : MIN_LENGTH)) {
@@ -1082,14 +1112,17 @@ export class Drawing {
   /**
    * Make finished lines part of the world, all at once, unless the player is in the way. They
    * step up onto a line that only crosses their feet. Any others hang in the air until they move.
+   * Limp lines are never in the way, but wait for the others, which they may be tied to.
    */
   #tryToSolidify(lines) {
-    const blocking = lines.filter((line) => this.#touchesPlayer(line));
+    const solid = lines.filter(({ ink }) => !ink.limp);
+    const blocking = solid.filter((line) => this.#touchesPlayer(line));
     // The player's collider follows at the next physics step, so try again after that.
     for (const { shape, ink } of blocking) this.#stepPlayerOver(shape.points, ink.width / 2);
     if (blocking.length) return false;
     // Wheels come first, so that a line through them can be their axle.
-    for (const line of [...lines].sort(byShape)) this.#solidify(line, lines);
+    for (const line of [...solid].sort(byShape)) this.#solidify(line, solid);
+    for (const line of lines) if (line.ink.limp) this.#hang(line);
     return true;
   }
 

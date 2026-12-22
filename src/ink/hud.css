@@ -105,6 +105,47 @@
   font-size: 11px;
 }
 
+/* The pens that the pencil can sketch for, each with a line as it looks in a sketch. */
+.ink-leads {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ink-lead {
+  display: block;
+  height: 21px;
+  padding: 0 3px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+
+.ink-lead:hover {
+  background: #e9edf5;
+}
+
+.ink-lead.selected {
+  border-color: #141416;
+  background: #ffe88a;
+}
+
+.ink-lead:focus-visible {
+  outline: 3px solid #6db6ea;
+}
+
+.ink-lead svg {
+  display: block;
+  width: 38px;
+  height: 17px;
+}
+
+.ink-lead path {
+  fill: none;
+  stroke-linecap: round;
+}
+
 /* Which mouse button holds the tool, on that side of it. */
 .ink-tool .mouse {
   position: absolute;
@@ -204,6 +245,12 @@
   white-space: nowrap;
 }
 
+.ink-cost .tool {
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.ink-cost .tool,
 .ink-cost .weight,
 .ink-cost small {
   color: #5d6068;

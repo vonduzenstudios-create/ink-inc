@@ -17,6 +17,13 @@ export class Reserves {
     return (this.left[ink.id] * METRES_PER_UNIT) / ink.cost;
   }
 
+  /** Whether there is enough left of every ink for all of these: { ink, cost }. */
+  covers(items) {
+    const needed = {};
+    for (const { ink, cost } of items) needed[ink.id] = (needed[ink.id] ?? 0) + cost;
+    return Object.entries(needed).every(([id, cost]) => cost <= this.left[id] + 1e-6);
+  }
+
   /** Use up ink for a line of this length. */
   spend(ink, metres) {
     this.left[ink.id] = Math.max(0, this.left[ink.id] - (metres * ink.cost) / METRES_PER_UNIT);

@@ -135,6 +135,17 @@ export const brushesOf = ({ brushes = ['pen'] }) => Object.keys(BRUSHES).filter(
 /** The ink that comes out of a pen: one of the BRUSHES, or an ink that is a pen of its own. */
 export const penInk = (id) => (BRUSHES[id] ? dip('black', id) : dip(id, INKS[id].brush));
 
+/** The tool that an ink comes out of: the other way round from penInk. */
+export const toolOf = ({ id, brush }) => (id === 'black' ? brush : id);
+
+/** How a sketch tells which tool will ink it: with a word on its tag, and a light shade of that tool's own colour. */
+export const SKETCHED_FOR = {
+  pen: { label: 'pen', tint: 0xa9c6f7 },
+  marker: { label: 'marker', tint: 0xf79fb0 },
+  fineTip: { label: 'fine tip', tint: 0xe9a94a },
+  magnet: { label: 'magnet', tint: 0xc3a2f0 },
+};
+
 /** Draws sketches, which are free and have no physics. */
 export const PENCIL = {
   name: 'Pencil: sketch for free, while time stands still. Hold the pen on a sketch to ink it',
