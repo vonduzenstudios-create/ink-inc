@@ -87,7 +87,7 @@ export class Board {
     return this.#try('Fetching the run…', async (isCurrent) => {
       const run = await this.client.run(id);
       if (!isCurrent()) return;
-      this.onWatch(level, run, () => this.open(level));
+      await this.onWatch(level, run, () => this.open(level));
       this.root.close();
     });
   }

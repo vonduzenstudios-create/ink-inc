@@ -1,8 +1,8 @@
 import { levels } from '../src/levels/index.js';
 import { decode } from '../src/replay/format.js';
 import { toBytes } from '../src/scores/bytes.js';
-import { BOARD_SIZE, boardOf, capacityOf } from '../src/scores/rules.js';
-import { checkRun } from './check.js';
+import { BOARD_SIZE, boardOf, capacityOf, MAX_REPLAY } from '../src/scores/rules.js';
+import { checkRun, isOn } from './check.js';
 import { checkName } from './names.js';
 
 /**
@@ -14,7 +14,7 @@ import { checkName } from './names.js';
  */
 const ORIGINS = [/^https:\/\/vonduzenstudios-create\.github\.io$/, /^http:\/\/localhost(:\d+)?$/];
 const KEPT = 300; // More than the board shows, so taking fake runs off brings real ones back.
-const MAX_BODY = 360_000; // A replay is at most 256 KB, and a third more as text.
+const MAX_BODY = Math.ceil(MAX_REPLAY / 3) * 4 + 500; // as base64, with a name and a key
 
 const boards = new Map(levels.map((level) => [boardOf(level), level]));
 
@@ -131,14 +131,7 @@ async function readRun(db, id) {
 async function addRun(db, { board, name, key, replay }) {
   const level = levelOf(board);
   const { cleanName, keyHash } = await checkPlayer(name, key);
-  let run;
-  try {
-    // The score comes from the run itself, never from a number the browser sent.
-    run = checkRun(await decode(toBytes(replay)), level);
-  } catch (error) {
-    console.warn('refused run:', error.message);
-    throw new Refusal(422, 'bad-run');
-  }
+  const run = await readReplay(replay, level);
   const replayHash = await sha256(replay);
   const copy = await db.prepare(
     `SELECT p.key_hash FROM runs r JOIN players p ON p.id = r.player WHERE r.board = ?1 AND r.replay_hash = ?2`,
@@ -167,6 +160,19 @@ async function addRun(db, { board, name, key, replay }) {
   ]);
   const you = results[2].results[0];
   return { you, improved: you.id === id };
+}
+
+/** The score comes from the replay itself, never from a number the browser sent. */
+async function readReplay(replay, level) {
+  try {
+    const run = await decode(toBytes(replay));
+    if (!isOn(run, level)) throw new Refusal(409, 'old-level');
+    return checkRun(run, level);
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    console.warn('refused run:', error.message);
+    throw new Refusal(422, 'bad-run');
+  }
 }
 
 async function rename(db, { name, key }) {

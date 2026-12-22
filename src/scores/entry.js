@@ -1,4 +1,4 @@
-import { BOARD_SIZE, NAME_LENGTH, shareLeft, tidyName } from './rules.js';
+import { BOARD_SIZE, MAX_REPLAY, NAME_LENGTH, shareLeft, tidyName } from './rules.js';
 import { percent } from './text.js';
 
 /** The part of the end-of-level report that puts the run on the board. */
@@ -44,7 +44,7 @@ export class Entry {
       if (you && you.used <= run.used) this.#say(`Your best run is number ${you.rank}.`);
       else if (place > BOARD_SIZE) {
         this.#say(`To get in the top ${BOARD_SIZE}, finish with more than ${percent(shareLeft(runs.at(-1).used, run.level))} left.`);
-      } else if (!replay) this.#say('This run took too long to save, so it can’t go on the board.');
+      } else if (!replay || replay.length > MAX_REPLAY) this.#say('This run took too long to go on the board. Try a quicker one.');
       else if (this.client.name) await this.#post(this.client.name);
       else {
         this.#say(`This run would be number ${place}. Post it for others to watch?`);

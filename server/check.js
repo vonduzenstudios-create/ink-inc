@@ -1,9 +1,15 @@
 import { BRUSHES, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
+import { capacityOf } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
 const NEAR = 1.5; // metres from the start or the exit that still count as there
 const FASTEST = 1; // metres per frame. Falling or being launched is well below this.
 const SLACK = 1.05; // replays round points, which can make a line seem a little longer
+
+/** Whether a run was made on this exact version of a level. Replays leave out the level's words. */
+export function isOn(run, { name, hint, ...level }) {
+  return JSON.stringify(run.level) === JSON.stringify(level);
+}
 
 /**
  * Work out what a decoded replay (see src/replay/format.js) is worth on a level: {used, seconds}.
@@ -11,8 +17,9 @@ const SLACK = 1.05; // replays round points, which can make a line seem a little
  * playing it again, but a fake one has to look like a run that others can watch.
  */
 export function checkRun(run, level) {
-  demand(JSON.stringify(run.level) === JSON.stringify(level), 'another version of the level');
   const used = inkUsed(run, level);
+  // Playback shows this number.
+  demand(Math.abs(run.share - 1 + used / 1000 / capacityOf(level)) < 0.01, 'share');
   checkPath(run, level);
   const seconds = run.ticks / 60;
   demand(Number.isFinite(seconds) && run.ticks >= run.frames && seconds < 86_400, 'length');
@@ -34,8 +41,7 @@ function inkUsed({ lines, pours }, level) {
   // Each stroke is rounded, so using up all of the ink can come out a little over.
   const spare = lines.length + pours.length;
   for (const [id, sum] of Object.entries(spent)) demand(sum <= level.ink[id] * 1000 + spare, 'too much ink');
-  const capacity = Object.values(level.ink).reduce((a, b) => a + b, 0) * 1000;
-  return Math.min(capacity, Object.values(spent).reduce((a, b) => a + b, 0));
+  return Math.min(capacityOf(level) * 1000, Object.values(spent).reduce((a, b) => a + b, 0));
 }
 
 function checkPath({ frames, exit, player }, level) {

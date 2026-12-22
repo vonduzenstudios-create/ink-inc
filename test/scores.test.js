@@ -29,19 +29,24 @@ beforeEach(() => env.DB.batch(['DELETE FROM runs', 'DELETE FROM players'].map((s
 
 /** A walk through the air from the start to the exit, with one line that uses this much ink. */
 function makeRun(used = 3000, { frames = 300, on = level } = {}) {
+  const { name, hint, ...layout } = on;
   const { spawn, exit } = on;
+  const still = Array(frames).fill(0);
   const track = (from, to) => Array.from({ length: frames }, (_, i) => Math.round((from + ((to - from) * i) / (frames - 1)) * 100));
   const metres = (used / 1000) * 1.7;
   return {
     v: 1,
-    level: on,
+    level: layout,
     share: 1 - used / 14000,
     frames,
     ticks: frames,
     exit: frames - 1,
-    player: { x: track(spawn.x, exit.x), y: track(spawn.y, exit.y + 0.8) },
-    lines: [{ at: 10, ink: 'black', brush: 'medium', points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
+    player: { x: track(spawn.x, exit.x), y: track(spawn.y, exit.y + 0.8), pose: still, speed: still, ledgeX: still, ledgeY: still, climb: still, left: still, right: still },
+    movers: [],
+    bodies: [],
+    lines: [{ at: 10, ink: 'black', brush: 'medium', until: 10, width: 18, points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
     pours: [],
+    events: [],
   };
 }
 
@@ -103,8 +108,7 @@ test('someone else\'s replay can\'t be sent again', async () => {
 });
 
 test('the score comes from the replay, and broken or impossible ones are refused', async () => {
-  const lie = { ...makeRun(9000), share: 1 };
-  assert.equal((await post('Ann', lie)).you.used, 9000);
+  assert.equal((await post('Ann', makeRun(9000), { used: 1, share: 1 })).you.used, 9000);
   const change = (edit) => {
     const run = structuredClone(makeRun());
     edit(run);
@@ -112,15 +116,14 @@ test('the score comes from the replay, and broken or impossible ones are refused
   };
   const fakes = {
     'ink that was not paid for': change((run) => (run.lines[0].spent = 100)),
-    'negative ink': change((run) => run.pours.push({ at: 1, ink: 'black', brush: 'medium', blots: [], spent: -500 })),
+    'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'medium', blots: [], spent: -500 })),
+    'a share that is not what was used': change((run) => (run.share = 1)),
     'more ink than there is': change((run) => (run.lines[0].spent = 15000)),
     'unknown ink': change((run) => (run.lines[0].ink = 'gold')),
-    'a level with other ink': change((run) => (run.level.ink.black = 99)),
-    'a level with other words': change((run) => (run.level.name = 'Rude')),
     'never reaching the exit': change((run) => (run.exit = 100)),
     'starting elsewhere': change((run) => (run.player.x[0] = 2500)),
     'jumping through space': change((run) => run.player.x.fill(3000, 150)),
-    'no movement': change((run) => (run.player.x = [])),
+    'no movement': change((run) => run.player.x.fill(200)),
   };
   for (const [what, run] of Object.entries(fakes)) {
     assert.throws(() => checkRun(run, level), undefined, what);
@@ -128,6 +131,7 @@ test('the score comes from the replay, and broken or impossible ones are refused
   }
   assert.equal((await post('Bob', 'not base64!')).error, 'bad-run');
   assert.equal((await post('Bob', '')).error, 'bad-run');
+  assert.equal((await post('Bob', 'A'.repeat(100_000))).error, 'too-big');
 });
 
 test('a hidden player is gone for everyone but themselves', async () => {
@@ -179,6 +183,9 @@ test('only the game\'s own pages may use the server, a limited number of times',
 
 test('a page from before an update is told so', async () => {
   assert.equal((await post('Ann', makeRun(), { board: 'first-stroke.00000000' })).error, 'old-level');
+  const older = makeRun();
+  older.level = { ...older.level, ink: { black: 99 } };
+  assert.equal((await post('Ann', older)).error, 'old-level');
 });
 
 test('changing the ink amount keeps the board, and changing the layout starts a new one', () => {

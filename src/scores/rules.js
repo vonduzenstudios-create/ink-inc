@@ -4,6 +4,8 @@ import { BRUSHES, INKS } from '../ink/inks.js';
 
 export const BOARD_SIZE = 100;
 export const NAME_LENGTH = 16;
+/** About 4 minutes of activity. The free server has 10 ms to read a replay, and longer ones take more. */
+export const MAX_REPLAY = 64 * 1024;
 
 /** Parts of a level that don't change what a run on it is worth. */
 const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'bounds']);

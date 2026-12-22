@@ -23,6 +23,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
+- `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level.
 
@@ -32,7 +33,7 @@ Each level has a board of the runs that used the least ink, and every run on it 
 
 - **Try it on your own computer:** run `npm run scores` in one terminal and `VITE_SCORES_URL=http://localhost:8787 npm run dev` in another. Without that address the game has no boards.
 - **Publish it:** add the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token needs edit access to Workers Scripts and D1. After that, every push to `main` also updates the server, and the first one creates the database.
-- **Scores:** the server works out the ink used from the replay, not from a number the browser sends, and refuses replays that can't be real. It can't replay the physics, so a careful fake can still get in.
+- **Scores:** the server works out the ink used from the replay, not from a number the browser sends, and refuses replays that can't be real. It can't replay the physics, so a careful fake can still get in. Runs with more than about 4 minutes of activity are too big to post.
 - **Take someone off the boards:** in the Cloudflare dashboard, open the `ink-inc-scores` D1 database, then its console, and run `UPDATE players SET hidden = 1 WHERE name = 'Their name'`. Names aren't unique, so look with `SELECT * FROM players` first. Set it back to 0 to undo.
 - **Changing a level:** moving anything in it, or changing what brushes cost, starts an empty board. Changing how much ink it gives keeps the board. Old runs stay in the database.
 

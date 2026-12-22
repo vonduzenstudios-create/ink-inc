@@ -5,7 +5,7 @@ import './game.css';
 export class Report {
   #writing = null;
 
-  constructor({ onRetry, onNext }) {
+  constructor({ onRetry, onNext, onWatch }) {
     this.root = document.createElement('div');
     this.root.className = 'report';
     this.root.hidden = true;
@@ -16,12 +16,14 @@ export class Report {
         <p class="best"></p>
         <div class="buttons">
           <button type="button" class="retry">Try again <kbd>R</kbd></button>
+          <button type="button" class="watch">Watch</button>
           <button type="button" class="next">Next page <kbd>Enter</kbd></button>
         </div>
         <div class="scores"></div>
       </div>`;
     this.part = (name) => this.root.querySelector(`.${name}`);
     this.part('retry').addEventListener('click', onRetry);
+    this.part('watch').addEventListener('click', onWatch);
     this.part('next').addEventListener('click', onNext);
     document.body.append(this.root);
   }
