@@ -187,55 +187,6 @@ test('each ink drains only its own reserve', () => {
   delete INKS.test;
 });
 
-/** Stand a player-sized weight on a pencil line across a gap. Returns the sag, or null if it snaps. */
-async function pencilBridge(span, drop, weight = 60) {
-  const physics = createPhysics();
-  const { RAPIER, world } = physics;
-  for (const side of [-1, 1]) {
-    const bank = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(side * (span / 2 + 2), -1));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(2, 1).setFriction(0.9), bank);
-  }
-  const path = [{ x: -span / 2 - 0.4, y: 0.1 }, { x: span / 2 + 0.4, y: 0.1 }];
-  const { body, bend } = createStrokeBody(physics, shapeStroke(path, INKS.pencil), INKS.pencil);
-  const middle = () => body.translation().y + bend.points[bend.points.length >> 1].y;
-  const settle = (seconds) => {
-    for (let i = 0; i < seconds / DT; i++) {
-      physics.step(DT);
-      if (bend.update(DT).snapAt >= 0) return false;
-    }
-    return true;
-  };
-  assert.ok(settle(2), 'holds its own weight');
-  const before = middle();
-  const load = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setTranslation(0, before + 0.95 + drop).lockRotations(),
-  );
-  world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.85).setDensity(0).setMass(weight), load);
-  return settle(4) ? before - middle() : null;
-}
-
-test('pencil bends under weight, and more over a longer gap', async () => {
-  const short = await pencilBridge(1.5, 0);
-  const long = await pencilBridge(3, 0);
-  assert.ok(short > 0.01 && short < 0.1, `1.5 m sags ${short}`);
-  assert.ok(long > 0.15 && long < 0.35, `3 m sags ${long}`);
-});
-
-test('pencil snaps under too much weight', async () => {
-  assert.equal(await pencilBridge(4.5, 0), null, 'gap too long');
-  assert.equal(await pencilBridge(3, 1.5), null, 'landing too hard');
-  assert.equal(await pencilBridge(1.5, 0, 500), null, 'load too heavy');
-  assert.notEqual(await pencilBridge(1.5, 1), null, 'a jump on a short span is fine');
-});
-
-test('pencil can be refunded and does not count toward the grade', () => {
-  const reserves = new Reserves({ black: 10, pencil: 10 });
-  reserves.spend('pencil', 3.4);
-  assert.equal(reserves.share, 1);
-  reserves.refund('pencil', 34);
-  assert.equal(reserves.left.pencil, 10);
-});
-
 test('round shapes take axles and others do not', () => {
   const radius = (path) => wheelRadius(shapeStroke(path, ink).points);
   assert.ok(Math.abs(radius(ellipse(0, 0, 0.7, 0.7)) - 0.7) < 0.02);

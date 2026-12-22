@@ -56,6 +56,7 @@ export class Game {
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, ink, killY: bounds.bottom - 10,
       getPlayerCollider: () => this.player.collider,
+      onSelect: (tool) => this.visuals.cursor.set(tool),
     });
     this.#start();
     this.visuals.openPage(this.level, this.physics);

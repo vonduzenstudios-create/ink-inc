@@ -13,6 +13,12 @@ export class Pen {
   constructor({ RAPIER, world }) {
     this.world = world;
     this.ball = new RAPIER.Ball(RADIUS + GAP);
+    this.core = new RAPIER.Ball(RADIUS * 0.7);
+  }
+
+  /** True if a line could already lie here. A little more forgiving than drawing is. */
+  fits(p, blocks) {
+    return !this.world.intersectionWithShape(p, 0, this.core, ...NO_FILTER, blocks);
   }
 
   #isFree(p, blocks) {
