@@ -1,12 +1,25 @@
-import './game.css';
+import './toolbar.css';
 import { clock } from '../scores/text.js';
 import { gradeFor } from './grade.js';
 
-/** Level name and hint at the top of the screen, and a tab for each page. */
-export class Header {
+/**
+ * The bar at the top of the page: the tools, the level's name and hint, a tab for each page and the
+ * clock. It takes up room of its own, so it never covers the game (see View.stage).
+ */
+export class Toolbar {
+  #hint = '';
+  #message = '';
+
   constructor({ levels, progress, onPick, onUndo, onRestart, onBoard = null }) {
     this.levels = levels;
     this.progress = progress;
+    this.root = document.createElement('header');
+    this.root.className = 'toolbar';
+    // A right click picks a tool, and one that just misses shouldn't open a menu.
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    /** Where the level's tools go (see InkHud). */
+    this.tools = document.createElement('div');
+    this.tools.className = 'tools';
     this.title = document.createElement('div');
     this.title.className = 'level-title';
     this.title.innerHTML = '<h1></h1><p></p>';
@@ -32,7 +45,8 @@ export class Header {
     this.time.className = 'level-time';
     this.time.setAttribute('role', 'timer');
     this.time.setAttribute('aria-label', 'Time');
-    document.body.append(this.title, this.pages, this.time);
+    this.root.append(this.tools, this.title, this.time, this.pages);
+    document.body.prepend(this.root);
   }
 
   #button(label, onClick) {
@@ -44,6 +58,19 @@ export class Header {
     el.addEventListener('pointerdown', (e) => e.preventDefault());
     el.addEventListener('click', onClick);
     return el;
+  }
+
+  /** Say something in the place of the hint. With no text, the hint comes back. */
+  say(text = '') {
+    this.#message = text;
+    this.#write();
+  }
+
+  #write() {
+    const text = this.#message || this.#hint;
+    const p = this.title.querySelector('p');
+    if (p.textContent !== text) p.textContent = text;
+    p.classList.toggle('message', Boolean(this.#message));
   }
 
   /** @param seconds on the level's clock, or null for no clock */
@@ -60,7 +87,8 @@ export class Header {
   show(index) {
     const level = this.levels[index];
     this.title.querySelector('h1').textContent = `${index + 1}. ${level.name}`;
-    this.title.querySelector('p').textContent = level.hint;
+    this.#hint = level.hint;
+    this.#write();
     this.tabs.forEach((tab, i) => {
       const best = this.progress.best(this.levels[i].id);
       tab.innerHTML = `${i + 1}${best === null ? '' : `<b>${gradeFor(best).grade}</b>`}`;

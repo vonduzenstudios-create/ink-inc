@@ -12,7 +12,7 @@ import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
-import { isPlanner, MouseTools, toolsOf } from './mouseTools.js';
+import { isPen, isPlanner, keyOf, MouseTools, toolsOf } from './mouseTools.js';
 import { byShape, isInside, nearestOn, OVER_LENGTH, runsAlong, split, touches, weightOf, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { planWeights } from './plan.js';
@@ -42,6 +42,7 @@ const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
 const WEIGH_EVERY = 0.1; // real seconds between updates of what the sketches would weigh
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
+const INKING_ALL_TIME = 0.7; // the same for every sketch at once, because the clock runs on
 
 /**
  * Drawing with the mouse. Ink lines use up a reserve and become physical when the button is
@@ -65,14 +66,14 @@ export class Drawing {
   #stepPlayerOver;
   #pens; // one for each brush, because a wider line fits through less
   #mouse; // which tool each mouse button holds
-  #selected; // the tool in use, or else the one on the left button: an ink, 'pencil', 'eraser' or 'bucket'
+  #selected; // the tool in use, or else the one on the left button: a brush, an ink, 'pencil', 'eraser' or 'bucket'
   #button = 0; // the mouse button that was pressed last
   #rounds = new WeakMap(); // the wheels that sketched shapes would become
-  #ink; // the ink on the brush, which sketches are priced in
+  #ink; // the ink on the pen that was held last, which sketches are priced in
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch, which may still become a line
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
-  #brushes; // the brushes this level has
+  #ids; // the tools this level has
   #tools; // what inks with `tool: true` do
   #using = null; // the tool that is on the page now
   #pouring = null; // the closed shape being filled
@@ -93,9 +94,10 @@ export class Drawing {
    *   release()       the button is let go. Emits 'paint' if something was brushed on (see events.js)
    * and if it needs them reset(), dispose(), fixedUpdate(dt), render(alpha, realDt), and
    * `slow: false` if time should run on while it is used. It takes its ink from the reserves.
+   * @param bar the toolbar that the tools are shown in (see Toolbar)
    */
   constructor({
-    physics, view, loop, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
+    physics, view, loop, bar, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
     getMotor, getWeather, getMovers, solids, tools = {},
   }) {
     this.#physics = physics;
@@ -108,7 +110,6 @@ export class Drawing {
     this.killY = killY;
     this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
-    this.#brushes = brushes;
     this.bits = new Bits(view.scene);
     this.glue = new Glue({
       ink: { ...INKS.glue, id: 'glue' }, reserves: this.reserves, scene: view.scene, physics,
@@ -128,10 +129,17 @@ export class Drawing {
       rubOut: (at, reach) => this.#rubOut(at, reach),
       isInk: (at) => Boolean(this.#anchorAt(at) ?? this.cords.tieAt(at, this.#ink)),
     });
-    this.#mouse = new MouseTools(toolsOf(ink));
-    this.#selected = this.#mouse.held.left;
-    this.hud = new InkHud(this.reserves, brushes, toolsOf(ink));
-    if (!this.#mouse.isChosen) this.hud.welcome();
+    this.#ids = toolsOf(ink, brushes);
+    this.#mouse = new MouseTools(this.#ids);
+    const { left, right } = this.#mouse.held;
+    this.#selected = left;
+    const pen = [left, right].find(isPen);
+    if (pen) this.#dip(pen);
+    this.hud = new InkHud({
+      reserves: this.reserves, tools: this.#ids, bar, stage: view.stage,
+      onPick: (id, button) => this.#pick(id, button),
+      onInkAll: () => this.inkAll(),
+    });
     this.joinRing = this.#makeJoinRing();
     this.liftLabel = makeLabel('ink-lift');
     this.stackLabel = makeLabel('ink-stack');
@@ -140,7 +148,7 @@ export class Drawing {
   }
 
   #reportTool() {
-    const tool = this.#selected === 'black' ? 'pen' : this.#selected;
+    const tool = this.#selected;
     const widths = { pencil: SKETCH_WIDTH, eraser: ERASER_WIDTH, bucket: 0 };
     this.onSelect({ tool, width: widths[tool] ?? (this.#tool ? INKS[tool].width : this.#ink.width) });
   }
@@ -150,6 +158,7 @@ export class Drawing {
     const id = this.#mouse.held[button];
     if (id === this.#selected) return;
     this.#selected = id;
+    if (isPen(id)) this.#dip(id);
     this.#reportTool();
   }
 
@@ -170,30 +179,24 @@ export class Drawing {
 
   /** Put a tool on the 'left' or 'right' mouse button. */
   select(id, button = 'left') {
-    if (this.drawing || !(id in this.reserves.capacity || ['pencil', 'eraser', 'bucket'].includes(id))) return;
+    if (this.drawing || !this.#ids.includes(id)) return;
     this.#mouse.pick(id, button);
-    // The pen's ink stays on the brush, because sketches are priced in it.
-    if (INKS[id] && !INKS[id].fillOnly && !INKS[id].tool) this.#dip(id, this.#ink.brush);
     this.#take('left');
+    // With no pen on the left button, sketches are priced for the one that was picked last.
+    if (isPen(id) && !isPen(this.#selected)) this.#dip(id);
     if (!this.isPlanning) this.#forgetUndo();
-    this.hud.tellTool(id, button, this.#ink.brush);
+    this.hud.tellTool(id, button);
   }
 
-  /** Change how thick ink lines are. Sketches show what they would cost with this brush. */
-  selectBrush(id) {
-    if (this.drawing || !this.#brushes.includes(id) || id === this.#ink.brush) return;
-    this.#dip(this.#ink.id, id);
-    this.#reportTool();
-    this.hud.tellBrush(id);
+  /** The player picked a tool for a button. Picking the pencil or eraser that is in hand puts it away. */
+  #pick(id, button) {
+    if (button === 'left' && id === this.#mouse.held.left && this.#mouse.isPlanning && !this.drawing) this.#stopPlanning();
+    else this.select(id, button);
   }
 
-  #stepBrush(by) {
-    const ids = this.#brushes;
-    this.selectBrush(ids[ids.indexOf(this.#ink.brush) + by]);
-  }
-
-  #dip(inkId, brushId) {
-    this.#ink = dip(inkId, brushId);
+  /** Make this the pen that sketches would be inked with. */
+  #dip(brushId) {
+    this.#ink = dip(this.#ink.id, brushId);
     for (const sketch of this.sketches) sketch.ink = this.#ink;
   }
 
@@ -366,7 +369,7 @@ export class Drawing {
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
     this.#loop.targetTimeScale = this.#pace;
-    this.hud.update({ held: this.#mouse.held, planning: this.isPlanning, brush: this.#ink.brush, sketched: this.#sketched, pen: this.drawing ? this.#cursor ?? this.#hover ?? { x: -1, y: -1 } : null });
+    this.hud.update({ held: this.#mouse.held, planning: this.isPlanning, sketched: this.#sketched, drawing: this.drawing });
   }
 
   #listen(canvas) {
@@ -407,18 +410,14 @@ export class Drawing {
     on(canvas, 'pointerup', (e) => e.isPrimary && this.#finish());
     on(canvas, 'pointercancel', (e) => e.isPrimary && this.#finish());
     on(canvas, 'contextmenu', (e) => e.preventDefault());
+    on(canvas, 'pointerleave', () => (this.#hover = null));
     on(window, 'blur', () => this.#finish());
     on(window, 'keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
       // Shift changes what the key types, but not its code.
-      const id = toolsOf(this.reserves.capacity)[/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] - 1];
-      if (id && !e.repeat) {
-        const isInHand = !e.shiftKey && id === this.#mouse.held.left;
-        if (isInHand && this.#mouse.isPlanning) this.#stopPlanning();
-        else this.select(id, e.shiftKey ? 'right' : 'left');
-      }
-      if (e.code === 'KeyQ') this.#stepBrush(-1);
-      if (e.code === 'KeyE') this.#stepBrush(1);
+      const number = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+      const id = number && this.#ids.find((tool) => keyOf(tool) === Number(number));
+      if (id && !e.repeat) this.#pick(id, e.shiftKey ? 'right' : 'left');
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
     });
   }
@@ -815,14 +814,16 @@ export class Drawing {
     return { cost, enough: cost <= this.reserves.left[this.#ink.id] + 1e-6 };
   }
 
-  /** Turn every sketch into ink at once. They all turn solid at the same moment, or none do. */
+  /**
+   * Turn every sketch into ink at once. They all turn solid at the same moment, or none do. In plan
+   * mode that is when time goes on. If they can't be inked, plan mode stays.
+   */
   inkAll() {
     if (!this.enabled || this.drawing || !this.sketches.length) return;
     if (!this.#sketched.enough) {
       this.hud.refuseInkAll();
       return;
     }
-    this.#stopPlanning();
     this.#beginInking(this.sketches, { all: true });
   }
 
@@ -838,7 +839,7 @@ export class Drawing {
     const held = new Map();
     const jobs = sketches.map((sketch) => ({ sketch, line: this.#lineFrom(sketch, held) }));
     const longest = Math.max(...sketches.map(({ length }) => length));
-    this.#inking = { jobs, held, all, progress: 0, seconds: Math.min(INKING_TIME, longest / INKING_SPEED) };
+    this.#inking = { jobs, held, all, progress: 0, seconds: Math.min(all ? INKING_ALL_TIME : INKING_TIME, longest / INKING_SPEED) };
   }
 
   /** The line that a sketch turns into. Whatever it touches is held still from now on. */
@@ -861,7 +862,7 @@ export class Drawing {
   }
 
   #inkMore(realDt) {
-    const { jobs, progress, seconds } = this.#inking;
+    const { jobs, progress, seconds, all } = this.#inking;
     const next = Math.min(1, progress + realDt / seconds);
     this.#inking.progress = next;
     for (const { sketch } of jobs) {
@@ -884,6 +885,8 @@ export class Drawing {
     const solid = lines.filter(({ ink }) => !ink.limp);
     if (solid.length) this.#solidifySoon(solid);
     for (const line of lines) if (line.ink.limp) this.#hang(line);
+    // In plan mode, time waits until all of it is on the page.
+    if (all) this.#stopPlanning();
   }
 
   /** Letting go early leaves the sketch as it was and gives the ink back. */

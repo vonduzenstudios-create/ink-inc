@@ -1,216 +1,173 @@
-.ink-hud {
-  position: fixed;
-  top: 16px;
-  left: 16px;
+/* The level's tools, in the toolbar. */
+.tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  color: #141416;
-  font: 700 18px/1.2 ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+  gap: 4px 10px;
+  align-items: stretch;
+  min-height: 86px; /* also without any tools, as in a replay */
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  pointer-events: none; /* it only shows things, and the pen draws right through it */
-  user-select: none;
-  /* A paper edge keeps everything readable over the artwork. */
-  -webkit-text-stroke: 5px #fbfaf6;
-  paint-order: stroke;
-  transition: opacity 0.15s;
 }
 
-/* The pen is drawing under it. */
-.ink-hud.faded {
-  opacity: 0.25;
+.ink-group {
+  display: flex;
+  gap: 2px;
+  align-items: stretch;
 }
 
-.ink-hud .ink-tool {
-  width: 64px;
-  padding: 4px;
-  color: #74777f;
+/* One line around the bottle and everything that draws from it. */
+.ink-group.shared {
+  padding: 0 3px;
+  border: 2.5px solid #141416;
+  border-radius: 14px 9px 16px 8px / 9px 15px 8px 14px;
+  background: #fff;
 }
 
-.ink-hud .ink-tool.selected {
+.ink-group.shared .ink-bottle {
+  margin-right: 2px;
+  border-right: 2px dashed #c3c7d1;
+}
+
+.ink-tool,
+.ink-bottle {
+  position: relative;
+  box-sizing: border-box;
+  width: 48px;
+  padding: 3px 2px 2px;
+}
+
+.ink-tool {
+  border: 0;
+  border-radius: 10px 7px 11px 6px;
+  background: none;
+  color: #565b69;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ink-tool:hover:not(:disabled) {
+  background: #e9edf5;
+}
+
+/* A stroke of a highlighter behind what the mouse holds. */
+.ink-tool.selected,
+.ink-tool.selected:hover {
+  background: #ffe88a;
   color: #141416;
 }
 
-.ink-hud svg {
+.ink-tool:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 1px;
+}
+
+.ink-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ink-tool svg,
+.ink-bottle svg {
+  display: block;
   overflow: visible;
 }
 
-/* Only the drawing gets paler, and not the paper behind it, or the page would show through. */
-.ink-hud .ink-tool:not(.selected) svg > :not(.halo) {
-  opacity: 0.55;
+.ink-tool > svg:first-child,
+.ink-bottle svg {
+  height: 40px;
+  margin: 0 auto 2px;
 }
 
-.ink-hud .halo {
-  fill: #fbfaf6;
-  stroke: #fbfaf6;
-  stroke-width: 13;
-  stroke-linejoin: round;
+.ink-tool span,
+.ink-bottle span {
+  display: block;
+  white-space: nowrap;
 }
 
-/* What was just picked. */
-.ink-hud .ink-name {
-  flex-basis: 100%;
-  width: 0; /* as wide as the bottles allow, without making the box wider */
-  min-width: 260px;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.35;
-  text-align: left;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.ink-hud .ink-name.on {
-  opacity: 1;
-}
-
-.ink-hud .ink-tool.low span {
+.ink-tool.low span,
+.ink-bottle.low span,
+.ink-tool.short span {
   color: #d23b2e;
 }
 
-.ink-hud kbd {
+.ink-tool kbd {
   display: block;
-  width: 20px;
-  margin: 2px auto 0;
-  background: #fbfaf6;
-  border: 2px solid currentcolor;
-  border-radius: 5px;
-  font: inherit;
-  font-size: 12px;
-}
-
-.ink-hud svg {
-  display: block;
-  width: 100%;
-}
-
-/* Smaller tools, or they would cover the level's name. */
-.ink-hud.crowded {
-  column-gap: 4px;
-}
-
-.ink-hud.crowded > .ink-tool {
-  width: 46px;
-  font-size: 15px;
-}
-
-/* Which mouse button holds the tool. The room for it is always there, so nothing jumps. */
-.ink-hud .mouse {
+  box-sizing: border-box;
   width: 18px;
-  margin: 6px auto 0;
-  visibility: hidden;
-}
-
-.ink-hud .selected .mouse {
-  visibility: visible;
-}
-
-.ink-hud .mouse .halo {
-  stroke-width: 8;
-}
-
-.ink-hud .mouse .body {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-}
-
-.ink-hud .mouse .button {
-  fill: none;
-}
-
-.ink-hud .on-left .mouse .left,
-.ink-hud .on-right .mouse .right {
-  fill: currentcolor;
-}
-
-/* The brushes, on a row of their own under the bottles. */
-.ink-hud .ink-brushes {
-  display: flex;
-  flex-basis: 100%;
-  gap: 4px;
-  align-items: center;
-}
-
-.ink-hud .ink-brushes .ink-tool {
-  width: 42px;
-  font-size: 14px;
-}
-
-.ink-hud .ink-brushes kbd {
-  margin: 0;
-  color: #141416;
-  font-weight: 700;
-  font-family: ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
-  text-align: center;
-}
-
-.ink-hud .ink-brushes path {
-  fill: none;
-  stroke: #141416;
-  stroke-linecap: round;
-}
-
-.ink-hud .ink-brushes .halo {
-  stroke: #fbfaf6;
-}
-
-/* Shows up once there are sketches. */
-.ink-hud .ink-all {
-  align-self: flex-start;
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  width: auto;
-  padding: 5px 10px 5px 6px;
-  border: 2.5px solid #141416;
-  border-radius: 8px;
+  margin: 1px auto 0;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
   background: #fbfaf6;
-  font-size: 15px;
-  white-space: nowrap;
-  opacity: 1;
+  font: inherit;
+  font-size: 11px;
 }
 
-.ink-hud .ink-all[hidden] {
+/* Which mouse button holds the tool, on that side of it. */
+.ink-tool .mouse {
+  position: absolute;
+  bottom: 3px;
+  width: 11px;
   display: none;
 }
 
-.ink-hud .ink-all kbd {
-  margin: 0 2px 0 0;
+.ink-tool.on-left .mouse {
+  display: block;
+  left: 2px;
 }
 
-.ink-hud .ink-all svg {
-  width: 10px;
+.ink-tool.on-right .mouse {
+  display: block;
+  right: 2px;
+}
+
+.ink-tool .mouse .body {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+}
+
+.ink-tool .mouse .button {
+  fill: #fff;
+}
+
+.ink-tool.on-left .mouse .left,
+.ink-tool.on-right .mouse .right {
   fill: currentcolor;
 }
 
-.ink-hud .ink-all.short {
-  color: #d23b2e;
-}
-
-.ink-hud .glass,
-.ink-hud .cap {
+.ink-tool .glass,
+.ink-tool .cap,
+.ink-bottle .glass,
+.ink-bottle .cap {
   fill: none;
   stroke: #141416;
   stroke-width: 3.5;
   stroke-linejoin: round;
 }
 
-.ink-hud .cap {
+.ink-tool .cap,
+.ink-bottle .cap {
   fill: var(--core);
 }
 
-.ink-hud .line {
+.ink-tool .line,
+.ink-bottle .line {
   stroke: var(--core);
   stroke-width: 2;
 }
 
+.ink-tool .stroke {
+  fill: none;
+  stroke: #141416;
+  stroke-linecap: round;
+}
+
 /* Darkens the edges of the page while time is slow. */
 .ink-veil {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
@@ -277,12 +234,12 @@
   color: #c8306a;
 }
 
-.ink-hud .refused,
+.ink-tool.refused,
 .ink-cost.refused {
   animation: ink-refused 0.35s;
 }
 
 @keyframes ink-refused {
-  25%, 75% { margin-left: -8px; }
-  50% { margin-left: 8px; }
+  25%, 75% { translate: -8px; }
+  50% { translate: 8px; }
 }

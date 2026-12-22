@@ -18,6 +18,10 @@ const WALK_BACK = 5; // metres the followed point moves while the view mostly re
  * the view can sit to one side of that point until it moves on.
  */
 export class View {
+  /** The part of the page under the toolbar, which the game fills. Things that lie over the game go in it. */
+  stage = document.createElement('div');
+  /** Where that is in the window, in pixels. */
+  #box = { left: 0, top: 0, width: 1, height: 1 };
   /** Draws something over the finished frame, such as a turning page. */
   overlay = null;
   #zoom = 1; // share of the usual height that shows now
@@ -28,7 +32,9 @@ export class View {
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
-    document.body.appendChild(this.renderer.domElement);
+    this.stage.className = 'stage';
+    this.stage.append(this.renderer.domElement);
+    document.body.append(this.stage);
     this.canvas = this.renderer.domElement;
 
     this.scene = new THREE.Scene();
@@ -37,22 +43,30 @@ export class View {
     this.camera.position.z = 50;
 
     window.addEventListener('resize', () => this.resize());
+    // The toolbar can grow, too. This comes after a frame was drawn, and a new size wipes it.
+    new ResizeObserver(() => this.resize() && this.render()).observe(this.stage);
     window.addEventListener('pointermove', (e) => e.isPrimary && this.#point(e));
     // Not passive, so that a pinch doesn't zoom the whole web page.
     this.canvas.addEventListener('wheel', (e) => this.#scroll(e), { passive: false });
     this.resize();
   }
 
+  /** Fill the stage. True if its size had changed. */
   resize() {
-    const { innerWidth: w, innerHeight: h } = window;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(w, h);
+    const { left, top, width, height } = this.stage.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio, 2);
+    const old = this.#box;
+    this.#box = { left, top, width: Math.max(1, width), height: Math.max(1, height) };
+    if (old.width === this.#box.width && old.height === this.#box.height && ratio === this.renderer.getPixelRatio()) return false;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.#box.width, this.#box.height);
     this.#frame();
+    return true;
   }
 
   /** Set how much of the world shows. */
   #frame() {
-    const { innerWidth: w, innerHeight: h } = window;
+    const { width: w, height: h } = this.#box;
     this.usualHeight = Math.max(VIEW_HEIGHT, (MIN_VIEW_WIDTH * h) / w);
     this.height = this.usualHeight * this.#zoom;
     this.width = (this.height * w) / h;
@@ -94,18 +108,25 @@ export class View {
 
   /** Window pixels to world metres. */
   screenToWorld(clientX, clientY) {
+    const { left, top, width, height } = this.#box;
     return {
-      x: this.camera.position.x + (clientX / window.innerWidth - 0.5) * this.width,
-      y: this.camera.position.y - (clientY / window.innerHeight - 0.5) * this.height,
+      x: this.camera.position.x + ((clientX - left) / width - 0.5) * this.width,
+      y: this.camera.position.y - ((clientY - top) / height - 0.5) * this.height,
     };
   }
 
   /** World metres to window pixels. */
   worldToScreen(x, y) {
+    const { left, top, width, height } = this.#box;
     return {
-      x: ((x - this.camera.position.x) / this.width + 0.5) * window.innerWidth,
-      y: (0.5 - (y - this.camera.position.y) / this.height) * window.innerHeight,
+      x: left + ((x - this.camera.position.x) / this.width + 0.5) * width,
+      y: top + (0.5 - (y - this.camera.position.y) / this.height) * height,
     };
+  }
+
+  /** How many pixels of the window one metre takes up. */
+  get pixelsPerMetre() {
+    return this.#box.height / this.height;
   }
 
   render() {
@@ -149,7 +170,7 @@ export class View {
   /** How far out a level can be zoomed. Its artwork ends a little past its bounds. */
   #farthest(b) {
     const high = b.top - b.bottom + 2 * PAST_EDGE;
-    const wide = ((b.right - b.left + 2 * PAST_EDGE) * window.innerHeight) / window.innerWidth;
+    const wide = ((b.right - b.left + 2 * PAST_EDGE) * this.#box.height) / this.#box.width;
     return Math.max(1, Math.min(FARTHEST, high / this.usualHeight, wide / this.usualHeight));
   }
 
