@@ -16,6 +16,7 @@ export const gymClass = {
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 19.5, y: TOP },
   ink: { black: 24 },
+  time: 45,
   bounds: { left: -2, right: 24, bottom: -1, top: 19 },
   solids: [
     {

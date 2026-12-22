@@ -54,7 +54,7 @@ function play() {
   const { body, bend } = createBody(physics, [part]);
   drawing.strokes.push({ body, bend, parts: [part] });
   step(90);
-  recorder.markExit(drawing.reserves.share);
+  recorder.markExit(drawing.reserves.share, 120);
   return { run: recorder.finish(), seen, share: drawing.reserves.share };
 }
 
@@ -116,6 +116,12 @@ test('a replay tells which ink is inside a shape, also one from before there wer
   };
   assert.equal(await saved('helium'), 'helium');
   assert.equal(await saved(undefined), 'black');
+});
+
+test('a replay from before time counted has no clock', async () => {
+  const { run } = play();
+  assert.equal((await decode(await encode(run))).clock, 120);
+  assert.equal((await decode(await encode({ ...run, clock: undefined }))).clock, undefined);
 });
 
 test('waiting around takes no space', () => {

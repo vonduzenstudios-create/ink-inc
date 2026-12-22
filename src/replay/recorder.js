@@ -60,11 +60,12 @@ export class Recorder {
     this.#run = null;
   }
 
-  /** The player has reached the exit. */
-  markExit(share) {
+  /** The player has reached the exit, after this many steps on the level's clock. */
+  markExit(share, clock) {
     if (!this.#run) return;
     this.#run.exit = this.#now;
     this.#run.share = share;
+    this.#run.clock = clock;
   }
 
   /** The finished run, or null if it was too long to keep. */

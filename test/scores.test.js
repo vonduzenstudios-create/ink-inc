@@ -8,7 +8,7 @@ import worker from '../server/worker.js';
 import { levels } from '../src/levels/index.js';
 import { encode } from '../src/replay/format.js';
 import { toText } from '../src/scores/bytes.js';
-import { boardOf, shareLeft } from '../src/scores/rules.js';
+import { boardOf, scoreOf, scoreSql, shareLeft } from '../src/scores/rules.js';
 import { clock, percent } from '../src/scores/text.js';
 
 const [level] = levels;
@@ -28,7 +28,7 @@ after(() => proxy.dispose());
 beforeEach(() => env.DB.batch(['DELETE FROM runs', 'DELETE FROM players'].map((sql) => env.DB.prepare(sql))));
 
 /** A walk through the air from the start to the exit, with one line that uses this much ink. */
-function makeRun(used = 3000, { frames = 300, on = level } = {}) {
+function makeRun(used = 3000, { frames = 300, clock = frames, on = level } = {}) {
   const { name, hint, ...layout } = on;
   const { spawn, exit } = on;
   const still = Array(frames).fill(0);
@@ -39,8 +39,9 @@ function makeRun(used = 3000, { frames = 300, on = level } = {}) {
     level: layout,
     share: 1 - used / 14000,
     frames,
-    ticks: frames,
+    ticks: Math.max(frames, clock),
     exit: frames - 1,
+    clock,
     player: { x: track(spawn.x, exit.x), y: track(spawn.y, exit.y + 0.8), pose: still, speed: still, ledgeX: still, ledgeY: still, climb: still, left: still, right: still },
     movers: [],
     bodies: [],
@@ -67,10 +68,36 @@ const post = async (who, run, more) =>
   ask('/runs', { board, name: who, key: keyOf(who), replay: typeof run === 'string' ? run : await text(run), ...more });
 const read = (who = 'nobody') => ask(`/boards/${board}?key=${keyOf(who)}`);
 
+test('ink and time both score, and time runs out without costing ink points', () => {
+  const on = { ink: { black: 10 }, time: 30 };
+  assert.deepEqual(scoreOf({ used: 2000, seconds: 6 }, on), { ink: 800, time: 400, total: 1200 });
+  assert.deepEqual(scoreOf({ used: 0, seconds: 500 }, on), { ink: 1000, time: 0, total: 1000 });
+  assert.deepEqual(scoreOf({ used: 11000, seconds: 30 }, on), { ink: 0, time: 0, total: 0 });
+});
+
+test('the database gives every run the same score as the game', async () => {
+  for (const on of levels) {
+    const runs = Array.from({ length: 80 }, (_, i) => ({ used: (i * 7919) % 26000, seconds: ((i * 613) % 7000) / 60 }));
+    const answers = await env.DB.batch(
+      runs.map(({ used, seconds }) =>
+        env.DB.prepare(`SELECT ${scoreSql('r', on)} AS total FROM (SELECT CAST(?1 AS INTEGER) AS used, ?2 AS seconds) r`).bind(used, seconds)),
+    );
+    assert.deepEqual(answers.map(({ results }) => results[0].total), runs.map((run) => scoreOf(run, on).total), on.name);
+  }
+});
+
+test('a quick run beats one with a little less ink', async () => {
+  await post('Ann', makeRun(3000, { frames: 900 }));
+  assert.equal((await post('Bob', makeRun(3500, { frames: 300 }))).you.rank, 1);
+  // The clock may be longer than what the replay shows, because long waits are cut.
+  assert.equal((await post('Cat', makeRun(3500, { frames: 299, clock: 300 }))).you.rank, 2);
+  assert.equal((await post('Ann', makeRun(3000, { frames: 240 }))).you.rank, 1);
+});
+
 test('less ink ranks higher, and equal runs keep the order they came in', async () => {
   await post('Ann', makeRun(3000));
   await post('Bob', makeRun(2000));
-  const { you } = await post('Cat', makeRun(3000, { frames: 200 }));
+  const { you } = await post('Cat', makeRun(3000, { frames: 299, clock: 300 }));
   assert.equal(you.rank, 3);
   const { runs, you: ann } = await read('Ann');
   assert.deepEqual(runs.map(({ name, used, mine }) => [name, used, mine]), [
@@ -119,6 +146,9 @@ test('the score comes from the replay, and broken or impossible ones are refused
     'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'medium', blots: [], spent: -500 })),
     'a share that is not what was used': change((run) => (run.share = 1)),
     'more ink than there is': change((run) => (run.lines[0].spent = 15000)),
+    'no clock': change((run) => delete run.clock),
+    'a clock that is too fast': change((run) => (run.clock = 100)),
+    'a clock that is longer than the run': change((run) => (run.clock = 400)),
     'unknown ink': change((run) => (run.lines[0].ink = 'gold')),
     'never reaching the exit': change((run) => (run.exit = 100)),
     'starting elsewhere': change((run) => (run.player.x[0] = 2500)),
@@ -149,11 +179,11 @@ test('the board shows 100 runs, and the lowest of very many are dropped', async 
   for (let i = 0; i < 305; i++) {
     add.push(env.DB.prepare('INSERT INTO players (id, key_hash, name) VALUES (?1, ?2, ?3)').bind(i + 1, `h${i}`, `P${i}`));
     add.push(
-      env.DB.prepare('INSERT INTO runs VALUES (?1, ?2, ?3, ?4, 9, 1, ?1, ?1)').bind(`r${i}`, board, i + 1, 5000 + i),
+      env.DB.prepare('INSERT INTO runs VALUES (?1, ?2, ?3, ?4, 9, 1, ?1, ?1)').bind(`r${i}`, board, i + 1, 5000 + i * 14),
     );
   }
   await env.DB.batch(add);
-  const { you } = await post('Ann', makeRun(5100));
+  const { you } = await post('Ann', makeRun(6400, { frames: 540 }));
   assert.equal(you.rank, 102);
   const { runs, you: ann } = await read('Ann');
   assert.equal(runs.length, 100);
@@ -188,12 +218,20 @@ test('a page from before an update is told so', async () => {
   assert.equal((await post('Ann', older)).error, 'old-level');
 });
 
-test('changing the ink amount keeps the board, and changing the layout starts a new one', () => {
+test('changing the ink or time keeps the board, and changing the layout starts a new one', () => {
   assert.equal(new Set(levels.map(boardOf)).size, levels.length);
-  const more = { ...level, ink: { black: 20 }, hint: 'New', clouds: [] };
+  const more = { ...level, ink: { black: 20 }, time: 99, hint: 'New', clouds: [] };
   assert.equal(boardOf(more), board);
   assert.equal(shareLeft(5000, more), 0.75);
   assert.notEqual(boardOf({ ...level, exit: { x: 29, y: 0 } }), board);
+});
+
+test('runs from before time counted stay on the board, and a better score replaces them', async () => {
+  await post('Ann', makeRun(9000));
+  await env.DB.prepare('UPDATE runs SET used = ?1, seconds = ?2').bind(2000, 40).run();
+  assert.equal((await read('Ann')).you.used, 2000);
+  assert.equal((await post('Ann', makeRun(9100))).improved, false);
+  assert.equal((await post('Ann', makeRun(3000))).improved, true);
 });
 
 test('scores and times are easy to read', () => {
@@ -202,4 +240,15 @@ test('scores and times are easy to read', () => {
   assert.equal(percent(0.83), '83.0%');
   assert.equal(clock(65.25), '1:05.3');
   assert.equal(clock(9), '0:09.0');
+});
+
+test('blots count as ink, and only where there is rope to tie to them', () => {
+  const on = { ...level, rope: true };
+  const run = makeRun(3000, { on });
+  run.blots = [{ at: 1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }];
+  run.share = 1 - 4500 / 14000;
+  assert.equal(checkRun(run, on).used, 4500);
+  assert.throws(() => checkRun(run, level), /ink/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'bold' }] }, on), /blot/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], spent: 10 }] }, on), /blot/);
 });

@@ -17,8 +17,8 @@ export function createScores({ levels, onWatch, url = import.meta.env.VITE_SCORE
   return {
     open: (level) => board.open(level),
     /** Offer a finished run to the board, in this part of the page. */
-    finish(parent, { level, used, replay }) {
-      entry.show(parent, { level, board: boardOf(level), used, replay });
+    finish(parent, { level, used, seconds, replay }) {
+      entry.show(parent, { level, board: boardOf(level), used, seconds, replay });
     },
     leave: () => entry.hide(),
   };

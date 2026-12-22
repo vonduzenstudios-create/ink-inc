@@ -34,6 +34,7 @@ export const rollOut = {
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: EXIT.x + 6, y: EXIT.y },
   ink: { black: 18 },
+  time: 60,
   bounds: { left: -2, right: EXIT.x + 11, bottom: END.y - 2.5, top: 9 },
   solids: [
     {

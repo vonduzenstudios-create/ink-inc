@@ -40,7 +40,7 @@ export class ScoreClient {
     return this.#player.name;
   }
 
-  /** {runs: [{id, name, used, seconds, mine}], you: {id, used, rank} or null} */
+  /** {runs: [{id, name, used, seconds, mine}], you: {id, used, seconds, rank} or null} */
   board(board) {
     return this.#ask(`/boards/${encodeURIComponent(board)}?key=${this.#player.key}`);
   }
@@ -51,7 +51,7 @@ export class ScoreClient {
     return { name, replay: toBytes(replay) };
   }
 
-  /** Put a run on its board. Returns {you: {rank, used}, improved}. */
+  /** Put a run on its board. Returns {you: {rank, used, seconds}, improved}. */
   async post(board, replay, name = this.name) {
     const answer = await this.#send('/runs', { board, replay: toText(replay), name });
     this.#remember(name);

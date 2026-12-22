@@ -1,4 +1,5 @@
 import './game.css';
+import { clock } from '../scores/text.js';
 import { gradeFor } from './grade.js';
 
 /** Level name and hint at the top of the screen, and a tab for each page. */
@@ -24,7 +25,11 @@ export class Header {
       board.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4c0 3.5 1.5 5 4 5M16.5 5.5H20c0 3.5-1.5 5-4 5M12 14v5M8 19.5h8"/></svg>';
       this.pages.append(board);
     }
-    document.body.append(this.title, this.pages);
+    this.time = document.createElement('div');
+    this.time.className = 'level-time';
+    this.time.setAttribute('role', 'timer');
+    this.time.setAttribute('aria-label', 'Time');
+    document.body.append(this.title, this.pages, this.time);
   }
 
   #button(label, onClick) {
@@ -36,6 +41,12 @@ export class Header {
     el.addEventListener('pointerdown', (e) => e.preventDefault());
     el.addEventListener('click', onClick);
     return el;
+  }
+
+  /** @param seconds on the level's clock, or null for no clock */
+  showTime(seconds) {
+    const text = seconds === null ? '' : clock(seconds);
+    if (this.time.textContent !== text) this.time.textContent = text;
   }
 
   show(index) {

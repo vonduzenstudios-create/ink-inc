@@ -1,5 +1,5 @@
-import { BOARD_SIZE, MAX_REPLAY, NAME_LENGTH, shareLeft, tidyName } from './rules.js';
-import { percent } from './text.js';
+import { BOARD_SIZE, MAX_REPLAY, NAME_LENGTH, scoreOf, tidyName } from './rules.js';
+import { points } from './text.js';
 
 /** The part of the end-of-level report that puts the run on the board. */
 export class Entry {
@@ -30,7 +30,7 @@ export class Entry {
     this.root.querySelector('.open').addEventListener('click', () => onOpen(this.#run.level));
   }
 
-  /** @param run {level, board, used, replay}, where replay is a promise of bytes, or of null if it got too long */
+  /** @param run {level, board, used, seconds, replay}, where replay is a promise of bytes, or of null if it got too long */
   async show(parent, run) {
     this.#run = run;
     this.form.hidden = true;
@@ -40,10 +40,11 @@ export class Entry {
       const [{ runs, you }, replay] = await Promise.all([this.client.board(run.board), run.replay]);
       if (this.#run !== run) return;
       run.bytes = replay;
-      const place = 1 + runs.filter(({ used, mine }) => used <= run.used && !mine).length;
-      if (you && you.used <= run.used) this.#say(`Your best run is number ${you.rank}.`);
+      const total = (r) => scoreOf(r, run.level).total;
+      const place = 1 + runs.filter((r) => total(r) >= total(run) && !r.mine).length;
+      if (you && total(you) >= total(run)) this.#say(`Your best run is number ${you.rank}.`);
       else if (place > BOARD_SIZE) {
-        this.#say(`To get in the top ${BOARD_SIZE}, finish with more than ${percent(shareLeft(runs.at(-1).used, run.level))} left.`);
+        this.#say(`To get in the top ${BOARD_SIZE}, score more than ${points(total(runs.at(-1)))}.`);
       } else if (!replay || replay.length > MAX_REPLAY) this.#say('This run took too long to go on the board. Try a quicker one.');
       else if (this.client.name) await this.#post(this.client.name);
       else {

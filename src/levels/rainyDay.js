@@ -17,6 +17,7 @@ export const rainyDay = {
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 6, y: BANK },
   ink: { black: 20 },
+  time: 90,
   bounds: { left: -2, right: FAR + 11, bottom: -6.5, top: 11 },
   rain: 0.8,
   water: [{ x: SHORE - 0.5, y: WATER, w: FAR - SHORE + 0.5, current: -0.9 }],
