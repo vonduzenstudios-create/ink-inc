@@ -1,7 +1,7 @@
 import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
-const PIT = { left: 5.7, right: 9.1, bottom: -2.6 };
-const SLOPE = 1.7; // it goes down from the hole to the basket
+const PIT = { left: 5.7, right: 9.1, bottom: -1.5 };
+const SLOPE = 1.4; // it goes down from the hole to the basket
 const DIP = { left: 19.5, right: 27.3, bottom: -2.1 }; // the basket stands in here, up to its rim
 const WALL = { left: 32, right: 34.6, top: 4.8 };
 const NOTCH = { left: 32.5, right: 34.1, bottom: 3.8 };
