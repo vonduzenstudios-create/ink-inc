@@ -7,6 +7,8 @@ const OVERSHOOT = 1.65;
 const DRIVE = 0.9; // how fast air inside a wind picks up its speed again, per second
 const CALMING = 0.6; // how fast air outside of any wind settles, per second
 
+const APART = 60; // metres of calm between winds that need nothing from each other
+
 export const AIR_DENSITY = 1.2; // kg per square metre
 
 /**
@@ -102,6 +104,11 @@ export class Air {
       const r = Math.ceil(y0 + ((y1 - y0) * (c - x0)) / (x1 - x0));
       if (c >= 0 && c < cols && r >= 0 && r <= rows) this.openV[r * cols + c] = 0;
     }
+  }
+
+  /** Whether a point lies on the grid. */
+  covers(x, y) {
+    return x >= this.left && y >= this.bottom && x <= this.left + this.cols * CELL && y <= this.bottom + this.rows * CELL;
   }
 
   /** Speed of the air at a point. */
@@ -232,6 +239,36 @@ export class Air {
   #place(i, cols, dx, dy) {
     return { x: this.left + ((i % cols) + dx) * CELL, y: this.bottom + (Math.floor(i / cols) + dy) * CELL };
   }
+}
+
+/**
+ * The air around all winds of a level. Winds that are far apart each get a grid of their own, so the
+ * calm between them costs no time. It is used just like Air.
+ */
+export function airOf(winds, solids, pools) {
+  const groups = [];
+  for (const wind of winds) {
+    const near = groups.filter((group) => group.some((other) => areClose(wind, other)));
+    for (const group of near) groups.splice(groups.indexOf(group), 1);
+    groups.push([...near.flat(), wind]);
+  }
+  const airs = groups.map((group) => new Air(group, solids, pools));
+  if (airs.length === 1) return airs[0];
+  const each = (name) => (...args) => airs.forEach((air) => air[name](...args));
+  return {
+    winds,
+    setGround: each('setGround'),
+    lean: each('lean'),
+    reset: each('reset'),
+    block: each('block'),
+    update: each('update'),
+    at: (x, y) => airs.find((air) => air.covers(x, y))?.at(x, y) ?? { x: 0, y: 0 },
+  };
+}
+
+/** Whether what one wind does could matter to the other, as when air has to go around through a cave. */
+function areClose(a, b) {
+  return a.x < b.x + b.w + APART && b.x < a.x + a.w + APART && a.y < b.y + b.h + APART && b.y < a.y + a.h + APART;
 }
 
 /** Gusts repeat the same way in every run. */

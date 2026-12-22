@@ -1,5 +1,5 @@
 import { downOf } from '../core/tilt.js';
-import { Air, AIR_DENSITY } from './air.js';
+import { AIR_DENSITY, airOf } from './air.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
 import { FILM, Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
@@ -12,6 +12,7 @@ const WATER_CALMS = 0.7; // metres per second of extra drag up and down, so that
 const AIR_FRONT = 1.3;
 const AIR_BACK = 0.7;
 const AIR_RUB = 0.02;
+const TWIRL = 1.5; // how hard wind turns a pinwheel
 const FEEL_AIR = 0.9; // metres in front of a piece at which the wind that meets it is measured
 const FEEL_LOSS = 1.65; // and how much faster it would be there on a finer grid (from plates held in a steady wind)
 
@@ -63,7 +64,7 @@ export class Weather {
     this.top = bounds?.top ?? Infinity;
     this.gravity = gravity;
     this.pools = water.length ? [new Pool(water, solids, gravity, bounds)] : [];
-    this.air = winds.length ? new Air(winds, solids, this.pools) : null;
+    this.air = winds.length ? airOf(winds, solids, this.pools) : null;
     /** Drops of water that the player paints. */
     this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
   }
@@ -140,7 +141,10 @@ export class Weather {
       pool.settle();
     }
     this.#isFresh = false;
-    for (const shape of this.#shapes.values()) this.#act(shape, dt);
+    for (const shape of this.#shapes.values()) {
+      this.#act(shape, dt);
+      if (shape.object.vane) this.#twirl(shape.object, dt);
+    }
     for (const pool of this.pools) {
       if (this.air) for (let i = 0; i < pool.count; i++) pool.wind[i] = this.air.at(pool.columnX(i), pool.level + 0.8).x;
       pool.update(dt);
@@ -372,10 +376,26 @@ export class Weather {
     }
   }
 
+  /**
+   * The blades of a pinwheel are bent out of the page, so wind from any side turns it the same way,
+   * until their tips go about as fast as the wind. An outline alone can't know that.
+   */
+  #twirl({ body, pose, vane }, dt) {
+    if (!this.air || !body) return;
+    let speed = 0;
+    for (const [side, up] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const wind = this.air.at(pose.x + side * vane * 1.2, pose.y + up * vane * 1.2);
+      speed += Math.hypot(wind.x, wind.y) / 4;
+    }
+    const lacks = speed / vane - body.angvel();
+    if (speed < 0.3 || lacks <= 0) return;
+    body.applyTorqueImpulse(AIR_DENSITY * vane ** 3 * speed * lacks * TWIRL * dt, true);
+  }
+
   /** Water and air push on every piece of outline that they flow against. */
   #rub(shape, pool, push) {
-    const { silhouette, object: { pose }, sides } = shape;
-    const { air } = this;
+    const { silhouette, object: { pose, vane }, sides } = shape;
+    const air = vane ? null : this.air; // a pinwheel has its own rule for wind
     const cos = Math.cos(pose.angle);
     const sin = Math.sin(pose.angle);
     const across = air ? spanOf(silhouette, cos, sin) : 0;

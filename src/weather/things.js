@@ -53,13 +53,14 @@ export function drawnThing(stroke) {
 
 const EMPTY = { area: 0, centre: { x: 0, y: 0 }, inertia: 0, density: 0 };
 
-/** Something solid that belongs to the level: { body, outline, art }, with the outline around its body. */
-export function levelThing({ body, outline, art }) {
+/** Something solid that belongs to the level: { body, outline, art, vane }, with the outline around its body. */
+export function levelThing({ body, outline, art, vane = 0 }) {
   return {
     ...levelScenery({ outline, art }),
     key: body.handle,
     pose: poseOf(body),
     body,
+    vane, // how far the blades of a pinwheel reach
     // Water in a dent of a piece of land.
     onCargo(cargo) {
       const { area, centre, inertia, density } = cargo ?? EMPTY;
