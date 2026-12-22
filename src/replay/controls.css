@@ -39,6 +39,10 @@
   cursor: pointer;
 }
 
+.replay [hidden] {
+  display: none;
+}
+
 .replay .play {
   width: 44px;
   padding: 0;
@@ -90,6 +94,7 @@ body:has(.replay) .level-title p {
   }
 
   .replay .speed,
+  .replay .race,
   .replay .close {
     order: 3;
   }

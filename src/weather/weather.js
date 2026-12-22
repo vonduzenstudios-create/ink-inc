@@ -1,3 +1,4 @@
+import { downOf } from '../core/tilt.js';
 import { Air, AIR_DENSITY } from './air.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
 import { FILM, Pool, WATER_DENSITY } from './pool.js';
@@ -50,6 +51,10 @@ export class Weather {
   /** Things that just hit the water: { x, y, speed, size }. Emptied by whoever draws them. */
   splashes = [];
 
+  /** Radians that the page is tipped, and which way things fall on it then. */
+  angle = 0;
+  down = { x: 0, y: -1 };
+
   #afloat = new Set(); // handles of bodies that water or helium holds up
   #isFresh = true; // until the first step after a start or a jump in a recording
   #shapes = new Map(); // key: { silhouette, object, sides }
@@ -61,6 +66,16 @@ export class Weather {
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
     /** Drops of water that the player paints. */
     this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
+  }
+
+  /** The page is tipped by some radians, right side down. Call it before `update`. */
+  lean(angle) {
+    if (angle === this.angle) return;
+    this.angle = angle;
+    this.down = downOf(angle);
+    for (const pool of this.pools) pool.lean(angle);
+    this.air?.lean(angle);
+    this.paint?.lean(angle);
   }
 
   /** Part of the level's ground was erased, or put back. */
@@ -81,6 +96,7 @@ export class Weather {
     this.#afloat.clear();
     this.splashes = [];
     this.#isFresh = true;
+    this.lean(0);
     for (const pool of this.pools) pool.reset();
     this.air?.reset();
     this.paint?.reset();
@@ -110,7 +126,7 @@ export class Weather {
     this.#afloat.clear();
     for (const shape of this.#shapes.values()) {
       const { silhouette, object } = shape;
-      const spilled = silhouette.tilt(object.pose.angle);
+      const spilled = silhouette.tilt(object.pose.angle - this.angle); // what it can hold goes by which way is down
       if (spilled) this.#give(object.pose, spilled);
       if (spilled || shape.sides === undefined || shape.revision !== silhouette.revision) {
         shape.sides = silhouette.facets.map((facet) => silhouette.sidesOf(facet));
@@ -204,7 +220,7 @@ export class Weather {
 
   #poolNear({ silhouette, object: { pose } }) {
     const { reach } = silhouette;
-    return this.pools.find((p) => pose.x + reach > p.x && pose.x - reach < p.right && pose.y - reach < p.level + 2);
+    return this.pools.find((p) => pose.x + reach > p.x && pose.x - reach < p.right && (pose.y - reach < p.level + 2 || p.hasLeant));
   }
 
   /**
@@ -280,7 +296,7 @@ export class Weather {
     for (const hollow of silhouette.hollows) {
       hollow.pouring = 0;
       const lip = toWorld(pose, hollow.lip.x, hollow.lip.y);
-      const over = pool.surfaceAt(lip.x, lip.y) - (pose.y + hollow.spill);
+      const over = pool.surfaceAt(lip.x, lip.y) - (this.angle ? lip.y : pose.y + hollow.spill);
       const room = hollow.capacity - hollow.water;
       if (over <= 0 || room <= 1e-6) continue;
       const wanted = Math.min(room, POUR_IN * over ** 1.5 * dt);
@@ -304,7 +320,7 @@ export class Weather {
    * takes the place of. The sum is what makes things float level, lean or roll over.
    */
   #float(shape, pool, push) {
-    const lift = WATER_DENSITY * this.gravity * CELL ** 2;
+    const lift = WATER_DENSITY * this.gravity * -this.down.y * CELL ** 2;
     eachCell(shape, (rx, ry, x, y, owner) => {
       const share = Math.min(1, (pool.surfaceAt(x, y) - y) / CELL + 0.5);
       if (share > 0) push.force(rx, ry, -lift * share * pool.slopeAt(x, y), lift * share, owner);
@@ -321,7 +337,8 @@ export class Weather {
     const at = toWorld(pose, centre.x, centre.y);
     const [rx, ry] = [at.x - pose.x, at.y - pose.y];
     const newtons = kg * this.gravity;
-    push.force(rx, ry, 0, newtons * Math.min(1, Math.max(0, (this.top - at.y) / THIN)), owner);
+    const pull = newtons * Math.min(1, Math.max(0, (this.top - at.y) / THIN));
+    push.force(rx, ry, -this.down.x * pull, -this.down.y * pull, owner);
     const wind = this.#windPast(at, spread * Math.SQRT2 + FEEL_GAS);
     if (carries) push.dragMoved(rx, ry, newtons / DRIFT, newtons / RISE, spread, wind, owner);
     else for (const side of [-spread, spread]) {
@@ -349,7 +366,8 @@ export class Weather {
       for (let i = 0; i < count; i++) {
         const lx = silhouette.xOf(cells[i]);
         const ly = silhouette.yOf(cells[i]);
-        push.load(silhouette.owner[cells[i]], lx * cos - ly * sin, lx * sin + ly * cos, 0, -weight * Math.min(1, count - i));
+        const newtons = weight * Math.min(1, count - i);
+        push.load(silhouette.owner[cells[i]], lx * cos - ly * sin, lx * sin + ly * cos, this.down.x * newtons, this.down.y * newtons);
       }
     }
   }

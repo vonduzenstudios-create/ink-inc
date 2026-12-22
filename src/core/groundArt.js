@@ -4,6 +4,7 @@ import { inset, lineGeometry, lineMaterial, outlinedShape, subdivide } from '../
 import { INK } from '../art/palette.js';
 import { hatch } from '../ink/geometry.js';
 import { areaFrom, grow, holdsPoint, piecesOf, ringsOf, seamed } from './clip.js';
+import { rulerMarks } from './steelArt.js';
 
 const LINE = 0.16;
 const INNER = 0.055;
@@ -16,11 +17,11 @@ export class GroundArt {
   #shape;
   #tufts;
 
-  constructor(points, color, thorns) {
+  constructor(points, color, thorns, steel = false) {
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
     this.#whole = this.#shape.children.map(({ geometry }) => geometry);
-    this.#tufts = grassTufts(points, color, thorns);
+    this.#tufts = steel ? rulerMarks(points) : grassTufts(points, color, thorns);
     this.group.add(this.#shape, this.#tufts);
   }
 

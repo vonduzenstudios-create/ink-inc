@@ -1,4 +1,7 @@
+import { page } from '../art/page.js';
 import { emit } from '../core/events.js';
+import { Trail } from '../looks/trail.js';
+import { worn } from '../looks/worn.js';
 import { Deaths } from '../deaths/index.js';
 import { Animator } from './animator.js';
 import { Figure } from './figure.js';
@@ -8,6 +11,7 @@ import { Puffs } from './puffs.js';
 import { BreathArt } from './breathArt.js';
 import { BODY, BREATH, MOVE } from './tuning.js';
 
+const BRACE = 0.5; // share of the page's tilt that they lean back up
 const DEPTH = 3; // drawn in front of the level and its crates
 
 /**
@@ -16,19 +20,21 @@ const DEPTH = 3; // drawn in front of the level and its crates
  * the last two steps. Animation runs on physics time, so it slows down with it.
  */
 export class Player {
-  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope, getSolids, isUnderWater }) {
+  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope, getSolids, isUnderWater, getLook = worn }) {
     this.spawn = { ...spawn };
     this.bottom = bottom; // falling below this starts the player over
     this.input = input;
     this.motor = motor ?? new Motor({ RAPIER, world, spawn, isAfloat, findRope });
     this.animator = new Animator();
-    this.figure = new Figure();
+    this.figure = new Figure(getLook);
+    this.getLook = getLook;
     this.puffs = new Puffs();
     this.breathArt = new BreathArt();
+    this.trail = new Trail();
     this.dead = false;
     this.scene = scene;
-    scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
-    this.deaths = new Deaths({ scene, getSolids, isUnderWater });
+    scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
+    this.deaths = new Deaths({ scene, getSolids, isUnderWater, getLook });
 
     this.previous = { ...spawn };
     this.position = { ...spawn }; // body centre as drawn, for the camera
@@ -37,6 +43,7 @@ export class Player {
     this.dt = 0;
     this.drawnTime = 0;
     this.puffTimer = 0;
+    this.braced = 0;
   }
 
   get body() {
@@ -123,15 +130,25 @@ export class Player {
 
     const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
     this.shownPose = pose;
-    const { breath } = this.motor;
-    this.figure.draw(pose, this.animator.turn, this.animator.time, { breath });
+    const { breath, crouching, headroom } = this.motor;
+    this.figure.draw(pose, this.animator.turn, this.animator.time, { breath, room: crouching ? headroom : Infinity });
     if (this.dead) this.breathArt.hide();
     else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
     this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
+    this.figure.mesh.rotation.z = this.#brace(dt);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
+    this.trail.update(dt, this.getLook().trail, this.dead ? null : feet);
     this.deaths.update(dt);
+  }
+
+  /** On a tipped page they lean against it a little. It is only for show: they stand as firm as ever. */
+  #brace(dt) {
+    const { x, y } = page.down.value;
+    const goal = !this.dead && ['ground', 'air'].includes(this.motor.state) ? Math.atan2(x, -y) * BRACE : 0;
+    this.braced += (goal - this.braced) * (1 - Math.exp(-14 * dt));
+    return this.braced;
   }
 
   groundAt(feet, x) {
@@ -171,10 +188,11 @@ export class Player {
 
   dispose() {
     this.input.dispose?.();
-    this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
+    this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
     this.breathArt.dispose();
     this.figure.dispose();
     this.puffs.dispose();
+    this.trail.dispose();
     this.deaths.clear();
     this.motor.world.removeRigidBody(this.motor.body);
   }

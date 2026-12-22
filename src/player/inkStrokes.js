@@ -73,8 +73,9 @@ export class InkStrokes {
     }
   }
 
-  /** `width(t)` is the full width at t from 0 to 1 along the points. */
+  /** `width(t)` is the full width at t from 0 to 1 along the points. `color` can be a function of t, too. */
   line(points, width, color, closed = false) {
+    const colorAt = typeof color === 'function' ? color : () => color;
     this.z += 0.002;
     const last = points.length - 1;
     const edges = points.map((p, i) => {
@@ -89,12 +90,13 @@ export class InkStrokes {
       const q = points[i + 1];
       const e = edges[i];
       const f = edges[i + 1];
-      this.triangle(p.x + e.nx, p.y + e.ny, p.x - e.nx, p.y - e.ny, q.x + f.nx, q.y + f.ny, color);
-      this.triangle(q.x + f.nx, q.y + f.ny, p.x - e.nx, p.y - e.ny, q.x - f.nx, q.y - f.ny, color);
+      const tint = colorAt(i / last);
+      this.triangle(p.x + e.nx, p.y + e.ny, p.x - e.nx, p.y - e.ny, q.x + f.nx, q.y + f.ny, tint);
+      this.triangle(q.x + f.nx, q.y + f.ny, p.x - e.nx, p.y - e.ny, q.x - f.nx, q.y - f.ny, tint);
     }
     if (closed) return;
-    this.cap(points[0], edges[0].half, color);
-    this.cap(points[last], edges[last].half, color);
+    this.cap(points[0], edges[0].half, colorAt(0));
+    this.cap(points[last], edges[last].half, colorAt(1));
   }
 
   cap(p, radius, color) {

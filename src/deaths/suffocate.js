@@ -27,7 +27,7 @@ const FALL = [[0, 0.28, reared], [0.32, 0.62, kneeling], [0.72, 1.05, slumped]];
 
 /** Out of breath, they clutch their throat, drop to their knees and slump, and then fade into bubbles. */
 export class Suffocate {
-  constructor({ root, feet, pose, turn, follow }) {
+  constructor({ root, feet, pose, turn, follow, getLook }) {
     this.root = root;
     this.feet = { ...feet };
     this.velocity = { x: 0, y: 0 };
@@ -35,7 +35,7 @@ export class Suffocate {
     this.turn = turn;
     this.follow = follow;
     this.age = 0;
-    this.figure = new Figure();
+    this.figure = new Figure(getLook);
     root.add(this.figure.mesh);
     // The last breath, and then what is left of them.
     this.bubbles = [

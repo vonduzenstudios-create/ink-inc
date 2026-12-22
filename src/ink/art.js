@@ -5,13 +5,16 @@ import { fillGeometry, inset, lineGeometry, lineMaterial } from '../art/lines.js
 import { NOISE_GLSL, page } from '../art/page.js';
 import { dist, lineMass } from './geometry.js';
 import { nearestOn } from './parts.js';
+import { halves } from './poles.js';
 
 const CORE_SHARE = 0.3; // width of the coloured core, compared to the line
+const POLE_SHARE = 0.56; // the same for the red and blue of a magnet, which have to be seen from afar
 const RAGGED = 0.03; // metres that the ink of a cut shape ends short of its lines, whose edges aren't quite straight
 const DRY_SECONDS = 2.6;
 const POOL_START = 0.55; // radius of the blot where the pen first pauses, compared to the line's width
 const POOL_FULL = 1.1;
 const STRAINED = new THREE.Color(0xe0392b);
+const PALE = new THREE.Color(0xffffff);
 
 /**
  * What was poured into a shape. Ink is scribbled in with a pen: strokes land all over the inside, never
@@ -161,11 +164,15 @@ export class StrokeArt {
     // Your ink keeps its colour when the rest of the page drains.
     this.coreMaterial = lineMaterial(ink.core, { vivid: true });
     this.lineMaterial = lineMaterial(ink.line, { vivid: true });
+    this.endMaterial = ink.poles ? lineMaterial(ink.poles[1], { vivid: true }) : null;
     this.group.position.z = 2;
   }
 
-  /** local means the points are now relative to the line's body, which keeps their order. */
-  setShape({ points, closed, rims, scribble }, { local = false } = {}) {
+  /**
+   * local means the points are now relative to the line's body, which keeps their order. pole is 0 or 1
+   * for a bit of a magnet that is all in its first or its second colour.
+   */
+  setShape({ points, closed, rims, scribble, pole }, { local = false } = {}) {
     this.#clear();
     this.#points = points;
     this.#movePools(points, local);
@@ -185,7 +192,7 @@ export class StrokeArt {
       this.#addGlare(points, centre);
     }
     this.#add(lineGeometry(points, this.ink.width, { closed }), this.lineMaterial, 0.02);
-    this.#add(lineGeometry(points, this.ink.width * CORE_SHARE, { closed }), this.coreMaterial, 0.03);
+    this.#addCore(points, closed, pole);
   }
 
   /** A piece of a filled shape. Only the old outline has a line, and the ink ends where it was cut. */
@@ -199,8 +206,19 @@ export class StrokeArt {
     this.#add(fillGeometry(outline, holes), material, 0);
     for (const rim of rims) {
       this.#add(lineGeometry(rim, this.ink.width), this.lineMaterial, 0.02);
-      this.#add(lineGeometry(rim, this.ink.width * CORE_SHARE), this.coreMaterial, 0.03);
+      this.#addCore(rim);
     }
+  }
+
+  /** The coloured middle of a line. That of a magnet has two halves. */
+  #addCore(points, closed = false, pole = undefined) {
+    if (!this.ink.poles) {
+      this.#add(lineGeometry(points, this.ink.width * CORE_SHARE, { closed }), this.coreMaterial, 0.03);
+      return;
+    }
+    const materials = [this.coreMaterial, this.endMaterial];
+    const bits = pole === undefined ? halves(points, closed) : [0, 1].map((i) => (i === pole ? points : []));
+    bits.forEach((bit, i) => bit.length && this.#add(lineGeometry(bit, this.ink.width * POLE_SHARE), materials[i], 0.03));
   }
 
   /** A bright curve along the inside of the outline. It is drawn around the middle of the shape. */
@@ -263,7 +281,7 @@ export class StrokeArt {
     gas.value = Boolean(ink.lift);
     // The outline of a balloon takes on the colour of its gas.
     this.dryColor.set(gas.value ? ink.core : this.ink.core);
-    if (this.#age >= DRY_SECONDS) this.coreMaterial.uniforms.color.value.copy(this.dryColor);
+    if (this.#age >= DRY_SECONDS && !this.ink.poles) this.coreMaterial.uniforms.color.value.copy(this.dryColor);
   }
 
   /** Let ink gather where the pen is resting. */
@@ -296,7 +314,8 @@ export class StrokeArt {
   dry(dt) {
     this.#age += dt;
     const t = Math.min(1, this.#age / DRY_SECONDS);
-    this.coreMaterial.uniforms.color.value.lerpColors(this.wetColor, this.dryColor, t * t);
+    if (this.endMaterial) this.endMaterial.uniforms.wet.value = 1 - t;
+    else this.coreMaterial.uniforms.color.value.lerpColors(this.wetColor, this.dryColor, t * t);
     this.lineMaterial.uniforms.wet.value = this.coreMaterial.uniforms.wet.value = 1 - t;
     return t < 1;
   }
@@ -309,7 +328,12 @@ export class StrokeArt {
   /** Redden the core of a line as it gets close to snapping. */
   showStrain(strain) {
     const t = Math.min(1, Math.max(0, strain * 1.4 - 0.4));
-    this.coreMaterial.uniforms.color.value.lerpColors(this.dryColor, STRAINED, t);
+    if (!this.ink.poles) {
+      this.coreMaterial.uniforms.color.value.lerpColors(this.dryColor, STRAINED, t);
+      return;
+    }
+    // Red means something else on a magnet, so its colours fade instead.
+    [this.coreMaterial, this.endMaterial].forEach(({ uniforms }, i) => uniforms.color.value.set(this.ink.poles[i]).lerp(PALE, t));
   }
 
   dispose() {
@@ -319,6 +343,7 @@ export class StrokeArt {
     this.group.removeFromParent();
     this.lineMaterial.dispose();
     this.coreMaterial.dispose();
+    this.endMaterial?.dispose();
   }
 
   #add(geometry, material, z) {
@@ -335,7 +360,7 @@ export class StrokeArt {
       const { geometry, material } = mesh;
       mesh.removeFromParent();
       geometry.dispose();
-      if (material !== this.lineMaterial && material !== this.coreMaterial) material.dispose();
+      if (material !== this.lineMaterial && material !== this.coreMaterial && material !== this.endMaterial) material.dispose();
     }
   }
 }

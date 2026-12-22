@@ -304,16 +304,17 @@ export class Glue {
   /** One fixed step, after drawings and ropes have moved. */
   fixedUpdate(dt) {
     if (!this.patches.length) return;
-    const gravity = Math.abs(this.#physics.world.gravity.y);
-    for (const stroke of this.#getStrokes()) if (stroke.glue) this.#carry(stroke, dt, gravity);
+    const { gravity: g } = this.#physics.world;
+    const gravity = Math.hypot(g.x, g.y);
+    for (const stroke of this.#getStrokes()) if (stroke.glue) this.#carry(stroke, dt);
     for (const patch of this.patches.filter((p) => p.update(dt, gravity))) this.#tear(patch);
   }
 
   /** Work out what each patch under a drawing has to hold, as if everything stood still. */
-  #carry(stroke, dt, gravity) {
+  #carry(stroke, dt) {
     const { body, bend, grips } = stroke;
-    const hung = this.#axleLoads(stroke, dt, gravity);
-    const forces = [...this.#forcesOn(stroke, dt, gravity), ...hung];
+    const hung = this.#axleLoads(stroke, dt);
+    const forces = [...this.#forcesOn(stroke, dt), ...hung];
     const total = grips.reduce((sum, { share, patch }) => sum + share * patch.strength, 0);
     const weights = grips.map(({ share, patch }) => (share * patch.strength) / total);
     const middle = { x: 0, y: 0 };
@@ -344,12 +345,13 @@ export class Glue {
   }
 
   /** Everything that pushes on a drawing, apart from glue and axles: { x, y, fx, fy, torque } in the world. */
-  #forcesOn({ body, parts, loads, pulls = [] }, dt, gravity) {
+  #forcesOn({ body, parts, loads, pulls = [] }, dt) {
     const { world } = this.#physics;
+    const { gravity } = world;
     const o = body.translation();
     const forces = parts.map((part) => {
       const { area: kg, centre } = partMass(part);
-      return { ...toWorld(body, centre), fx: 0, fy: -kg * gravity };
+      return { ...toWorld(body, centre), fx: kg * gravity.x, fy: kg * gravity.y };
     });
     for (let i = 0; i < body.numColliders(); i++) readContacts(world, body.collider(i), dt, (at, fx, fy) => forces.push({ x: at.x, y: at.y, fx, fy }));
     for (const load of loads?.values() ?? []) forces.push({ x: o.x, y: o.y, ...load });
@@ -357,12 +359,12 @@ export class Glue {
   }
 
   /** What hangs on, or stands on, a stuck drawing by its axles. */
-  #axleLoads(stroke, dt, gravity) {
+  #axleLoads(stroke, dt) {
     return this.#getAxles().flatMap(({ frame, wheel, anchor, wheelAnchor }) => {
       if (frame !== stroke && wheel !== stroke) return [];
       const [other, here] = frame === stroke ? [wheel, anchor] : [frame, wheelAnchor];
       if (other.glue) return [];
-      const sum = this.#forcesOn(other, dt, gravity).reduce((s, f) => ({ fx: s.fx + f.fx, fy: s.fy + f.fy }), { fx: 0, fy: 0 });
+      const sum = this.#forcesOn(other, dt).reduce((s, f) => ({ fx: s.fx + f.fx, fy: s.fy + f.fy }), { fx: 0, fy: 0 });
       return [{ ...toWorld(stroke.body, here), ...sum, block: here.block }];
     });
   }
