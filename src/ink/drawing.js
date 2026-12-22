@@ -9,7 +9,7 @@ import { InkHud } from './hud.js';
 import { INKS, LINE_WIDTH, PENCIL } from './inks.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
-import { Sketch } from './sketch.js';
+import { Sketch, SKETCH_WIDTH } from './sketch.js';
 import { applyFill, createStrokeBody, loopOf, shapeStroke } from './stroke.js';
 
 const DRAWING_TIME_SCALE = 0.04;
@@ -54,19 +54,26 @@ export class Drawing {
   #hover = null;
   #listeners = new AbortController();
 
-  constructor({ physics, view, loop, ink, killY, getPlayerCollider = () => null }) {
+  constructor({ physics, view, loop, ink, killY, getPlayerCollider = () => null, onSelect = () => {} }) {
     this.#physics = physics;
     this.#view = view;
     this.#loop = loop;
     this.#getPlayerCollider = getPlayerCollider;
     this.#pen = new Pen(physics);
     this.killY = killY;
+    this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
     this.#selected = this.#inkId = Object.keys(ink)[0];
     this.hud = new InkHud(this.reserves, (id) => this.select(id));
     this.joinRing = this.#makeJoinRing();
     this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
+    this.#reportTool();
+  }
+
+  #reportTool() {
+    const pencil = this.#selected === 'pencil';
+    this.onSelect({ tool: pencil ? 'pencil' : 'pen', width: pencil ? SKETCH_WIDTH : LINE_WIDTH });
   }
 
   /** True while the mouse button is held to draw, fill or ink something. */
@@ -79,6 +86,7 @@ export class Drawing {
     if (id in this.reserves.capacity) this.#inkId = id;
     else if (id !== 'pencil') return;
     this.#selected = id;
+    this.#reportTool();
   }
 
   /** Clear the page and refill every reserve. */
@@ -205,8 +213,11 @@ export class Drawing {
     const end = old ? null : this.#strokeEnd(at, inkId);
     const line = { inkId, ink, points: [], base: old?.path ?? [], through: this.#wheelsAt(at), changed: true, joins: false };
     line.blocks = this.#blocks(line.through, end?.stroke);
-    const start = old?.path.at(-1) ?? end?.path.at(-1) ?? this.#pen.findStart(at, line.blocks);
+    const tip = (old ?? end)?.path.at(-1);
+    // The end of a line usually rests on something, so lift the pen clear of that first.
+    const start = this.#pen.findStart(tip ?? at, line.blocks);
     if (!start) return;
+    if (tip && tip !== start) line.points.push(tip);
     line.points.push(start);
     if (pencil) {
       line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, inkId });
