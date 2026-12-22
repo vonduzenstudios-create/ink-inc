@@ -157,6 +157,17 @@ test('a replay tells when the player is crouched, and one from before that has n
   assert.equal(ghost.motor.headroom, 0.8);
 });
 
+test('a replay tells how much breath the player has, and one from before that has all of it', async () => {
+  const { run } = play();
+  assert.equal(run.player.breath, undefined, 'it is left out if they never ran short');
+  const old = show(await decode(await encode(run)));
+  assert.equal(old.ghost.motor.breath, 1);
+  const player = { ...run.player, breath: run.player.x.map(() => 40) };
+  const { ghost } = show(await decode(await encode({ ...run, player })));
+  assert.equal(ghost.motor.breath, 0.4);
+  await assert.rejects(encode({ ...run, player: { ...player, breath: player.breath.map(() => 101) } }).then(decode));
+});
+
 test('waiting around takes no space', () => {
   const { run } = play();
   assert.ok(run.frames <= run.ticks);

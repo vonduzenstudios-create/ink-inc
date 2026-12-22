@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { Bleed } from './bleed.js';
 import { Burst } from './burst.js';
 import { RollOver, Squash } from './squash.js';
+import { Suffocate } from './suffocate.js';
 
 /**
  * Every way to die. To add one:
- * - write its effect. It is made with { root, feet, pose, turn, a, b, solids, isUnderWater }: a group to
+ * - write its effect. It is made with { root, feet, pose, turn, a, b, solids, isUnderWater, follow }: a group to
  *   draw in, where the player's feet are, how they were drawn last, and two numbers of its own.
+ *   follow() tells where their feet are now, or null once they are back.
  *   update(dt) moves it on, `done` tells when nothing of it is left, and dispose() removes it.
  * - list it here. `seconds` is how long the player is gone. The effect can go on after that.
+ *   With `lingers` the body stays in the world meanwhile, and moves along with what it is in.
  * - add its name at the end of EVENTS in src/replay/format.js, so that replays show it.
  * - call #hurt(name, a, b) in src/game/game.js when it happens. a and b are saved in centimetres.
  */
@@ -17,6 +20,7 @@ export const DEATHS = {
   squash: { Effect: Squash, seconds: 1.05 }, // a: wall they are flattened on, -1 left, 1 right or 0 for the floor. b: speed
   rollOver: { Effect: RollOver, seconds: 1.3 }, // a: speed to the right. b: radius of what rolls
   bleed: { Effect: Bleed, seconds: 1.5 }, // a: how high the water is above the feet. b: how deep it is below them
+  suffocate: { Effect: Suffocate, seconds: 1.7, lingers: true },
 };
 
 export const SKIP_AFTER = 0.25; // seconds until a key press brings the player back
@@ -31,11 +35,11 @@ export class Deaths {
     this.isUnderWater = isUnderWater;
   }
 
-  play(kind, { feet, pose, turn, a, b }) {
+  play(kind, { feet, pose, turn, a, b, follow }) {
     const root = new THREE.Group();
     this.scene.add(root);
     const { Effect } = DEATHS[kind];
-    this.#effects.push(new Effect({ root, feet, pose, turn, a, b, solids: this.getSolids(), isUnderWater: this.isUnderWater }));
+    this.#effects.push(new Effect({ root, feet, pose, turn, a, b, follow, solids: this.getSolids(), isUnderWater: this.isUnderWater }));
   }
 
   /** dt is game time, so it slows down while the player draws. */

@@ -159,7 +159,7 @@ export class Glue {
     const points = (bend?.pointsOf(part) ?? part.points).map((p) => toWorld(body, p));
     points.forEach((p, i) => patch.gapTo(p) < 0 && grips.push({ x: p.x, y: p.y, i }));
     // The middle of a filled shape sticks as well.
-    if (part.fill?.ink) for (const p of patch.points) if (containsPoint(points, p)) grips.push({ x: p.x, y: p.y, i: 0 });
+    if (part.fill?.ink && !part.cage) for (const p of patch.points) if (containsPoint(points, p)) grips.push({ x: p.x, y: p.y, i: 0 });
     return grips;
   }
 

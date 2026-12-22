@@ -46,7 +46,7 @@ export const INKS = {
     fillCost: 2,
   },
   helium: {
-    name: 'Helium: hold inside a closed shape to fill it, and it floats up',
+    name: 'Helium: hold inside a closed shape to fill it, and it floats up. Nobody can breathe in it for long',
     icon: 'balloon',
     fillOnly: true,
     line: 0xffa3c4,

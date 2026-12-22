@@ -27,6 +27,7 @@
  *                                speed is how far they lean, in hundredths of a radian. Crouched on
  *                                the ground or in the air, how high the space is there, in centimetres
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
+ *                breath          how much they have left, in percent. Left out if they never ran short
  *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
@@ -75,7 +76,7 @@ const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 // Add new ones at the end. The last ones are deaths, see src/deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -151,6 +152,7 @@ function readRun(run) {
     return Object.fromEntries(names.map((name) => [name, track(saved[name], length)]));
   };
   const frame = (n) => whole(n, 0, frames - 1);
+  check(isObject(run.player), 'player');
   const ink = (o) => ({ ink: text(o.ink), brush: text(o.brush) });
   const full = (o) => (o.full === undefined ? {} : { full: whole(o.full, 0, 1000) });
 
@@ -182,7 +184,7 @@ function readRun(run) {
     ticks: whole(run.ticks, frames, 1e9),
     ...(run.clock === undefined ? {} : { clock: whole(run.clock, 1, 1e9) }),
     exit: frame(run.exit),
-    player: checkPoses(tracks(run.player, PLAYER_TRACKS, frames)),
+    player: checkPlayer(tracks(run.player, 'breath' in run.player ? [...PLAYER_TRACKS, 'breath'] : PLAYER_TRACKS, frames)),
     movers: list(run.movers, 100).map((mover) => tracks(mover, BODY_TRACKS, frames)),
     bodies,
     lines: inOrder(list(run.lines, 2000).map((line) => ({
@@ -226,8 +228,9 @@ function readRun(run) {
   };
 }
 
-function checkPoses(player) {
+function checkPlayer(player) {
   check(player.pose.every((pose) => pose >= 0 && pose < 128 && STATES[pose & 7]), 'pose');
+  check(!player.breath || player.breath.every((share) => share >= 0 && share <= 100), 'breath');
   return player;
 }
 

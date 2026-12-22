@@ -1,3 +1,4 @@
+import { BONES } from './poses.js';
 import { BODY, MOVE, PUSH } from './tuning.js';
 import { Senses } from './senses.js';
 
@@ -107,6 +108,8 @@ export class Motor {
     this.grabCooldown = 0;
     this.fallSpeed = 0;
     this.stepLift = 0; // how far the last step-up moved the body
+    this.balloon = null; // the body whose gas they are in. The game sets it, and it is null everywhere else
+    this.breath = 1; // the share that is left. See breathe() in player.js
     this.events = [];
   }
 
@@ -121,6 +124,12 @@ export class Motor {
   /** The one that is on now. */
   get collider() {
     return this.colliders[Number(this.crouching)];
+  }
+
+  /** Where they breathe: the middle of the head. */
+  get mouth() {
+    const { x, y, halfHeight } = this.box;
+    return { x, y: y + halfHeight - BONES.head };
   }
 
   /** The space that the body takes up now. */
@@ -168,6 +177,7 @@ export class Motor {
     const pos = this.body.translation();
     const vel = { ...this.body.linvel() };
     this.stateTime += dt;
+    if (!this.balloon?.isValid()) this.balloon = null; // such as after something was drawn onto it
     this.sinceGround += dt;
     this.sinceWall += dt;
     this.sinceJumpPress = input.jumpPressed ? 0 : this.sinceJumpPress + dt;
@@ -200,7 +210,27 @@ export class Motor {
       this.headroom = this.senses.headroom(pos, ahead, BODY.halfHeight * 2);
     }
     if (this.state === 'ground') this.moveOnGround(dt, input, pos, vel);
-    else this.moveInAir(dt, input, pos, vel);
+    else {
+      const before = { ...vel };
+      this.moveInAir(dt, input, pos, vel);
+      this.pushBack(dt, before, vel);
+    }
+  }
+
+  /**
+   * In the air inside a balloon, whatever changes their speed pushes the balloon the other way, except
+   * for their real weight. Otherwise they could pump it up into the sky by hopping.
+   */
+  pushBack(dt, before, vel) {
+    const x = (before.x - vel.x) * BODY.mass;
+    const y = (before.y - vel.y - this.weightSpeed(dt)) * BODY.mass;
+    this.balloon?.applyImpulse({ x, y }, true);
+  }
+
+  /** How much of a jump's speed is theirs. The rest goes to the balloon they are in. */
+  get leapShare() {
+    const mass = this.balloon?.mass() ?? Infinity;
+    return mass < Infinity ? mass / (mass + BODY.mass) : 1;
   }
 
   senseGround(pos, vel) {
@@ -414,7 +444,9 @@ export class Motor {
     if (body?.isDynamic() && this.isAfloat(body)) {
       // Whatever draws the feet back to the ground, beyond their weight, draws the ground up as
       // much. Without that the player would press a boat far deeper than they weigh.
-      const drawn = Math.max(0, away - press - (vel.x * normal.x + vel.y * normal.y)) * BODY.mass;
+      // In a balloon the blow of landing goes down into it too.
+      const inside = this.balloon?.handle === body.handle;
+      const drawn = Math.max(inside ? -Infinity : 0, away - press - (vel.x * normal.x + vel.y * normal.y)) * BODY.mass;
       body.applyImpulseAtPoint({ x: normal.x * drawn, y: normal.y * drawn }, point, true);
     }
 
@@ -427,11 +459,16 @@ export class Motor {
 
   jump(vel, under = still) {
     if (this.crouching && this.senses.cast(this.senses.clear, this.body.translation(), { x: 0, y: 1 }, MOVE.crouchHop)) return;
-    if (this.ground?.body?.isDynamic()) {
+    if (this.balloon) {
+      // Nothing else is there to push off from, so they and it go apart by their weights.
+      const before = vel.y;
+      vel.y = Math.max(0, under.y) + MOVE.jumpSpeed * this.leapShare;
+      if (this.ground) this.balloon.applyImpulse({ x: 0, y: (before - vel.y) * BODY.mass }, true);
+    } else vel.y = MOVE.jumpSpeed + Math.max(0, under.y);
+    if (!this.balloon && this.ground?.body?.isDynamic()) {
       const kick = -MOVE.jumpSpeed * BODY.mass * 0.5;
       this.ground.body.applyImpulseAtPoint({ x: 0, y: kick }, this.ground.point, true);
     }
-    vel.y = MOVE.jumpSpeed + Math.max(0, under.y);
     this.jumping = true;
     this.ground = null;
     this.carrier = null;
@@ -522,8 +559,8 @@ export class Motor {
     const side = this.lastWallSide;
     const last = this.lastWallJump;
     const repeat = last && last.side === side && Math.abs(last.x - pos.x) < 0.5;
-    vel.x = -side * MOVE.wallJumpX;
-    vel.y = MOVE.wallJumpY * (repeat ? MOVE.wallJumpRepeat : 1);
+    vel.x = -side * MOVE.wallJumpX * this.leapShare;
+    vel.y = MOVE.wallJumpY * this.leapShare * (repeat ? MOVE.wallJumpRepeat : 1);
     this.lastWallJump = { side, x: pos.x };
     this.facing = -side;
     this.steerLock = MOVE.wallJumpLock;

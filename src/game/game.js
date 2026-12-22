@@ -207,6 +207,7 @@ export class Game {
       this.hurtTime += dt;
       const skipped = this.#pressed() && this.hurtTime > SKIP_AFTER;
       if (skipped || this.hurtTime >= this.hurtSeconds) this.#comeBack();
+      else if (this.lingers) this.player.fixedUpdate(dt);
       else this.player.wait(dt);
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
@@ -229,7 +230,10 @@ export class Game {
 
   /** Everything that water and wind can push. */
   get #things() {
-    return [...this.drawing.strokes.map(drawnThing), ...this.level.movers.filter(({ gone }) => !gone).map(levelThing)];
+    const { ground, ledge, state } = this.player.motor;
+    const under = this.player.body.isEnabled() && (state === 'ground' ? ground : ledge)?.body?.handle;
+    const drawn = this.drawing.strokes.map((stroke) => ({ ...drawnThing(stroke), carries: stroke.body.handle === under }));
+    return [...drawn, ...this.level.movers.filter(({ gone }) => !gone).map(levelThing)];
   }
 
   /** Painted water flows around where everything is after the physics step. */
@@ -310,9 +314,13 @@ export class Game {
       this.#drown();
       return;
     }
+    const { motor } = this.player;
+    const gas = this.drawing.gasAt(motor.mouth);
+    motor.balloon = gas?.body ?? null;
     const crushed = this.crush.after(this.player.motor, dt);
     if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt('burst');
     else if (crushed) this.#flatten(crushed);
+    else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
 
@@ -341,17 +349,20 @@ export class Game {
 
   /**
    * The player dies in one of the ways in src/deaths, and then starts over. Drawings and used ink
-   * stay as they are. Until they are back nothing can touch them, so a boulder rolls on.
+   * stay as they are. Until they are back nothing can touch them, so a boulder rolls on. Unless the death lingers.
    */
   #hurt(kind, a = 0, b = 0) {
     this.state = 'hurt';
     this.hurtTime = 0;
-    this.hurtSeconds = DEATHS[kind].seconds;
+    const { seconds, lingers = false } = DEATHS[kind];
+    this.hurtSeconds = seconds;
+    this.lingers = lingers;
     this.heldX = this.input.read().x;
     this.recorder.markDeath(kind, a, b);
     this.player.die(kind, a, b);
     this.player.figure.mesh.visible = false;
     this.player.motor.leaveRope();
+    if (lingers) return;
     this.player.body.setLinvel({ x: 0, y: 0 }, true);
     this.player.body.setEnabled(false);
   }
