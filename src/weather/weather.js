@@ -50,6 +50,12 @@ export class Weather {
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
   }
 
+  /** Part of the level's ground was erased, or put back. */
+  setGround(solids) {
+    for (const pool of this.pools) pool.setGround(solids);
+    this.air?.setGround(solids);
+  }
+
   /** The shapes in the water and wind now: [{ silhouette, object }]. */
   get shapes() {
     return this.#shapes.values();

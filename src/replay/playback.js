@@ -10,7 +10,7 @@ import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
-import { PAINT_ART } from './paintArt.js';
+import { PAINT_ART, placesOf } from './paintArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
 import { Timeline } from './timeline.js';
@@ -33,6 +33,7 @@ export class Playback {
   #cords = new Map();
   #blots = new Map();
   #paints = new Map();
+  #erased = 0; // how many strokes of correction fluid have erased the ground
   #frame = 0;
   #events = 0; // how many have been played
   #jumped = true;
@@ -101,6 +102,7 @@ export class Playback {
     this.#playEvents(frame, jumped);
     if (jumped) this.ghost.jumpTo(frame);
     else this.ghost.advance(frame, gameDt);
+    this.#erase();
     this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i]?.art, tracks, frame));
     this.#showBodies(frame, dt, jumped);
     this.#showCords(frame);
@@ -151,6 +153,21 @@ export class Playback {
         emit('snap', { ...at, color: INK });
       }
     }
+  }
+
+  /** Erase the ground that correction fluid has covered by now. */
+  #erase() {
+    const { ground, solids } = this.level;
+    const done = this.timeline.stops.filter((stop) => stop.paint?.ink === 'whiteout' && this.time >= stop.start + stop.length);
+    if (done.length === this.#erased) return;
+    if (done.length < this.#erased) {
+      ground.reset();
+      this.#erased = 0;
+    }
+    for (const { paint } of done.slice(this.#erased)) ground.erase(placesOf(paint.points), paint.width / 100);
+    ground.settle();
+    this.weather?.setGround(solids);
+    this.#erased = done.length;
   }
 
   #showBodies(frame, dt, jumped) {

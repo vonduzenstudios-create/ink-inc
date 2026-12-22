@@ -1,3 +1,7 @@
+import { startOf } from '../ink/whiteout.js';
+import { WhiteoutArt } from '../ink/whiteoutArt.js';
+import { pathLength } from '../ink/geometry.js';
+
 /**
  * How each ink that is brushed onto the page looks in a replay: { inkId: (paint) => art }, where
  * paint is one of the run's `paints` (see format.js). The art has
@@ -6,4 +10,25 @@
  *                                 the last time, and the seconds until it vanishes
  *   dispose()
  */
-export const PAINT_ART = {};
+export const PAINT_ART = {
+  whiteout({ points: flat, width }) {
+    const points = placesOf(flat);
+    const length = pathLength(points);
+    const art = new WhiteoutArt(width / 100);
+    let shown = -1;
+    return {
+      group: art.group,
+      show(progress, { dt }) {
+        if (progress !== shown) art.set(startOf(points, progress * length));
+        // It lies over the ground until that is erased, and then shows through the hole.
+        art.lift(progress < 1);
+        if (progress === 1 && shown === 1) art.dry(dt);
+        shown = progress;
+      },
+      dispose: () => art.dispose(),
+    };
+  },
+};
+
+/** Points in metres from a flat list in centimetres. */
+export const placesOf = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));

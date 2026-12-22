@@ -27,6 +27,12 @@ These are only in the test area so far, `?playground`. A level gets the rope bru
 - **Rope:** draw from a blot and let go, and it falls into a hanging rope. Draw between two blots to make one to cross. Rope is also tied to drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
 - **Elastic:** stretch it between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it.
 
+## Correction fluid
+
+Brush it over walls and ground to erase them. Letting go leaves a real hole. One unit erases one square metre, and brushing past the ground costs nothing. A block that is cut out all around comes loose and falls; the rest of a wall stays on the page. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
+
+Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
+
 ## Scores
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock starts with the first move or ink, and runs on game time, so it nearly stands still while the player draws. Pencil sketches made before that are free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
@@ -35,6 +41,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
+- `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
 - `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `cords.js` has rope, elastic and blots; `chain.js` works out how a limp line hangs, `band.js` how a stretched one pushes back, and `route.js` how it runs around the ground.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.

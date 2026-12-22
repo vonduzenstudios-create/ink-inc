@@ -95,7 +95,10 @@ export class Recorder {
     let news = this.#watchDrawings(row);
     news = this.#watchCords(row) || news;
     this.#readPlayer(row);
-    this.#game.level.movers.forEach(({ body }, i) => readBody(run.movers[i], body, row));
+    this.#game.level.movers.forEach(({ body }, i) => {
+      run.movers[i] ??= restingTracks(body, run.frames);
+      readBody(run.movers[i], body, row);
+    });
     for (const event of this.#game.player.motor.events) {
       if (this.heard.has(event)) continue;
       this.heard.add(event);
@@ -259,6 +262,13 @@ export class Recorder {
 }
 
 const emptyTracks = (names) => Object.fromEntries(names.map((name) => [name, []]));
+
+/** For a piece that was cut out of the ground just now, and lay still until then. */
+function restingTracks(body, frames) {
+  const { x, y } = body.translation();
+  const still = { x: cm(x), y: cm(y), angle: 0 };
+  return Object.fromEntries(BODY_TRACKS.map((name) => [name, new Array(frames).fill(still[name])]));
+}
 
 const saveInk = ({ id, brush, width }) => ({ ink: id, brush, width: cm(width) });
 

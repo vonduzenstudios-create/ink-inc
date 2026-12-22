@@ -152,7 +152,7 @@ export function createPaper() {
  * printed lines would slide through them.
  */
 export function soakedPaper(points, color, { movable = false } = {}) {
-  const { texture, origin, size } = distanceTexture(points);
+  const { texture, origin, size, addEdges, reset } = distanceTexture(points);
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...paperUniforms(),
@@ -206,6 +206,9 @@ export function soakedPaper(points, color, { movable = false } = {}) {
       }`,
   });
   material.addEventListener('dispose', () => texture.dispose());
+  // When part of the shape is cut away, colour soaks in from the new edges too.
+  material.userData.soakFrom = addEdges;
+  material.userData.soakAsDrawn = reset;
   return material;
 }
 
@@ -221,10 +224,39 @@ function distanceTexture(points) {
   const texels = (length) => Math.min(512, Math.max(24, Math.ceil(length / 0.1)));
   const w = texels(size.x);
   const h = texels(size.y);
-  const data = new Uint8Array(w * h);
-  for (let row = 0; row < h; row++) {
+  const data = new Uint8Array(w * h).fill(255);
+  measure(data, points, { w, h, origin, size });
+  const texture = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  let first = null; // the distances to the shape's own edge, kept once others are added
+  return {
+    texture,
+    origin,
+    size,
+    addEdges(ring) {
+      first ??= data.slice();
+      measure(data, ring, { w, h, origin, size });
+      texture.needsUpdate = true;
+    },
+    reset() {
+      if (first) data.set(first);
+      texture.needsUpdate = true;
+    },
+  };
+}
+
+/** Lower the distances in a grid wherever a closed outline is nearer than what they say. */
+function measure(data, points, { w, h, origin, size }) {
+  const range = (values, from, length, n) => [
+    Math.max(0, Math.floor(((Math.min(...values) - FAR - from) / length) * n)),
+    Math.min(n, Math.ceil(((Math.max(...values) + FAR - from) / length) * n)),
+  ];
+  const [left, right] = range(points.map((p) => p.x), origin.x, size.x, w);
+  const [bottom, top] = range(points.map((p) => p.y), origin.y, size.y, h);
+  for (let row = bottom; row < top; row++) {
     const y = origin.y + ((row + 0.5) / h) * size.y;
-    for (let col = 0; col < w; col++) {
+    for (let col = left; col < right; col++) {
       const x = origin.x + ((col + 0.5) / w) * size.x;
       let best = FAR * FAR;
       for (let i = 0; i < points.length; i++) {
@@ -237,11 +269,7 @@ function distanceTexture(points) {
         const dy = y - a.y - ey * t;
         best = Math.min(best, dx * dx + dy * dy);
       }
-      data[row * w + col] = (Math.sqrt(best) / FAR) * 255;
+      data[row * w + col] = Math.min(data[row * w + col], (Math.sqrt(best) / FAR) * 255);
     }
   }
-  const texture = new THREE.DataTexture(data, w, h, THREE.RedFormat);
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return { texture, origin, size };
 }
