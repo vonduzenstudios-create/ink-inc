@@ -4,10 +4,27 @@ import { PAPER } from '../art/palette.js';
 const VIEW_HEIGHT = 13; // metres visible from top to bottom
 const MIN_VIEW_WIDTH = 16; // narrow windows zoom out to keep at least this much
 
-/** Renderer, scene and a flat camera that follows a point. */
+const NEAREST = 0.5; // share of the usual height that shows when zoomed all the way in
+const FARTHEST = 1.6; // and all the way out
+const PAST_EDGE = 4; // metres past the level's bounds that zooming out may show
+const SCROLL = Math.LN2 / 500; // five notches of a mouse wheel, 100 each, zoom in twice as close
+const PINCH = 6; // a pinch on a trackpad scrolls much less than a wheel
+const LINE = 33; // pixels in a line, for browsers that scroll by lines
+const EDGE_ROOM = 1.5; // metres kept between the followed point and the edge of the window
+const WALK_BACK = 5; // metres the followed point moves while the view mostly returns to it
+
+/**
+ * Renderer, scene and a flat camera that follows a point. Scrolling zooms toward the mouse, so
+ * the view can sit to one side of that point until it moves on.
+ */
 export class View {
   /** Draws something over the finished frame, such as a turning page. */
   overlay = null;
+  #zoom = 1; // share of the usual height that shows now
+  #zoomGoal = 1;
+  #pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  #aside = { x: 0, y: 0 }; // how far the view is from the followed point
+  #target = null; // the followed point, as it was last
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
@@ -20,12 +37,24 @@ export class View {
     this.camera.position.z = 50;
 
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('pointermove', (e) => e.isPrimary && this.#point(e));
+    // Not passive, so that a pinch doesn't zoom the whole web page.
+    this.canvas.addEventListener('wheel', (e) => this.#scroll(e), { passive: false });
     this.resize();
   }
 
   resize() {
     const { innerWidth: w, innerHeight: h } = window;
-    this.height = Math.max(VIEW_HEIGHT, (MIN_VIEW_WIDTH * h) / w);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(w, h);
+    this.#frame();
+  }
+
+  /** Set how much of the world shows. */
+  #frame() {
+    const { innerWidth: w, innerHeight: h } = window;
+    this.usualHeight = Math.max(VIEW_HEIGHT, (MIN_VIEW_WIDTH * h) / w);
+    this.height = this.usualHeight * this.#zoom;
     this.width = (this.height * w) / h;
     Object.assign(this.camera, {
       left: -this.width / 2,
@@ -34,21 +63,31 @@ export class View {
       bottom: -this.height / 2,
     });
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(w, h);
   }
 
-  /** Ease the camera toward a point, without showing past the level's bounds. */
-  follow(target, bounds, realDt) {
-    const goal = this.#clamp(target, bounds);
+  /**
+   * Ease the camera toward a point, without showing past the level's bounds. With still, the page
+   * holds still under the mouse instead: it can zoom, but what is under the mouse stays there.
+   */
+  follow(target, bounds, realDt, { still = false } = {}) {
+    this.#ease(target, bounds, realDt, still);
+    if (still) return;
+    const moved = this.#target ? Math.hypot(target.x - this.#target.x, target.y - this.#target.y) : 0;
+    this.#target = { x: target.x, y: target.y };
+    const stay = Math.exp(-moved / WALK_BACK);
+    const goal = this.#settle(target, bounds, { x: this.#aside.x * stay, y: this.#aside.y * stay });
     const k = 1 - Math.exp(-realDt * 5);
     this.camera.position.x += (goal.x - this.camera.position.x) * k;
     this.camera.position.y += (goal.y - this.camera.position.y) * k;
   }
 
-  /** Jump straight to a point. */
+  /** Jump straight to a point. The zoom stays as it is. */
   snap(target, bounds) {
-    const goal = this.#clamp(target, bounds);
+    this.#aside = { x: 0, y: 0 };
+    this.#target = null;
+    this.#zoom = this.#zoomGoal = Math.min(this.#zoomGoal, this.#farthest(bounds));
+    this.#frame();
+    const goal = this.#settle(target, bounds, this.#aside);
     this.camera.position.x = goal.x;
     this.camera.position.y = goal.y;
   }
@@ -74,12 +113,70 @@ export class View {
     this.overlay?.();
   }
 
-  #clamp({ x, y }, b) {
-    return {
-      x: clampToRange(x, b.left + this.width / 2, b.right - this.width / 2),
-      y: clampToRange(y, b.bottom + this.height / 2, b.top - this.height / 2),
-    };
+  #point({ clientX, clientY }) {
+    this.#pointer = { x: clientX, y: clientY };
   }
+
+  #scroll(e) {
+    e.preventDefault();
+    this.#point(e);
+    const pixels = e.deltaY * (e.deltaMode ? LINE : 1) * (e.ctrlKey ? PINCH : 1);
+    const before = this.#zoomGoal;
+    const after = before * Math.exp(Math.min(150, Math.max(-150, pixels)) * SCROLL);
+    // Stop at the usual zoom on the way past, so it is easy to get back to.
+    const passed = (before - 1) * (after - 1) < 0;
+    this.#zoomGoal = passed ? 1 : Math.min(FARTHEST, Math.max(NEAREST, after));
+  }
+
+  /** Bring the zoom closer to where scrolling has put it, around the mouse. */
+  #ease(target, bounds, realDt, still) {
+    this.#zoomGoal = Math.min(this.#zoomGoal, this.#farthest(bounds));
+    if (this.#zoom === this.#zoomGoal) return;
+    const goal = { x: target.x + this.#aside.x, y: target.y + this.#aside.y };
+    const under = this.screenToWorld(this.#pointer.x, this.#pointer.y);
+    this.#zoom += (this.#zoomGoal - this.#zoom) * (1 - Math.exp(-realDt * 14));
+    if (Math.abs(this.#zoomGoal - this.#zoom) < 0.001) this.#zoom = this.#zoomGoal;
+    this.#frame();
+    const now = this.screenToWorld(this.#pointer.x, this.#pointer.y);
+    const shift = { x: under.x - now.x, y: under.y - now.y };
+    const next = this.#settle(target, bounds, { x: this.#aside.x + shift.x, y: this.#aside.y + shift.y });
+    // Move only as far as the view can stay, or it would slide back right after.
+    if (!still) Object.assign(shift, { x: next.x - goal.x, y: next.y - goal.y });
+    this.camera.position.x += shift.x;
+    this.camera.position.y += shift.y;
+  }
+
+  /** How far out a level can be zoomed. Its artwork ends a little past its bounds. */
+  #farthest(b) {
+    const high = b.top - b.bottom + 2 * PAST_EDGE;
+    const wide = ((b.right - b.left + 2 * PAST_EDGE) * window.innerHeight) / window.innerWidth;
+    return Math.max(1, Math.min(FARTHEST, high / this.usualHeight, wide / this.usualHeight));
+  }
+
+  /**
+   * Where the camera should be to follow a point from aside. Zoomed in, that is within what the
+   * usual zoom would show, and near enough to keep the point in the window.
+   */
+  #settle(target, bounds, aside) {
+    const usual = clampView(target, bounds, this.width / this.#zoom, this.usualHeight);
+    const place = (axis, size) => {
+      const near = Math.max(0, size / 2 - EDGE_ROOM);
+      const spare = Math.max(0, (size / this.#zoom - size) / 2);
+      const at = target[axis] + clampToRange(aside[axis], -near, near);
+      return clampToRange(at, usual[axis] - spare, usual[axis] + spare);
+    };
+    const goal = clampView({ x: place('x', this.width), y: place('y', this.height) }, bounds, this.width, this.height);
+    this.#aside = { x: goal.x - target.x, y: goal.y - target.y };
+    return goal;
+  }
+}
+
+/** The middle of a view of some size that is nearest to a point and shows nothing past the bounds. */
+function clampView({ x, y }, b, width, height) {
+  return {
+    x: clampToRange(x, b.left + width / 2, b.right - width / 2),
+    y: clampToRange(y, b.bottom + height / 2, b.top - height / 2),
+  };
 }
 
 function clampToRange(v, min, max) {

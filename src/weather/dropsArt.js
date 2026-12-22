@@ -6,7 +6,7 @@ import { CLOUD, INK } from '../art/palette.js';
 const MOST = 160; // drops in the air at once
 const DEPTH = 4.2;
 
-const RAIN_AREA = { width: 34, height: 18 };
+const RAIN_AREA = { width: 40, height: 22 }; // enough to fill the view when zoomed out
 const RAIN_SPEED = 21;
 const RAIN_DEPTH = -6;
 
@@ -85,7 +85,7 @@ export class DropsArt {
 /** Slanted pencil strokes that fall behind everything. amount runs from 0 to 1. */
 export class RainArt {
   constructor(amount, slant, root) {
-    const count = Math.round(190 * amount);
+    const count = Math.round(0.31 * RAIN_AREA.width * RAIN_AREA.height * amount);
     const position = [];
     const seed = [];
     const index = [];

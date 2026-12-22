@@ -1,7 +1,9 @@
 import { BRUSHES } from '../ink/inks.js';
 
-const SIZE = 56;
-const TIP = 20; // the tip's distance from the left and bottom of the picture
+const TIP = 20; // the tip's distance from the left and bottom of the picture, at least
+const PEN = 36; // room for the pen above and to the right of its tip
+const MARGIN = 2.5; // around the ring, for its line
+const LARGEST = 128; // browsers show no bigger cursors
 
 const OUTLINE = '#141416';
 const TOOLS = {
@@ -21,11 +23,16 @@ export class Cursor {
   #view;
   #tool = 'pen';
   #width = BRUSHES.pen.width;
+  #radius = null;
 
   constructor(view) {
     this.#view = view;
-    window.addEventListener('resize', () => this.#show());
     this.#show();
+  }
+
+  /** Call every frame, so that the ring grows and shrinks along with the page. */
+  update() {
+    if (this.#measure() !== this.#radius) this.#show();
   }
 
   /** tool is a key of TOOLS; width is the width of the line in metres. */
@@ -35,19 +42,26 @@ export class Cursor {
     this.#show();
   }
 
+  /** The ring's radius to half a pixel, or the nearest that fits. */
+  #measure() {
+    const radius = (this.#width * window.innerHeight) / this.#view.height / 2;
+    return Math.round(Math.min(LARGEST / 2 - MARGIN, Math.max(MARGIN, radius)) * 2) / 2;
+  }
+
   #show() {
-    const pixels = (this.#width * window.innerHeight) / this.#view.height;
-    const image = `data:image/svg+xml,${encodeURIComponent(picture(TOOLS[this.#tool] ?? TOOLS.pen, pixels / 2))}`;
-    this.#view.canvas.style.cursor = `url("${image}") ${TIP} ${SIZE - TIP}, crosshair`;
+    this.#radius = this.#measure();
+    const tip = Math.max(TIP, Math.ceil(this.#radius + MARGIN));
+    const size = tip + Math.max(PEN, tip);
+    const image = `data:image/svg+xml,${encodeURIComponent(picture(TOOLS[this.#tool] ?? TOOLS.pen, this.#radius, tip, size))}`;
+    this.#view.canvas.style.cursor = `url("${image}") ${tip} ${size - tip}, crosshair`;
   }
 }
 
-function picture({ body, cone }, radius) {
-  const r = Math.min(TIP - 2.5, Math.max(2.5, radius)).toFixed(1);
+function picture({ body, cone }, r, tip, size) {
   // Drawn pointing down, then leaned to the right. The white edge keeps it clear of dark ink.
   const shape = 'M0 0L-5.5-12V-32q0-3 3-3h5q3 0 3 3v20z';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">
-    <g transform="translate(${TIP} ${SIZE - TIP})" stroke-linejoin="round" fill="none">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+    <g transform="translate(${tip} ${size - tip})" stroke-linejoin="round" fill="none">
       <circle r="${r}" stroke="#fff" stroke-width="4.5"/>
       <g transform="rotate(42)">
         <path d="${shape}" stroke="#fff" stroke-width="7"/>
