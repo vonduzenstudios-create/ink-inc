@@ -66,6 +66,7 @@ export class Cord {
   wobble = null; // how elastic still swings after something left it
   bends = new Set(); // the corners of the ground that it runs around
   slide = null; // how fast it runs over them from its start to its end, while it is pulled tight
+  letGo = false; // whether what one of its ends was tied to is gone, so that it runs back over the corners
   wasHeld = false; // whether the player hung from it one step ago
   age = 0;
 
@@ -603,6 +604,7 @@ export class Cords {
         tie = stroke ? { ...tie, stroke } : this.#drawingAt(tie.last, RETIE_REACH);
       }
       if (tie) tie.last = this.placeOf(tie);
+      else cord.letGo = true;
       return tie;
     });
   }
@@ -714,9 +716,9 @@ export class Cords {
       load: grip && { s: grip.s, mass: BODY.mass, push: grip.push },
       calm: cord.span && cord.isBent ? CALM_BENT : undefined, // as it was in the last step
       around: cord.tight ? undefined : this.#aroundCorners(cord),
-      slides: cord.span || Boolean(grip),
+      slides: cord.span || cord.letGo || Boolean(grip),
     });
-    if (cord.isBent && (cord.span || grip)) this.#slowDown(cord, ends, dt);
+    if (cord.isBent && (cord.span || cord.letGo || grip)) this.#slowDown(cord, ends, dt);
     cord.ties.forEach((tie, k) => {
       if (!tie) return;
       this.#pull(tie, given[k], dt);

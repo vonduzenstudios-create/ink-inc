@@ -2,7 +2,7 @@ import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
 const PIT = { left: 5.7, right: 9.1, bottom: -2.6 };
 const HILL = { from: 14, to: 16, top: 1.8 };
-const DIP = { left: 19.5, right: 25.7, bottom: -2.1 }; // the basket stands in here, up to its rim
+const DIP = { left: 19.5, right: 27.3, bottom: -2.1 }; // the basket stands in here, up to its rim
 const WALL = { left: 30, right: 32.6, top: 4.8 };
 const NOTCH = { left: 30.5, right: 32.1, bottom: 3.8 };
 const POST = { x: 18.9, y: 4.2, w: 0.7, h: 6 };
@@ -22,7 +22,7 @@ export const finalExam = {
   hint: ['Three apples, and nothing you have not done before. Show your work.', 'White-out opens the purple box: stand below it to catch the apple. Tight lines to the purple post pull the others out.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 37, y: 0 },
-  ink: { black: 50, glue: 8, helium: 8, watercolor: 5, whiteout: 3 },
+  ink: { black: 70, glue: 8, helium: 8, watercolor: 5, whiteout: 4 },
   brushes: ['fineTip', 'pen', 'marker'],
   time: 300,
   bounds: { left: -2, right: 42, bottom: -5, top: 14 },
@@ -72,7 +72,7 @@ export const finalExam = {
     { x: CELL.x + CELL.size / 2, y: CELL.y + CELL.thick + 0.61, r: 0.6 },
     { x: 31.3, y: NOTCH.bottom + 0.6, r: 0.6 },
   ],
-  basket: { x: 22.6, y: DIP.bottom, w: 5.4, h: 2 },
+  basket: { x: 23.4, y: DIP.bottom, w: 7, h: 2 },
   clouds: [
     { x: 4, y: 9, scale: 1.2, color: CLOUD },
     { x: 22, y: 9.5, scale: 1.4, color: CLOUD },
