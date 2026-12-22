@@ -1,5 +1,6 @@
 import './hud.css';
 import { BRUSHES, INKS, PENCIL } from './inks.js';
+import { DROP } from './sketch.js';
 
 // Outlines of what each reserve looks like. The inside empties from top to bottom.
 const ICONS = {
@@ -12,7 +13,7 @@ const ICONS = {
 
 /** One ink bottle per reserve, a pencil and the brushes, in the corner of the screen. */
 export class InkHud {
-  constructor(reserves, { onSelect, onBrush }) {
+  constructor(reserves, { onSelect, onBrush, onInkAll }) {
     this.reserves = reserves;
     this.root = document.createElement('div');
     this.root.className = 'ink-hud';
@@ -65,6 +66,18 @@ export class InkHud {
     row.insertAdjacentHTML('beforeend', '<kbd>E</kbd>');
     this.root.append(row);
 
+    this.inkAll = document.createElement('button');
+    this.inkAll.type = 'button';
+    this.inkAll.className = 'ink-all';
+    this.inkAll.title = 'Turn every sketch into ink at the same moment (F)';
+    this.inkAll.innerHTML = `<kbd>F</kbd>Ink all ${DROP}<span></span>`;
+    this.inkAll.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      onInkAll();
+    });
+    this.inkAllCost = this.inkAll.querySelector('span');
+    this.root.append(this.inkAll);
+
     this.veil = document.createElement('div');
     this.veil.className = 'ink-veil';
     document.body.append(this.veil, this.root);
@@ -75,7 +88,21 @@ export class InkHud {
     this.veil.remove();
   }
 
-  update({ selected, brush, drawing }) {
+  /** Shake the button, because there isn't enough ink for every sketch. */
+  refuseInkAll() {
+    this.inkAll.classList.remove('refused');
+    void this.inkAll.offsetWidth; // restarts the animation
+    this.inkAll.classList.add('refused');
+  }
+
+  /** `sketched` is what inking every sketch would cost: { cost, enough }, or null without sketches. */
+  update({ selected, brush, drawing, sketched }) {
+    this.inkAll.hidden = !sketched;
+    if (sketched) {
+      const text = sketched.cost.toFixed(1);
+      if (this.inkAllCost.textContent !== text) this.inkAllCost.textContent = text;
+      this.inkAll.classList.toggle('short', !sketched.enough);
+    }
     this.veil.classList.toggle('on', drawing);
     for (const { id, el } of this.brushes) el.classList.toggle('selected', id === brush);
     for (const { id, el, level, label } of this.bottles) {

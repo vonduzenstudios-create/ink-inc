@@ -36,13 +36,14 @@ export function shapeStroke(raw) {
 
 /**
  * Make one part of a drawing from a shape in the world. `ignored` lists bodies that the part
- * will be joined or pinned to, which may overlap it.
+ * will be joined or pinned to, which may overlap it. `isHolding` means that something is inside
+ * the shape which the physics engine doesn't know about yet.
  */
-export function makePart(physics, { points, closed }, ink, ignored = []) {
+export function makePart(physics, { points, closed }, ink, ignored = [], isHolding = false) {
   if (!closed) return { points: resample(points, BEND_SPACING), closed, ink, fill: null, cage: false };
   // A loop drawn around something is a cage: only its outline is solid. An empty loop is
   // solid all through, which looks the same from outside and rolls more smoothly.
-  const cage = holdsSomething(physics, points, ignored);
+  const cage = isHolding || holdsSomething(physics, points, ignored);
   return { points, closed, ink, cage, fill: cage ? null : new Fill(points, ink.width) };
 }
 
