@@ -1,0 +1,91 @@
+import * as THREE from 'three';
+import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
+import { INK } from '../art/palette.js';
+
+const LINE = 0.16;
+
+/** Build a level's colliders and artwork from its description (see src/levels). */
+export function buildLevel(data, { RAPIER, world, physics, scene }) {
+  for (const { points, color } of data.solids) {
+    const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    // Solid triangles rather than a hollow outline, so nothing can get stuck inside a wall.
+    const outline = points.map((p) => new THREE.Vector2(p.x, p.y));
+    for (const triangle of THREE.ShapeUtils.triangulateShape(outline, [])) {
+      const corners = new Float32Array(triangle.flatMap((i) => [points[i].x, points[i].y]));
+      world.createCollider(RAPIER.ColliderDesc.convexHull(corners).setFriction(0.9), ground);
+    }
+    // The drawn line straddles its path, so pull it in to end at the collider's edge.
+    scene.add(outlinedShape(inset(points, LINE / 2), color, { line: LINE }));
+    scene.add(grassTufts(points, color));
+  }
+
+  for (const { x, y, size, color } of data.crates ?? []) {
+    const h = size / 2;
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(30).setFriction(0.6), body);
+    const e = h - 0.07;
+    const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([px, py]) => ({ x: px, y: py }));
+    const art = outlinedShape(corners, color, { line: 0.14, inner: 0.05, gap: 0.15 });
+    art.position.z = 1;
+    scene.add(art);
+    physics.track(body, art);
+  }
+
+  for (const cloud of data.clouds ?? []) scene.add(cloudArt(cloud));
+
+  return { spawn: data.spawn, bounds: data.bounds };
+}
+
+/** Short blades along every edge that is flat enough to walk on. */
+function grassTufts(points, color) {
+  const group = new THREE.Group();
+  const material = lineMaterial(INK);
+  const accent = lineMaterial(color);
+  points.forEach((b, i) => {
+    // Outlines run counter-clockwise, so walkable edges run right to left.
+    const a = points[(i + 1) % points.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if ((b.x - a.x) / length < 0.8) return;
+    for (let d = 0.7; d < length - 0.5; d += 1.3 + 1.1 * Math.abs(Math.sin(d * 12.9 + i))) {
+      const x = a.x + ((b.x - a.x) * d) / length;
+      const y = a.y + ((b.y - a.y) * d) / length;
+      [-0.16, 0, 0.15].forEach((lean, k) => {
+        const tip = 0.3 - Math.abs(lean) * 0.7;
+        const blade = [
+          { x: lean * 0.4, y: 0 },
+          { x: lean * 0.7, y: tip * 0.6 },
+          { x: lean * 1.4, y: tip },
+        ];
+        const mesh = new THREE.Mesh(lineGeometry(blade, 0.05), k === 1 ? accent : material);
+        mesh.position.set(x, y, -0.5);
+        group.add(mesh);
+      });
+    }
+  });
+  return group;
+}
+
+function cloudArt({ x, y, scale, color }) {
+  const bumps = [
+    { x: 1.5, y: 0, r: 0.55 },
+    { x: 0.75, y: 0.45, r: 0.75 },
+    { x: -0.35, y: 0.6, r: 0.9 },
+    { x: -1.4, y: 0.1, r: 0.65 },
+  ];
+  // Walk around the middle and keep the outermost bump, which gives one clean outline.
+  const outline = [];
+  for (let i = 0; i < 96; i++) {
+    const t = (i / 96) * Math.PI * 2;
+    const d = { x: Math.cos(t), y: Math.sin(t) };
+    let far = 0;
+    for (const b of bumps) {
+      const along = b.x * d.x + b.y * d.y;
+      const h = b.r * b.r - (b.x * b.x + b.y * b.y - along * along);
+      if (h > 0) far = Math.max(far, along + Math.sqrt(h));
+    }
+    outline.push({ x: d.x * far * scale, y: Math.max(d.y * far, -0.2) * scale });
+  }
+  const art = outlinedShape(outline, color, { line: 0.12, inner: 0.05, gap: 0.16 });
+  art.position.set(x, y, -5);
+  return art;
+}

@@ -1,0 +1,63 @@
+import RAPIER from '@dimforge/rapier2d-compat';
+
+/**
+ * The 2D physics world. Units are metres and kilograms (as if one metre deep), y points up, and the game plane is z = 0 in three.js.
+ */
+export async function createPhysics({ gravity = -20 } = {}) {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: gravity });
+  world.numSolverIterations = 8;
+
+  // Dynamic bodies and the objects that draw them. Poses are kept for the last two
+  // steps, so rendering can blend between them and stay smooth in slow motion.
+  const tracked = new Map();
+
+  return {
+    RAPIER,
+    world,
+
+    /** Keep a three.js object on top of a body. */
+    track(body, object) {
+      const pose = readPose(body);
+      tracked.set(body.handle, { body, object, prev: pose, next: pose });
+      applyPose(object, pose);
+    },
+
+    /** Remove a body together with its tracking. The caller owns the three.js object. */
+    remove(body) {
+      tracked.delete(body.handle);
+      world.removeRigidBody(body);
+    },
+
+    step(dt) {
+      world.timestep = dt;
+      world.step();
+      for (const t of tracked.values()) {
+        t.prev = t.next;
+        if (!t.body.isSleeping() || t.prev.moving) t.next = readPose(t.body);
+      }
+    },
+
+    /** Place tracked objects between the last two steps. alpha runs from 0 to 1. */
+    render(alpha) {
+      for (const { object, prev, next } of tracked.values()) {
+        object.position.x = prev.x + (next.x - prev.x) * alpha;
+        object.position.y = prev.y + (next.y - prev.y) * alpha;
+        const turn = next.angle - prev.angle;
+        // Angles wrap at ±π, so turn the short way round.
+        object.rotation.z = prev.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha;
+      }
+    },
+  };
+}
+
+function readPose(body) {
+  const { x, y } = body.translation();
+  return { x, y, angle: body.rotation(), moving: !body.isSleeping() };
+}
+
+function applyPose(object, pose) {
+  object.position.x = pose.x;
+  object.position.y = pose.y;
+  object.rotation.z = pose.angle;
+}

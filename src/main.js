@@ -1,37 +1,39 @@
-import * as THREE from 'three';
+import { tickLines } from './art/lines.js';
+import { buildLevel } from './core/level.js';
+import { Loop } from './core/loop.js';
+import { createPhysics } from './core/physics.js';
+import { View } from './core/view.js';
+import { playground } from './levels/playground.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-document.body.appendChild(renderer.domElement);
+const physics = await createPhysics();
+const { RAPIER, world } = physics;
+const view = new View();
+const level = buildLevel(playground, { RAPIER, world, physics, scene: view.scene });
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xf2efe6);
+// Parts of the game that run each tick. Both methods are optional:
+//   fixedUpdate(dt)        just before each physics step
+//   render(alpha, realDt)  once per frame; alpha is how far we are between two steps
+const systems = [];
 
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
-camera.position.set(0, 1.5, 4);
-camera.lookAt(0, 0, 0);
+// What the camera follows: anything with x and y.
+const cameraTarget = () => level.spawn;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(3, 5, 4);
-scene.add(sun);
-
-// Placeholder object, to be replaced by the game.
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(),
-  new THREE.MeshStandardMaterial({ color: 0x1b1b3a }),
-);
-scene.add(cube);
-
-function resize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-}
-window.addEventListener('resize', resize);
-resize();
-
-renderer.setAnimationLoop((time) => {
-  cube.rotation.y = time / 1000;
-  renderer.render(scene, camera);
+const loop = new Loop({
+  fixedUpdate(dt) {
+    for (const system of systems) system.fixedUpdate?.(dt);
+    physics.step(dt);
+  },
+  render(alpha, realDt) {
+    physics.render(alpha);
+    for (const system of systems) system.render?.(alpha, realDt);
+    tickLines(realDt);
+    view.follow(cameraTarget(), level.bounds, realDt);
+    view.render();
+  },
 });
+
+view.snap(cameraTarget(), level.bounds);
+view.renderer.setAnimationLoop((now) => loop.frame(now));
+
+// For the browser console and automated checks.
+if (import.meta.env.DEV) window.game = { physics, view, level, loop, systems };
