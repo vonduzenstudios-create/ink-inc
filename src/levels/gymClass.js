@@ -2,6 +2,7 @@ import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
 const WALL = 16;
 const TOP = 8;
+const SKY = 45; // a drawn seesaw can throw the player 25 m up
 
 /**
  * Level 4, the first open one. A bare yard and a wall far too high to jump, with no single
@@ -24,8 +25,8 @@ export const gymClass = {
         { x: WALL, y: -9 },
         { x: WALL, y: 0 },
         { x: -1, y: 0 },
-        { x: -1, y: 24 },
-        { x: -8, y: 24 },
+        { x: -1, y: SKY },
+        { x: -8, y: SKY },
       ],
     },
     {
@@ -33,8 +34,8 @@ export const gymClass = {
       points: [
         { x: WALL, y: -9 },
         { x: 30, y: -9 },
-        { x: 30, y: 24 },
-        { x: 23, y: 24 },
+        { x: 30, y: SKY },
+        { x: 23, y: SKY },
         { x: 23, y: TOP },
         { x: WALL, y: TOP },
       ],
