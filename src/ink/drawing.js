@@ -155,6 +155,14 @@ export class Drawing {
     }
   }
 
+  /** Width of the thickest drawn loop with this point inside it, or 0. */
+  rimAround(at) {
+    const loops = this.strokes.flatMap(({ body, parts }) =>
+      parts.filter(({ closed, points }) => closed && containsPoint(points, toLocal(body, at))),
+    );
+    return Math.max(0, ...loops.map(({ ink }) => ink.width));
+  }
+
   /** Remove everything this added to the page, the scene and the world. */
   dispose() {
     this.reset();

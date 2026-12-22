@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { Stain } from '../src/core/stain.js';
+import { Thorns } from '../src/core/thorns.js';
 import { gradeFor } from '../src/game/grade.js';
 import { Progress } from '../src/game/progress.js';
 import { signedArea } from '../src/ink/geometry.js';
+import { BRUSHES } from '../src/ink/inks.js';
 import { Pen } from '../src/ink/pen.js';
 import { levels } from '../src/levels/index.js';
 
@@ -48,6 +50,14 @@ for (const data of levels) {
     physics.dispose();
   });
 }
+
+test('thorns hurt feet, except inside a loop with a thick enough rim', () => {
+  const bed = new Thorns({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], height: 0.6 });
+  const feet = { x: 5, y: 0.2 };
+  assert.ok(bed.hurts(feet));
+  assert.ok(bed.hurts(feet, BRUSHES.fine.width));
+  assert.ok(!bed.hurts(feet, BRUSHES.medium.width));
+});
 
 test('the pen stops at coffee, also with a filter that looks at bodies', () => {
   const physics = createPhysics();
