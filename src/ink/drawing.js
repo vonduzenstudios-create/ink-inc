@@ -538,6 +538,7 @@ export class Drawing {
   #finish() {
     if (this.#pouring || this.#pressed || this.#inking) {
       if (this.#inking) this.#stopInking();
+      if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.part.ink });
       this.#pouring = null;
       this.#pressed = null;
       this.#loop.targetTimeScale = 1;
@@ -567,6 +568,7 @@ export class Drawing {
 
   /** Make a finished ink line part of the world. */
   #complete(line) {
+    emit('line', line);
     line.shape = shapeStroke(this.#path(line));
     // Until it is solid, a continued line shows only its new part. The old part is still there.
     line.art.setShape(line.continues ? { points: line.points, closed: false } : line.shape);
