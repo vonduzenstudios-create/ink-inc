@@ -136,12 +136,27 @@ export const SOUNDS = {
   rain: { loop: true, peak: 0.09, make: () => blend([filter(filter(noise(5, 91), 'high', 1100), 'low', 7000), 0.5], [scatter(220, 92, (random) => [ring(0.03, [[1400 + 2400 * random(), 0.005, 1]]), 0.3 * random() ** 2 + 0.05, random() * 4.9]), 1]) },
   wind: { loop: true, peak: 0.12, overlap: 1.2, make: () => { const gust = (t) => 0.55 + 0.45 * Math.sin(t * 0.9 + 1.4 * Math.sin(t * 0.37)); return shape(blend([filter(noise(9, 93), 'band', 330, 0.8), 1], [filter(noise(9, 94), 'band', 760, 2.5), 0.35]), gust); } },
 
+  // Fire. It crackles more the more there is.
+  fire: {
+    loop: true, peak: 0.26, overlap: 0.6,
+    make: () => blend(
+      [filter(noise(4.6, 95), 'low', 240), 0.8],
+      [filter(noise(4.6, 96), 'band', 900, 0.5), 0.1],
+      [scatter(95, 97, (random) => [shape(filter(noise(0.03, random() * 900), 'band', 1300 + 3800 * random(), 1.2), pluck(0.0004, 0.002 + 0.005 * random())), 0.25 + 1.3 * random() ** 4, random() * 4.5]), 1],
+    ),
+  },
+  ignite: { peak: 0.36, versions: 2, gap: 0.12, crowded: true, make: (v) => mix([shape(filter(noise(0.6, 130 + v), 'low', 700), swell(0.6, 0.3)), 1], [shape(filter(noise(0.6, 132 + v), 'band', 2100, 0.6), swell(0.5, 0.25)), 0.3]) },
+  sizzle: { peak: 0.24, versions: 3, gap: 0.09, crowded: true, make: (v) => shape(filter(noise(0.7, 134 + v), 'high', 3000), (t) => pluck(0.012, 0.16)(t) * (0.7 + 0.3 * Math.sin(t * 130 + 9 * Math.sin(t * 31)))) },
+  collapse: { peak: 0.4, versions: 2, make: (v) => mix([shape(filter(noise(0.8, 138 + v), 'low', 900), pluck(0.03, 0.2)), 1], [scatter(14, 140 + v, (random) => [ring(0.06, [[500 + 900 * random(), 0.01, 1]]), 0.5 * random() + 0.1, 0.45 * random() ** 2]), 0.7]) },
+
   // The ways to die, named after those in src/deaths. A new one without a sound here gets `die`.
   die: { peak: 0.4, make: () => shape(glide(0.5, (t) => 420 - 560 * t, 0.3), pluck(0.01, 0.17)) },
   burst: { peak: 0.5, make: () => mix([shape(filter(noise(0.3, 100), 'band', 1500, 0.5), pluck(0.001, 0.05)), 1], [bubble(500, 130, 0.13), 0.9], [scatter(8, 101, (random) => [bubble(700 + 700 * random(), 350, 0.04), 0.4 * random() + 0.1, 0.08 + 0.3 * random()]), 0.8]) },
   squash: { peak: 0.62, make: () => mix([knock([[82, 0.09, 1], [170, 0.04, 0.5]], { click: 0.5, seconds: 0.4, hiss: 1000 })(0), 1], [shape(filter(noise(0.4, 104), 'band', 700, 1.2), pluck(0.004, 0.08)), 1.2, 0.02], [bubble(620, 170, 0.16), 0.6, 0.05]) },
   rollOver: { peak: 0.55, make: () => mix([shape(filter(noise(0.8, 106), 'low', 330), swell(0.8, 0.5)), 1.4], [scatter(9, 107, (random, i) => [bubble(560 - i * 32, 190, 0.09), 0.5 + 0.3 * random(), i * 0.07]), 0.7]) },
   bleed: { peak: 0.4, make: () => mix([shape(filter(noise(1.3, 109), 'band', 2300, 0.6), pluck(0.06, 0.4)), 0.7], [scatter(16, 110, (random, i) => [bubble(330 + 420 * random(), 640 + 640 * random(), 0.07), 0.6 * random() + 0.2, (i / 16) * 1.1]), 0.7]) },
+  // They go up in a whoosh, and flakes of ash crackle down.
+  burn: { peak: 0.42, make: () => mix([shape(filter(noise(1, 142), 'low', 800), swell(1, 0.3)), 1], [shape(filter(noise(1.1, 143), 'band', 2600, 0.5), (t) => swell(1.1, 0.4)(t) * 0.35), 1], [scatter(26, 144, (random) => [shape(noise(0.02, random() * 900), pluck(0.0004, 0.004)), 0.3 + 0.6 * random() ** 2, 0.15 + 1.05 * random()]), 0.7]) },
   suffocate: { peak: 0.38, make: () => mix([shape(filter(noise(0.5, 112), 'band', 1500, 1.5), swell(0.5, 0.7)), 1], [shape(glide(0.7, (t) => 760 - 640 * t + 12 * Math.sin(t * 60), 0.2), swell(0.7, 0.2)), 0.55, 0.45], [scatter(8, 113, (random, i) => [bubble(700 + 400 * random(), 1500, 0.05), 0.4, 1 + i * 0.07]), 0.5]) },
 
   // The instruments of the music (see music.js). `note` is the pitch they were made at, as a MIDI number.

@@ -36,10 +36,11 @@ export class Kindling {
 
   /**
    * @param burnAway takes ink off the page along some paths, as wide as given
+   * @param onCatch, onDouse hear where a thing catches fire, and where a spot is put out
    * @param burnUp makes a crate disappear
    */
-  constructor({ getStrokes, getCords, crates, burnAway, burnUp, onDouse = () => {} }) {
-    Object.assign(this, { getStrokes, getCords, crates, burnAway, burnUp, onDouse });
+  constructor({ getStrokes, getCords, crates, burnAway, burnUp, onCatch = () => {}, onDouse = () => {} }) {
+    Object.assign(this, { getStrokes, getCords, crates, burnAway, burnUp, onCatch, onDouse });
   }
 
   get isBurning() {
@@ -101,7 +102,9 @@ export class Kindling {
       return;
     }
     spot.heat += heat / spot.slow;
-    if (spot.heat >= 1) spot.age = 0;
+    if (spot.heat < 1) return;
+    if (!this.#owners.get(spot.owner)?.some(({ age }) => age >= 0)) this.onCatch(spot);
+    spot.age = 0;
   }
 
   #douse(spot) {
