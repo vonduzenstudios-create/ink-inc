@@ -9,7 +9,7 @@ import { nearness, spotsOf } from './poles.js';
  * How strong magnets are. Opposite colours pull together and equal colours push apart. Both colours
  * stick to steel. Every push has an equal one back on the other thing, so nothing can fly by its own magnets.
  */
-/** Newtons for each metre of line that lies flat on steel. The player weighs 1200, so a metre holds 200 kg. */
+/** Newtons for each metre of line that lies flat on steel. The player weighs 1200, so a metre holds them well. */
 export const STEEL_HOLDS = 4000;
 /** Metres from steel at which that is down to a quarter. */
 export const STEEL_NEAR = 0.5;
