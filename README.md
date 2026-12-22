@@ -19,7 +19,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink.
 - `src/art/` has the ink line style and palette.
 - `src/levels/` has level descriptions. `playground.js` is a test area.
 

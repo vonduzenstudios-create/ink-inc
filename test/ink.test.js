@@ -34,15 +34,15 @@ const run = (physics, seconds) => {
 };
 
 test('a line stays open and a loop closes', () => {
-  assert.equal(shapeStroke([{ x: 0, y: 0 }, { x: 4, y: 0.5 }]).closed, false);
-  assert.equal(shapeStroke(ellipse(0, 0, 1, 1)).closed, true);
-  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 0.97)).closed, true, 'small gap');
-  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 1.08)).closed, true, 'ends overlap');
-  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 0.75)).closed, false, 'wide gap');
+  assert.equal(shapeStroke([{ x: 0, y: 0 }, { x: 4, y: 0.5 }], ink).closed, false);
+  assert.equal(shapeStroke(ellipse(0, 0, 1, 1), ink).closed, true);
+  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 0.97), ink).closed, true, 'small gap');
+  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 1.08), ink).closed, true, 'ends overlap');
+  assert.equal(shapeStroke(ellipse(0, 0, 1, 1, 0.75), ink).closed, false, 'wide gap');
   const cup = [{ x: 0, y: 2 }, { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 2 }];
-  assert.equal(shapeStroke(cup).closed, false, 'cup');
+  assert.equal(shapeStroke(cup, ink).closed, false, 'cup');
   const thereAndBack = [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 0, y: 0.05 }];
-  assert.equal(shapeStroke(thereAndBack).closed, false, 'doubled line');
+  assert.equal(shapeStroke(thereAndBack, ink).closed, false, 'doubled line');
 });
 
 test('a circle whose ends are drawn over each other closes', () => {
@@ -54,21 +54,21 @@ test('a circle whose ends are drawn over each other closes', () => {
       const r = 1 + (drift * k) / 79 + 0.012 * Math.sin(k * 2.3 + i);
       return { x: Math.cos(t) * r, y: Math.sin(t) * r };
     });
-    assert.equal(shapeStroke(path).closed, true, `circle ${i}`);
+    assert.equal(shapeStroke(path, ink).closed, true, `circle ${i}`);
   }
 });
 
 test('ends that cross are trimmed back to a clean loop', () => {
   const path = [{ x: 0.1, y: -0.2 }, { x: 0.1, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 0 }, { x: -0.1, y: 0 }];
-  const { closed, points } = shapeStroke(path);
+  const { closed, points } = shapeStroke(path, ink);
   assert.equal(closed, true);
   assert.ok(Math.min(...points.map((p) => p.y)) > -0.05);
 });
 
 test('weight comes from the amount of ink, or the area once filled', async () => {
   const physics = await worldWithFloor();
-  const line = createStrokeBody(physics, shapeStroke([{ x: 0, y: 5 }, { x: 1, y: 5 }]), ink).body;
-  const disc = createStrokeBody(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5)), ink).body;
+  const line = createStrokeBody(physics, shapeStroke([{ x: 0, y: 5 }, { x: 1, y: 5 }], ink), ink).body;
+  const disc = createStrokeBody(physics, shapeStroke(ellipse(5, 5, 0.5, 0.5), ink), ink).body;
   physics.step(DT);
   assert.ok(line.mass() > 5 && line.mass() < 10, `1 m line weighs ${line.mass()} kg`);
   // The fill, plus the half of the line that sticks out past it.
@@ -88,7 +88,7 @@ for (const [name, path] of Object.entries({
 })) {
   test(`a ${name} lands on the floor and comes to rest`, async () => {
     const physics = await worldWithFloor();
-    const { body } = createStrokeBody(physics, shapeStroke(path), ink);
+    const { body } = createStrokeBody(physics, shapeStroke(path, ink), ink);
     run(physics, 6);
     const y = body.translation().y;
     assert.ok(y > 0.08 && y < 1.4, `y is ${y}`);
@@ -101,14 +101,14 @@ test('every size of circle gets a body', async () => {
   for (let i = 0; i < 200; i++) {
     const r = 0.15 + i * 0.02;
     const wobble = (i % 5) * 0.03 * r;
-    createStrokeBody(physics, shapeStroke(ellipse(0, 20, r + wobble, r - wobble)), ink);
+    createStrokeBody(physics, shapeStroke(ellipse(0, 20, r + wobble, r - wobble), ink), ink);
   }
 });
 
 test('a round wheel rolls much further than an oval one', async () => {
   const roll = async (rx, ry) => {
     const physics = await worldWithFloor();
-    const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, ry + 0.09, rx, ry)), ink);
+    const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, ry + 0.09, rx, ry), ink), ink);
     body.setLinvel({ x: 5, y: 0 }, true);
     body.setAngvel(-5 / (Math.sqrt(rx * ry) + 0.09), true);
     run(physics, 5);
@@ -124,7 +124,7 @@ test('a wheel speeds up on a slope like a real disc', async () => {
   const slope = Math.PI / 12;
   const physics = await worldWithFloor(slope);
   const r = 0.7;
-  const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, (r + 0.09) / Math.cos(slope), r, r)), ink);
+  const { body } = createStrokeBody(physics, shapeStroke(ellipse(0, (r + 0.09) / Math.cos(slope), r, r), ink), ink);
   physics.step(DT);
   const inertiaRatio = body.principalInertia() / (body.mass() * (r + 0.09) ** 2);
   run(physics, 2);
@@ -152,4 +152,53 @@ test('each ink drains only its own reserve', () => {
   assert.equal(reserves.left.test, 8);
   assert.equal(reserves.share, 0.9);
   delete INKS.test;
+});
+
+/** Stand a player-sized weight on a pencil line across a gap. Returns the sag, or null if it snaps. */
+async function pencilBridge(span, drop, weight = 60) {
+  const physics = await createPhysics();
+  const { RAPIER, world } = physics;
+  for (const side of [-1, 1]) {
+    const bank = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(side * (span / 2 + 2), -1));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(2, 1).setFriction(0.9), bank);
+  }
+  const path = [{ x: -span / 2 - 0.4, y: 0.1 }, { x: span / 2 + 0.4, y: 0.1 }];
+  const { body, bend } = createStrokeBody(physics, shapeStroke(path, INKS.pencil), INKS.pencil);
+  const middle = () => body.translation().y + bend.points[bend.points.length >> 1].y;
+  const settle = (seconds) => {
+    for (let i = 0; i < seconds / DT; i++) {
+      physics.step(DT);
+      if (bend.update(DT).snapAt >= 0) return false;
+    }
+    return true;
+  };
+  assert.ok(settle(2), 'holds its own weight');
+  const before = middle();
+  const load = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(0, before + 0.95 + drop).lockRotations(),
+  );
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.85).setDensity(0).setMass(weight), load);
+  return settle(4) ? before - middle() : null;
+}
+
+test('pencil bends under weight, and more over a longer gap', async () => {
+  const short = await pencilBridge(1.5, 0);
+  const long = await pencilBridge(3, 0);
+  assert.ok(short > 0.01 && short < 0.1, `1.5 m sags ${short}`);
+  assert.ok(long > 0.15 && long < 0.35, `3 m sags ${long}`);
+});
+
+test('pencil snaps under too much weight', async () => {
+  assert.equal(await pencilBridge(4.5, 0), null, 'gap too long');
+  assert.equal(await pencilBridge(3, 1.5), null, 'landing too hard');
+  assert.equal(await pencilBridge(1.5, 0, 500), null, 'load too heavy');
+  assert.notEqual(await pencilBridge(1.5, 1), null, 'a jump on a short span is fine');
+});
+
+test('pencil can be refunded and does not count toward the grade', () => {
+  const reserves = new Reserves({ black: 10, pencil: 10 });
+  reserves.spend('pencil', 3.4);
+  assert.equal(reserves.share, 1);
+  reserves.refund('pencil', 34);
+  assert.equal(reserves.left.pencil, 10);
 });

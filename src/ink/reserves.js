@@ -1,6 +1,6 @@
 import { INKS, METRES_PER_UNIT } from './inks.js';
 
-/** A separate reserve for each ink in the level. Used ink never comes back. */
+/** A separate reserve for each ink in the level. Only erasable inks can be refunded. */
 export class Reserves {
   /** @param {Record<string, number>} capacity units of each ink, such as { black: 14 } */
   constructor(capacity) {
@@ -22,9 +22,14 @@ export class Reserves {
     this.left[id] = Math.max(0, this.left[id] - (metres * INKS[id].cost) / METRES_PER_UNIT);
   }
 
-  /** Share of all the level's ink that is still left, from 0 to 1. Grades are based on this. */
+  refund(id, metres) {
+    this.left[id] = Math.min(this.capacity[id], this.left[id] + (metres * INKS[id].cost) / METRES_PER_UNIT);
+  }
+
+  /** Share of the level's graded ink that is still left, from 0 to 1. */
   get share() {
-    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const graded = Object.keys(this.capacity).filter((id) => INKS[id].graded);
+    const sum = (o) => graded.reduce((total, id) => total + o[id], 0);
     return sum(this.left) / sum(this.capacity);
   }
 }

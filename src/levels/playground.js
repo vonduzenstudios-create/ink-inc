@@ -14,7 +14,7 @@ const box = (x, y, w, h) => [
  */
 export const playground = {
   spawn: { x: 2, y: 1 },
-  ink: { black: 40 },
+  ink: { black: 40, pencil: 30 },
   bounds: { left: -16, right: 58, bottom: -8, top: 16 },
   solids: [
     {
