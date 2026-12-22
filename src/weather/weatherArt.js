@@ -5,6 +5,8 @@ import { WindArt } from './windArt.js';
 
 const PATTER = 1.6; // drops that hit each metre of water per second in full rain
 
+const SHALLOW = 0.05; // metres of water that rain doesn't splash in
+
 /** Draws a level's water, wind and rain. It only watches Weather, and never changes it. */
 export class WeatherArt {
   #owed = 0;
@@ -41,11 +43,15 @@ export class WeatherArt {
       const surface = this.#surfaceAt(at, alpha);
       if (Number.isFinite(surface)) this.drops.patter(at, surface);
     }
-    this.drops.render(dt, (at) => this.#surfaceAt(at, alpha), (at, y) => this.weather.isInside(at, y));
+    this.drops.render(dt, (at, y) => this.#surfaceAt(at, alpha, y), (at, y) => this.weather.isInside(at, y));
   }
 
-  #surfaceAt(x, alpha) {
-    return Math.max(-Infinity, ...this.weather.pools.map((pool) => pool.surfaceAt(x, alpha)));
+  /** Height of the water at x, in the space at y or else out in the open. -Infinity if it is dry there. */
+  #surfaceAt(x, alpha, y = Infinity) {
+    const [pool] = this.weather.pools;
+    if (y !== Infinity && !pool.holds(x, y)) return Infinity; // it has hit the ground
+    const surface = pool.surfaceAt(x, y, alpha);
+    return surface > pool.floorAt(x, y) + SHALLOW ? surface : -Infinity;
   }
 
   dispose() {
