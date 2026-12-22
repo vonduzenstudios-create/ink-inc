@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { NOISE_GLSL, page } from '../art/page.js';
 import { washUniforms, WASH_GLSL, outsidePools } from './waterArt.js';
-import { POND } from './gates.js';
 import { DROP, MOST_DROPS } from './paint.js';
 
 const ORDER = 14; // over the pools, which end at 13
@@ -23,10 +22,8 @@ export class PaintArt {
   #dt = 0;
   #blank = true; // the stains need to be wiped
 
-  constructor({ paint, pools }, root, { left, right, bottom, top }) {
+  constructor({ paint }, root, { left, right, bottom, top }) {
     this.paint = paint;
-    this.pools = pools;
-    this.level = { value: 0 };
     this.root = root;
     const target = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     this.field = target(4, 4);
@@ -44,11 +41,10 @@ export class PaintArt {
     this.places.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('drop', this.places); // x, y, speed and tint
     this.strength = { value: 1 };
-    this.sorting = { value: 0 }; // 1 when alpha tells how much of the water came out of a pool
     this.drops = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-      uniforms: { strength: this.strength, sorting: this.sorting },
+      uniforms: { strength: this.strength },
       vertexShader: /* glsl */ `
         attribute vec4 drop;
         varying vec2 at;
@@ -60,13 +56,12 @@ export class PaintArt {
         }`,
       fragmentShader: /* glsl */ `
         uniform float strength;
-        uniform float sorting;
         varying vec2 at;
         varying vec2 kind;
         void main() {
           float near = max(0.0, 1.0 - dot(at, at));
           float w = near * near * strength;
-          gl_FragColor = vec4(w, w * kind.x, w * max(kind.y, 0.0), w * mix(1.0, step(kind.y, -0.5), sorting));
+          gl_FragColor = vec4(w, w * kind.x, w * kind.y, w);
         }`,
     }));
     this.drops.frustumCulled = false;
@@ -92,15 +87,12 @@ export class PaintArt {
         field: { value: this.field.texture },
         stains: { value: this.stains.texture },
         area: { value: new THREE.Vector4(left - 4, bottom - 4, w, h) },
-        level: this.level,
         ...washUniforms(),
       },
       vertexShader: /* glsl */ `
         varying vec2 at;
         varying vec2 screen;
-        varying float metre;
         void main() {
-          metre = projectionMatrix[1][1] * 0.5;
           at = (inverse(viewMatrix) * inverse(projectionMatrix) * vec4(position.xy, 0.0, 1.0)).xy;
           screen = position.xy * 0.5 + 0.5;
           gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -109,10 +101,8 @@ export class PaintArt {
         uniform sampler2D field;
         uniform sampler2D stains;
         uniform vec4 area;
-        uniform float level;
         varying vec2 at;
         varying vec2 screen;
-        varying float metre;
         ${NOISE_GLSL}
         ${WASH_GLSL}
 
@@ -152,15 +142,6 @@ export class PaintArt {
           c *= mix(vec3(1.0), vec3(0.42, 0.68, 0.93), stain * (1.0 - inside));
 
           c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), drain);
-
-          // Water out of a pool keeps the pool's look, with its bold line along the top.
-          float pond = smoothstep(0.35, 0.65, wet.a / max(wet.r, 1e-3));
-          if (pond > 0.0) {
-            float above = texture2D(field, screen + vec2(0.0, 0.11 * metre)).r;
-            vec3 blue = wash(at, max(level - at.y, 0.6), 0.0);
-            blue = mix(blue, vec3(0.08), 1.0 - smoothstep(0.55 - aa, 0.55 + aa, above));
-            c = mix(c, mix(vec3(1.0), blue, inside), pond);
-          }
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -184,14 +165,6 @@ export class PaintArt {
     }
     let { count } = paint;
     for (const { x, y, tint } of paint.hanging) array.set([x, y, 0, tint], count++ * 4);
-    // Water in a hole goes on into the pool that filled it. The part over the pool itself isn't drawn.
-    for (const { x, side, low, top, cells } of paint.gates) {
-      if (!cells.size || !paint.count) continue;
-      for (let y = low + DROP / 2; y < top; y += DROP) {
-        if (paint.nearest(x + side * DROP, y, DROP * 1.5) < 0) continue;
-        for (const back of [0.5, 1.5]) if (count < places.count) array.set([x - side * back * DROP, y, 0, POND], count++ * 4);
-      }
-    }
     places.clearUpdateRanges();
     places.addUpdateRange(0, count * 4);
     places.needsUpdate = true;
@@ -215,15 +188,10 @@ export class PaintArt {
     this.drops.visible = this.drops.geometry.instanceCount > 0;
     this.fade.visible = false;
     this.strength.value = 1;
-    this.sorting.value = 1;
     this.drops.material.blendDst = THREE.OneFactor;
     renderer.setRenderTarget(this.field);
     renderer.clear();
     if (this.drops.visible) renderer.render(this.#scene, camera);
-
-    this.sorting.value = 0;
-    const far = ({ x, right }) => Math.max(x - camera.position.x, camera.position.x - right);
-    this.level.value = this.pools.reduce((best, pool) => (!best || far(pool) < far(best) ? pool : best), null)?.mean ?? 0;
 
     const dt = Math.min(0.1, this.#dt);
     this.#dt = 0;

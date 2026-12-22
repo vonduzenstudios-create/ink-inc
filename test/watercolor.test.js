@@ -137,49 +137,62 @@ test('calm water wakes up when the ground is erased', () => {
 const POND_AT = { x: 0, y: 0, w: 8 };
 const BANKS = [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, 1], [-20, 1]];
 const cut = (weather, ...outlines) => weather.setGround(outlines.map((points) => ({ points: path(...points) })));
-const all = ({ pools: [pool], paint }) => pool.volume + paint.area;
+/** The bank with a tunnel out to the left, and a shaft at its end that goes up to 0.5 m over the pond. */
+const TUNNEL = [
+  [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, -1.8], [-3, -1.8], [-3, 0.5], [-3.8, 0.5], [-3.8, 1], [-20, 1]],
+  [[-2.2, -1], [0, -1], [0, 1], [-2.2, 1]],
+];
 
-test('a pond fills a hole in its bank, and drops by what ran out', () => {
+test('a pond is one body of water with a hole in its bank', () => {
   const { weather, paint, run } = page(BANKS, [POND_AT]);
   const [pool] = weather.pools;
-  assert.equal(paint.gates.length, 0, 'nothing leaks from a whole pond');
-  const before = all(weather);
-  // A tunnel out to the left, with a shaft at its end that goes up to 0.5 m over the pond.
-  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, -1.8], [-3, -1.8], [-3, 0.5], [-3.8, 0.5], [-3.8, 1], [-20, 1]], [[-2.2, -1], [0, -1], [0, 1], [-2.2, 1]]);
+  const before = pool.volume;
+  cut(weather, ...TUNNEL);
   assert.equal(weather.isWet({ x: -1, y: -1.5 }), false);
   run(8);
-  assert.ok(Math.abs(all(weather) - before) < 1e-6, 'no water is made or lost');
-  assert.ok(paint.area > 2.5, `only ${paint.area} m² ran out`);
-  assert.ok(Math.abs(pool.mean - (16 - paint.area) / 8 + 2) < 0.02, `the pond is at ${pool.mean}`);
-  const top = heightsOf(paint).at(-5);
-  assert.ok(Math.abs(top - pool.mean) < 0.25, `water stands at ${top} in the shaft, and at ${pool.mean} in the pond`);
-  assert.equal(paint.isMoving, false);
-  const { count } = paint;
-  run(2);
-  assert.equal(paint.count, count, 'it stays as it is');
+  assert.ok(Math.abs(pool.volume - before) < 1e-6, 'no water is made or lost');
+  assert.equal(paint.count, 0);
+  for (const [x, y] of [[-0.1, -1.7], [-0.1, -1.1], [-1.5, -1.1], [-2.6, -1.5]]) assert.ok(weather.isWet({ x, y }), `dry at ${x}, ${y}`);
+  const pond = pool.surfaceAt(4);
+  assert.ok(pond < -0.2 && pond > -0.6, `the pond is at ${pond}`);
+  assert.ok(Math.abs(pool.surfaceAt(-2.6) - pond) < 0.02, `water stands at ${pool.surfaceAt(-2.6)} in the shaft, and at ${pond} in the pond`);
+  assert.ok(pool.flow.every((flow) => Math.abs(flow) < 0.02), 'it comes to rest');
+});
+
+test('water in a tunnel is where it was after a jump in a replay', () => {
+  const { weather, run } = page(BANKS, [POND_AT]);
+  const [pool] = weather.pools;
+  cut(weather, ...TUNNEL);
+  run(8);
+  const before = [4, -2.6].map((x) => pool.surfaceAt(x));
+  const { volume } = pool;
+  weather.reset();
+  run(1 / 60);
+  assert.ok(Math.abs(pool.volume - volume) < 1e-6, 'a hole brings no water of its own');
+  [4, -2.6].forEach((x, i) => assert.ok(Math.abs(pool.surfaceAt(x) - before[i]) < 0.03, `${pool.surfaceAt(x)}, not ${before[i]}`));
 });
 
 test('a hole under the bed of a pond fills up, and is dry before', () => {
-  const { weather, paint, run } = page(BANKS, [POND_AT]);
+  const { weather, run } = page(BANKS, [POND_AT]);
   // Down at x = 2 to 3, then to the right under the bed.
   cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [3, -2], [3, -2.6], [6, -2.6], [6, -3.4], [2, -3.4], [2, -2], [0, -2], [0, 1], [-20, 1]]);
   assert.equal(weather.isWet({ x: 5, y: -3 }), false);
   assert.equal(weather.isWet({ x: 5, y: -1 }), true);
   run(5);
-  assert.ok(Math.abs(paint.area - 2.4) < 0.3, `${paint.area} m² in a hole of 2.4`);
-  assert.ok(paint.fullnessAt(5, -3) > 0.8);
+  assert.ok(weather.isWet({ x: 5.8, y: -2.7 }), 'full to its ceiling');
+  assert.ok(Math.abs(weather.pools[0].surfaceAt(5) + 3.8 / 8) < 0.03, `the pond is at ${weather.pools[0].surfaceAt(5)}`);
 });
 
-test('water in a hole runs back when it stands higher than the pond', () => {
-  const { weather, paint, run } = page(BANKS, [POND_AT]);
-  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [-3, -2], [-3, 1], [-20, 1]], [[-2, -1.2], [0, -1.2], [0, 1], [-2, 1]]);
-  run(5);
-  const before = all(weather);
-  const { count } = paint;
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) paint.add(-2.8 + i * DROP, 0.2 + j * DROP);
-  run(10);
-  assert.ok(paint.count < count + 20, `${paint.count - count} of 40 drops stayed`);
-  assert.ok(Math.abs(all(weather) - before - 40 * DROP_AREA) < 1e-6);
+test('water that runs over an edge into a deeper hole stays there', () => {
+  const { weather, run } = page(BANKS, [POND_AT]);
+  const [pool] = weather.pools;
+  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, -0.5], [-1, -0.5], [-1, -6], [-4, -6], [-4, 1], [-20, 1]]);
+  for (const jump of [false, true]) {
+    if (jump) weather.reset();
+    run(jump ? 1 / 60 : 30);
+    assert.ok(Math.abs(pool.surfaceAt(4) + 0.5) < 0.05, `the pond is at ${pool.surfaceAt(4)}, down to the edge`);
+    assert.ok(Math.abs(pool.surfaceAt(-2) - (-6 + 4 / 3)) < 0.15, `the hole is filled up to ${pool.surfaceAt(-2)}`);
+  }
 });
 
 test('drops don\'t pass through thin ground', () => {

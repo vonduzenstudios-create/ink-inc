@@ -59,8 +59,8 @@ export class DropsArt {
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       if (isDry(d.x, d.y)) return false;
-      const surface = waterAt(d.x);
-      return d.vy > 0 || (Number.isFinite(surface) ? d.y > surface : d.vy > -14);
+      const surface = waterAt(d.x, d.y);
+      return d.vy > 0 || (surface > -Infinity ? d.y > surface : d.vy > -14);
     });
     const matrix = new THREE.Matrix4();
     const turn = new THREE.Quaternion();
