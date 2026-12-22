@@ -1,9 +1,10 @@
 import { dist } from './geometry.js';
 
 const PASSES = 3; // how often each small step is corrected
-const SMALL_STEPS = 3; // in one step of the game
+const SMALL_STEPS = 3; // in one step of the game, or more when a heavy load would make the light points shake
+const MOST_SMALL_STEPS = 24;
+const STEADY = 1.2; // how far a point may swing across the line in one small step, in radians
 const CALM = 0.45; // how quickly a swinging line comes to rest by itself, per second
-const HELD_BY = 500; // kg, so that a rope that isn't meant to slide over a corner stays on it
 const CALM_LOADED = 0.08; // the same for whatever hangs on it
 
 /**
@@ -62,7 +63,10 @@ export class Chain {
     const { nodes, mass, spacing } = this;
     const count = nodes.length;
     const pieces = count - 1;
-    const h = dt / SMALL_STEPS;
+    // The harder the line is pulled, the faster its points swing across it.
+    const swing = 2 * Math.sqrt(Math.max(...this.pulls) / (spacing * mass));
+    const steps = Math.min(MOST_SMALL_STEPS, Math.max(SMALL_STEPS, Math.ceil((dt * swing) / STEADY)));
+    const h = dt / steps;
     const give = this.give / (h * h);
     const given = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
     const tied = (i) => (i === 0 ? ends[0] : i === pieces ? ends[1] : null);
@@ -76,14 +80,13 @@ export class Chain {
       ease[i] = 1 / (mass + extra[i]);
       ease[i + 1] = 1 / (mass + extra[i + 1]);
     }
-    // The point next to a corner holds the rest.
+    // The points next to a corner stay where they are, and hold the rest.
     const stuck = new Set();
     if (!slides) {
       for (let i = 0; i < pieces; i++) {
-        const [corner] = around(nodes[i], nodes[i + 1]);
-        if (corner) stuck.add(dist(nodes[i], corner) < dist(nodes[i + 1], corner) ? i : i + 1);
+        if (around(nodes[i], nodes[i + 1]).length) stuck.add(i).add(i + 1);
       }
-      for (const i of stuck) ease[i] = 1 / HELD_BY;
+      for (const i of stuck) ease[i] = 0;
     }
     const flows = nodes.map(({ x, y }) => flow(x, y));
     for (const i of [0, pieces]) {
@@ -100,7 +103,7 @@ export class Chain {
     const change = new Float64Array(pieces);
     this.pulls.fill(0);
 
-    for (let step = 0; step < SMALL_STEPS; step++) {
+    for (let step = 0; step < steps; step++) {
       nodes.forEach((p, i) => {
         const end = tied(i);
         if (end) {
@@ -142,8 +145,8 @@ export class Chain {
         }
         const easeOf = (i, along) => tied(i)?.give(along.x, along.y) ?? ease[i];
         for (let i = 0; i < pieces; i++) {
-          // A piece that isn't stretched is slack, and pulls on nothing.
-          if (change[i] <= 0 && total[i] <= 0) {
+          // A piece that isn't stretched is slack, and pulls on nothing. Nor does one that is held at a corner.
+          if ((change[i] <= 0 && total[i] <= 0) || (stuck.has(i) && stuck.has(i + 1))) {
             diagonal[i] = 1;
             change[i] = beside[i] = 0;
             if (i) beside[i - 1] = 0;
@@ -171,7 +174,7 @@ export class Chain {
         p.vx = (p.x - p.fromX) / h;
         p.vy = (p.y - p.fromY) / h;
       }
-      for (let i = 0; i < pieces; i++) this.pulls[i] += total[i] / (h * h) / SMALL_STEPS;
+      for (let i = 0; i < pieces; i++) this.pulls[i] += total[i] / (h * h) / steps;
     }
     return given;
   }

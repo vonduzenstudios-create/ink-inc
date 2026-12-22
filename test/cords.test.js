@@ -625,6 +625,24 @@ test('a rope that lies over a post stays there while its end is loose', () => {
   assert.ok(x > 6 && y < 6.5 && y > 3, `ends at ${x}, ${y}`);
 });
 
+test('a rope with a loose end does not fly apart, however heavy what falls on its other end is', () => {
+  for (const kg of [30, 300, 600]) {
+    const sim = setup({ solids: [POST] });
+    const ball = sim.draw(circle(2.4, 5, 0.6));
+    ball.body.setAdditionalMass(kg, true);
+    const points = [{ x: 2.4, y: 5.65 }, { x: 3.6, y: 8.3 }, { x: 6.1, y: 8.2 }, { x: 6.2, y: 2 }];
+    const cord = sim.cords.add({ points, ink: CORD, art, ties: [sim.cords.tieAt(points[0], CORD), null] });
+    let longest = 0;
+    sim.run(4, {}, () => {
+      const { points: at } = cord;
+      longest = Math.max(longest, ...at.slice(1).map((p, i) => dist(p, at[i]) / cord.chain.spacing));
+    });
+    assert.ok(longest < 1.6, `with ${kg} kg a piece got ${longest} times as long`);
+    const { y } = ball.body.translation();
+    assert.ok(y > 3 && y < 5, `${kg} kg hangs at ${y}`);
+  }
+});
+
 test('a line snaps to something loose from further away than to the ground, and to nothing far away', () => {
   const sim = setup({ solids: [POST] });
   const ball = sim.draw(circle(2, 0.7, 0.5));
