@@ -1,6 +1,14 @@
 /** One unit of ink draws a line this long, in metres. It is about the player's height. */
 export const METRES_PER_UNIT = 1.7;
 
+const PEN_WIDTH = 0.18; // metres
+
+/** A wider line takes as much more ink as it covers, so a unit of ink weighs the same in any line. */
+const line = (width) => ({ width, cost: width / PEN_WIDTH });
+
+/** Units that fill a square one unit wide with as much ink as lines side by side would take. */
+const SOLID_FILL = METRES_PER_UNIT / PEN_WIDTH;
+
 /**
  * The brushes a line can be drawn with, from thin to thick.
  * width is in metres and cost multiplies the ink used per metre. Open lines bend under a load:
@@ -10,21 +18,22 @@ export const METRES_PER_UNIT = 1.7;
  * on top of each other over about 10 m, and three over 13 m. Closed shapes don't bend. Drawing over
  * a line adds the strengths, and the stiffness grows faster than that (see stackUp).
  * The marker comes in later levels, and is worth having because it is about as strong and as stiff
- * as three pen lines on top of each other, and costs only half as much again as one.
+ * as three pen lines on top of each other, and costs less than two.
  *
  * A limp line isn't solid at all. It hangs as a rope from what its ends are tied to, or is a
  * trampoline if it was drawn straight between two ties (see cords.js).
  */
 export const BRUSHES = {
-  fineTip: { name: 'Fine tip: a floppy line to tie to things, such as glue. Drawn straight between two of them it is a trampoline, and otherwise a rope', width: 0.09, cost: 0.25, limp: true },
-  pen: { name: 'Pen: draw over a line to make it stronger', width: 0.18, cost: 1, stiffness: 20000, strength: 22500 },
-  marker: { name: 'Marker: as strong as three pen lines, for half the ink', width: 0.32, cost: 1.5, stiffness: 540000, strength: 71500 },
+  fineTip: { name: 'Fine tip: a floppy line to tie to things, such as glue. Drawn straight between two of them it is a trampoline, and otherwise a rope', ...line(0.09), limp: true },
+  pen: { name: 'Pen: draw over a line to make it stronger', ...line(PEN_WIDTH), stiffness: 20000, strength: 22500 },
+  marker: { name: 'Marker: as strong as three pen lines, for less than two', ...line(0.32), stiffness: 540000, strength: 71500 },
 };
 
 /**
  * Every kind of ink. Add an entry here and give levels a reserve for it.
  * density is in kg per square metre of drawn area; cost multiplies the ink used per metre,
- * and fillCost is the units used to fill a square one unit wide.
+ * and fillCost is the units used to fill a square one unit wide. A unit of black ink weighs 12.9 kg,
+ * whether it is a pen line, a marker line, a rope or poured into a shape.
  *
  * An ink with fillOnly can't draw lines. It is poured into closed shapes drawn with another ink.
  * lift is how many kg each filled square metre holds up. One unit of helium holds up 43 kg, and
@@ -45,7 +54,7 @@ export const INKS = {
     friction: 0.8,
     restitution: 0.1,
     cost: 1,
-    fillCost: 2,
+    fillCost: SOLID_FILL,
   },
   helium: {
     name: 'Helium: hold inside a closed shape to fill it, and it floats up. Nobody can breathe in it for long',

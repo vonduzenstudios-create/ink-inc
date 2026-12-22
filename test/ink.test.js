@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, movePin, pin, toWorld, wheelRadius } from '../src/ink/axle.js';
 import { unfold } from '../src/ink/geometry.js';
-import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
+import { BRUSHES, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { partMass, split, weldsBetween } from '../src/ink/parts.js';
 import { Pen } from '../src/ink/pen.js';
 import { planWeights } from '../src/ink/plan.js';
@@ -217,9 +217,9 @@ test('each ink drains only its own reserve, by the cost of the brush', () => {
   assert.equal(reserves.left.test, 8);
   assert.equal(reserves.share, 0.9);
   reserves.spend(dip('test', 'fineTip'), 3.4);
-  assert.equal(reserves.left.test, 7);
+  assert.equal(reserves.left.test, 6);
   reserves.spend(dip('test', 'marker'), 1.7);
-  assert.equal(reserves.left.test, 4);
+  assert.ok(Math.abs(reserves.left.test - 6 + 2 * BRUSHES.marker.cost) < 1e-9);
   delete INKS.test;
 });
 
@@ -505,8 +505,15 @@ test('every line of a stack adds its strength, in whatever way they overlap', as
 
 test('a marker beats the same ink in pen lines', () => {
   const { pen, marker } = BRUSHES;
-  assert.ok(marker.strength / marker.cost > 2 * (pen.strength / pen.cost));
+  assert.ok(marker.strength / marker.cost > 1.7 * (pen.strength / pen.cost));
   assert.ok(marker.stiffness / marker.cost > 3 * (pen.stiffness / pen.cost));
+});
+
+test('a unit of black ink weighs the same in every line and in a filled shape', () => {
+  const { density, fillCost } = INKS.black;
+  const line = 0.18 * METRES_PER_UNIT * density;
+  for (const { width, cost } of Object.values(BRUSHES)) assert.ok(Math.abs((width * METRES_PER_UNIT * density) / cost - line) < 1e-9);
+  assert.ok(Math.abs((METRES_PER_UNIT ** 2 * density) / fillCost - line) < 1e-9);
 });
 
 test('a sketch tells what it would weigh in ink, together with what it touches', () => {

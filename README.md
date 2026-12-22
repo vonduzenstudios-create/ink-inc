@@ -31,7 +31,7 @@ Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the las
 
 ## Pens
 
-Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
+Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). A unit of ink weighs 12.9 kg however it is used: as a pen line, a marker line, a rope or poured into a shape. The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines and takes less ink than two. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
 
 ## Helium
 
