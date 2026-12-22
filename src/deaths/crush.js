@@ -10,6 +10,7 @@ const RUNS_OVER = 3; // and move at least this fast over the ground
 const BOWLED = 0.08; // seconds that it has to keep pushing, unless it comes at that speed itself
 const PINNED = 2600; // newtons from both sides, as from 130 kg lying on them
 const PIN_TIME = 0.12; // seconds, so that a bump while jumping doesn't count
+const GRACE = 0.6; // seconds after a start, so that what lies at the start can push them out first
 const OPPOSITE = -0.6; // how much two pushes point at each other
 
 /**
@@ -21,6 +22,7 @@ export class Crush {
   #speeds = new Map(); // by handle, how heavy bodies moved before the step
   #pinned = 0;
   #bowled = 0;
+  #age = 0;
 
   /** Call just before the physics step, when all forces are in. */
   before(world) {
@@ -33,6 +35,8 @@ export class Crush {
 
   /** Call after the step. Returns { kind, a, b, body } as in DEATHS, with the body that did it if it was moving, or null. */
   after(motor, dt) {
+    this.#age += dt;
+    if (this.#age < GRACE) return null;
     const pushes = [];
     readContacts(motor.world, motor.collider, dt, (at, fx, fy, other) => {
       const force = Math.hypot(fx, fy);
@@ -51,7 +55,7 @@ export class Crush {
   }
 
   reset() {
-    this.#pinned = this.#bowled = 0;
+    this.#pinned = this.#bowled = this.#age = 0;
   }
 
   /** How fast the surface of a heavy body came at the player, over the ground they stand on. */
