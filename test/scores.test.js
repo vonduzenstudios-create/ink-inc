@@ -224,6 +224,8 @@ test('changing the ink or time keeps the board, and changing the layout starts a
   assert.equal(boardOf(more), board);
   assert.equal(shareLeft(5000, more), 0.8);
   assert.notEqual(boardOf({ ...level, exit: { x: 29, y: 0 } }), board);
+  const glued = level.solids.map((solid) => ({ ...solid, superglue: true }));
+  assert.equal(boardOf({ ...level, solids: glued }), board, 'gluing a wall changes nothing without correction fluid');
 });
 
 test('runs from before time counted stay on the board, and a better score replaces them', async () => {

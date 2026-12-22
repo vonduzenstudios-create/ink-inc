@@ -20,6 +20,8 @@ export function boardOf(level) {
   const brushes = brushesOf(level).map((id) => [id, BRUSHES[id].cost]);
   const layout = JSON.stringify([level, costs, brushes], (key, value) => {
     if (COSMETIC.has(key)) return undefined;
+    // Superglue only matters where walls can be erased.
+    if (key === 'superglue' && !level.ink.whiteout) return undefined;
     // Level data is partly worked out, so ignore rounding errors.
     return typeof value === 'number' ? Math.round(value * 1000) / 1000 : value;
   });
