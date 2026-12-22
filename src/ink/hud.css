@@ -281,6 +281,10 @@
   color: #c8306a;
 }
 
+.ink-cost.ink-lift.strained {
+  color: #d23b2e;
+}
+
 .ink-tool.refused,
 .ink-cost.refused {
   animation: ink-refused 0.35s;

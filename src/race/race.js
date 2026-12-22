@@ -9,7 +9,7 @@ import { Faint } from './faint.js';
 import { Tag } from './tag.js';
 
 const OPACITY = 0.1;
-const SNAP = EVENTS.indexOf('snap');
+const BREAKS = ['snap', 'pop'];
 
 /**
  * A saved run that the player races against: its player and drawings, faint on the page, at the same time
@@ -90,7 +90,7 @@ export class Race {
     if (jumped) this.#events = events.filter(([at]) => at < frame).length;
     for (; this.#events < events.length && events[this.#events][0] <= frame; this.#events++) {
       const [, type, a, b] = events[this.#events];
-      if (type === SNAP) this.bits.spray({ x: a / 100, y: b / 100 }, INK, 9, 5);
+      if (BREAKS.includes(EVENTS[type])) this.bits.spray({ x: a / 100, y: b / 100 }, INK, 9, 5);
       else this.ghost.handle(type, a, b);
     }
   }

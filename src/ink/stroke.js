@@ -49,8 +49,8 @@ export function makePart(physics, { points, closed }, ink, ignored = [], isHoldi
 
 /**
  * Make a dynamic body for a drawing, from parts that are placed in the world. The parts then
- * move with the body: their points become relative to its centre. Returns the body, and a
- * Bend if the drawing can bend.
+ * move with the body: their points become relative to its centre. Returns the body, a
+ * Bend if the drawing can bend, and the colliders of each piece of a part: a Map from part to arrays.
  */
 export function createBody({ RAPIER, world }, parts, welds = []) {
   const mass = combineMass(parts.map(partMass));
@@ -75,7 +75,7 @@ export function createBody({ RAPIER, world }, parts, welds = []) {
   // Otherwise the engine reports no weight until its next step, and water would hurl the drawing away.
   body.recomputeMassPropertiesFromColliders();
   const bend = new Bend({ world }, body, { parts, welds }, colliders);
-  return { body, bend: bend.hinges.length ? bend : null };
+  return { body, bend: bend.hinges.length ? bend : null, colliders };
 }
 
 /** Move a part's points and the ink inside it. `to` maps an old place to the new one. */

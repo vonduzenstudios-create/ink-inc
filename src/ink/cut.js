@@ -241,10 +241,10 @@ export const erasedFromParts = (parts, brush) => parts.reduce((sum, part) => sum
 
 /**
  * Cut the parts of a drawing, which are placed in the world. Returns the drawings that are left, as
- * { parts, welds } with no art for the parts that are new.
+ * { parts, welds } with no art for the parts that are new. With `only`, the brush touches just that part.
  */
-export function cutDrawing(parts, welds, brush) {
-  const scraps = new Map(parts.map((part) => [part, scrapsOf(part, brush)]));
+export function cutDrawing(parts, welds, brush, only = null) {
+  const scraps = new Map(parts.map((part) => [part, only && part !== only ? [part] : scrapsOf(part, brush)]));
   const left = welds.flatMap((weld) => scraps.get(weld.a).flatMap((a) => scraps.get(weld.b).flatMap((b) => weldLeft(weld, a, b))));
   return groupUp([...scraps.values()].flat(), left);
 }

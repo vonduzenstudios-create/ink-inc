@@ -17,6 +17,7 @@ const SOLID_FILL = METRES_PER_UNIT / PEN_WIDTH;
  * bend.js), and that is what limits long ones: one pen line carries the player over about 5.5 m, two
  * on top of each other over about 10 m, and three over 13 m. Closed shapes don't bend. Drawing over
  * a line adds the strengths, and the stiffness grows faster than that (see stackUp).
+ * A balloon of a tougher line takes that many times as much helium before it strains and bursts.
  * The marker comes in later levels, and is worth having because it is about as strong and as stiff
  * as three pen lines on top of each other, and costs less than two.
  *
@@ -26,7 +27,7 @@ const SOLID_FILL = METRES_PER_UNIT / PEN_WIDTH;
 export const BRUSHES = {
   fineTip: { name: 'Fine tip: a rope that ties things together. Drawn straight between two places that stay put, you can bounce on it', ...line(0.09), limp: true },
   pen: { name: 'Pen: draw over a line to make it stronger', ...line(PEN_WIDTH), stiffness: 20000, strength: 22500 },
-  marker: { name: 'Marker: as strong as three pen lines, for less than two', ...line(0.32), stiffness: 540000, strength: 71500 },
+  marker: { name: 'Marker: as strong as three pen lines, for less than two', ...line(0.32), stiffness: 540000, strength: 71500, tough: 1.5 },
 };
 
 /**
@@ -38,6 +39,8 @@ export const BRUSHES = {
  * An ink with fillOnly can't draw lines. It is poured into closed shapes drawn with another ink.
  * lift is how many kg each filled square metre holds up. One unit of helium holds up 43 kg, and
  * the player weighs 60, so a level's helium decides how much can ever fly there.
+ * overfill is how many times its own room a pen-drawn shape can take of a gas: up to `easy` its lines
+ * don't mind, then they redden and get easier to burst, and at `most` they burst by themselves.
  *
  * An ink with `tool: true` draws no lines and fills no shapes. It is brushed onto the page by a
  * tool of its own (see `tools` in drawing.js), as wide as `width`. If a stroke costs a
@@ -61,13 +64,14 @@ export const INKS = {
     fillCost: SOLID_FILL,
   },
   helium: {
-    name: 'Helium: hold inside a closed shape to fill it, and it floats up. Nobody can breathe in it for long',
+    name: 'Helium: hold inside a closed shape and it floats up. Overfill it to lift more, but red balloons burst easily',
     icon: 'balloon',
     fillOnly: true,
     line: 0xffa3c4,
     core: 0xff6fa3,
     density: 0.5,
     lift: 30,
+    overfill: { easy: 2, most: 4 },
     friction: 0.8,
     restitution: 0.1,
     cost: 1,
@@ -173,6 +177,13 @@ export const stackUp = (each) => each.reduce((sum, stiffness) => sum + Math.cbrt
 /** An ink as it comes out of a brush. Every drawn line carries one of these. */
 export function dip(inkId, brushId = 'pen') {
   const ink = INKS[inkId];
-  const { width, cost, limp = false, stiffness, strength } = BRUSHES[brushId];
-  return { ...ink, id: inkId, brush: brushId, width, cost: ink.cost * cost, limp, core: limp ? CORD_CORES.slack : ink.core, stiffness, strength };
+  const { width, cost, limp = false, stiffness, strength, tough = 1 } = BRUSHES[brushId];
+  const overfill = ink.overfill && { easy: ink.overfill.easy * tough, most: ink.overfill.most * tough };
+  return { ...ink, overfill, id: inkId, brush: brushId, width, cost: ink.cost * cost, limp, core: limp ? CORD_CORES.slack : ink.core, stiffness, strength };
+}
+
+/** How strained the lines around a gas are, from 0 to 1, where they burst. share is how full the shape is, and 1 is just full. */
+export function strainOf({ overfill }, share) {
+  if (!overfill) return 0;
+  return Math.min(1, Math.max(0, (share - overfill.easy) / (overfill.most - overfill.easy)));
 }
