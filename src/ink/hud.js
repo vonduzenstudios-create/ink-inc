@@ -34,6 +34,7 @@ const LABELS = { pencil: 'free', eraser: 'erase', bucket: 'fill' };
 
 const PLANNING = 'Plan mode: time stands still, but the clock runs. Sketch for free, and pick a pen to go on.';
 const EXPLAINED = 3.5; // seconds that it tells what was just picked
+const SUGGESTED = 7; // seconds that it points out the bucket
 const WELCOME = 15; // seconds that it tells a new player how to pick
 const NEAR = 16; // pixels around it where the pen makes it fade
 
@@ -143,7 +144,8 @@ export class InkHud {
   /** Point out the bucket to someone who tries to fill a shape with a pen. */
   suggestBucket() {
     this.refuse('bucket');
-    this.#tell(`Pens only draw. Press ${this.bottles.findIndex(({ id }) => id === 'bucket') + 1} for the paint bucket to fill a shape.`);
+    const key = this.bottles.findIndex(({ id }) => id === 'bucket') + 1;
+    this.#tell(`Pens only draw. Press Shift+${key} for a paint bucket on the right mouse button, or ${key} for the left one.`, SUGGESTED);
   }
 
   /**
