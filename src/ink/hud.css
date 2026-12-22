@@ -71,6 +71,42 @@
   stroke-linecap: round;
 }
 
+/* Shows up once there are sketches. */
+.ink-hud .ink-all {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  width: auto;
+  padding: 5px 10px 5px 6px;
+  border: 2.5px solid #141416;
+  border-radius: 8px;
+  background: #fbfaf6;
+  font-size: 15px;
+  white-space: nowrap;
+  opacity: 1;
+}
+
+.ink-hud .ink-all[hidden] {
+  display: none;
+}
+
+.ink-hud .ink-all kbd {
+  margin: 0 2px 0 0;
+}
+
+.ink-hud .ink-all svg {
+  width: 10px;
+  fill: currentcolor;
+}
+
+.ink-hud .ink-all.short {
+  color: #d23b2e;
+}
+
+.ink-hud .ink-all.refused {
+  animation: ink-refused 0.35s;
+}
+
 .ink-hud .glass,
 .ink-hud .cap {
   fill: none;

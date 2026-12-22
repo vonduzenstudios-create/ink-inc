@@ -3,7 +3,7 @@ import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { dist, pathLength } from './geometry.js';
 import { METRES_PER_UNIT, PENCIL } from './inks.js';
 
-const DROP = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 11 7 11 10.5a5 5 0 0 1-10 0C1 7 6 1 6 1z"/></svg>';
+export const DROP = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 11 7 11 10.5a5 5 0 0 1-10 0C1 7 6 1 6 1z"/></svg>';
 
 export const SKETCH_WIDTH = 0.09;
 
