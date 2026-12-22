@@ -1,4 +1,5 @@
 import { DEATHS } from '../deaths/index.js';
+import { cleanLook } from '../looks/items.js';
 import { Animator } from '../player/animator.js';
 import { Player } from '../player/player.js';
 import { EVENTS, FOOT_REACH, FRAME_RATE, unpackPose } from './format.js';
@@ -25,7 +26,8 @@ class Puppet {
 /** The player in a replay: the same figure and animation, led by saved places. */
 export class Ghost extends Player {
   constructor({ run, scene, getSolids, isUnderWater }) {
-    super({ scene, getSolids, isUnderWater, spawn: run.level.spawn, input: {}, motor: new Puppet() });
+    const look = cleanLook(run.look);
+    super({ getLook: () => look, scene, getSolids, isUnderWater, spawn: run.level.spawn, input: {}, motor: new Puppet() });
     this.run = run;
     this.pose(0);
   }
@@ -79,6 +81,7 @@ export class Ghost extends Player {
     this.animator = new Animator();
     this.motor.events = [];
     this.puffs.items = [];
+    this.trail.clear();
     this.deaths.clear();
     this.fate = null;
     this.pose(at);

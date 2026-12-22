@@ -1,3 +1,4 @@
+import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { on } from '../core/events.js';
@@ -5,6 +6,7 @@ import { Crush } from '../deaths/crush.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
+import { showTilt, Tilt } from '../core/tilt.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
 import { whiteout } from '../ink/whiteout.js';
@@ -28,6 +30,7 @@ import { Contents } from './contents.js';
 import { gradeFor } from './grade.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
+import { TiltDial } from './tiltDial.js';
 import { Toolbar } from './toolbar.js';
 
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
@@ -57,6 +60,12 @@ export class Game {
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
       onRace: async (level, { name, replay }) => this.startRace(await decode(replay), name),
     });
+    this.catalog = createCatalog({
+      levels,
+      progress: this.progress,
+      isShown: () => !this.watching,
+      onBests: () => this.bar.show(this.index),
+    });
     this.contents = new Contents({ chapters, progress: this.progress, onPick: (i) => this.turnTo(i) });
     this.bar = new Toolbar({
       levels,
@@ -64,6 +73,7 @@ export class Game {
       onContents: () => this.contents.open(this.index),
       onUndo: () => this.undo(),
       onRestart: () => this.restart(),
+      onCatalog: () => this.catalog.open(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
@@ -86,6 +96,7 @@ export class Game {
   /** Replace the current level with another one. Everything happens before this returns. */
   load(index) {
     this.#unload();
+    this.catalog.dress();
     this.index = index;
     const data = this.levels[index];
     if (this.race && !this.race.isOn(data)) this.stopRace();
@@ -94,6 +105,9 @@ export class Game {
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
     const { bounds, ink, spawn } = this.level;
+    /** Lets the player tip the page, in levels that have `tilt`. */
+    this.tilt = data.tilt ? new Tilt(data.tilt, this.physics) : null;
+    this.dial = this.tilt && new TiltDial(this.tilt, this.view.stage);
     this.weather = data.water || data.winds || data.ink.helium || data.ink.watercolor ? new Weather(data, -world.gravity.y) : null;
     this.weatherArt = data.water || data.winds || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
@@ -135,6 +149,7 @@ export class Game {
     this.player.reset();
     this.player.deaths.clear();
     this.drawing.reset();
+    this.tilt?.reset();
     this.weather?.reset();
     this.weatherArt?.reset();
     this.visuals.reset();
@@ -239,6 +254,10 @@ export class Game {
   /** Just before each physics step. */
   fixedUpdate(dt) {
     if (this.watching) return;
+    if (this.tilt) {
+      this.tilt.update(dt, this.state === 'hurt' ? 0 : this.lean);
+      this.weather?.lean(this.tilt.angle);
+    }
     if (this.state === 'hurt') {
       this.hurtTime += dt;
       const skipped = this.#pressed() && this.hurtTime > SKIP_AFTER;
@@ -288,11 +307,14 @@ export class Game {
     if (this.watching) {
       this.watching.render(realDt);
       this.controls.update();
+      showTilt(this.view, this.watching.tilt);
       this.bar.showUndo(false);
       this.visuals.render(alpha, realDt);
       return;
     }
     this.physics.render(alpha);
+    showTilt(this.view, this.tilt?.shown(alpha) ?? 0);
+    this.dial?.show();
     this.bar.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
@@ -332,6 +354,7 @@ export class Game {
     this.scores?.leave();
     this.clock = 0; // real seconds
     this.steps = 0; // of the physics, since the clock began
+    this.lean = 0; // how far the player wants to tip the page, from -1 to 1
     this.soaked = 0;
     this.crush.reset();
     this.hasBegun = false;
@@ -460,6 +483,7 @@ export class Game {
       race: this.race && resultOf(this.race, this.clock),
       hasNext: this.index + 1 < this.levels.length,
     });
+    this.catalog.finish(this.report.part('earned'), level);
     this.scores?.finish(this.report.part('scores'), {
       level,
       ...result,
@@ -470,8 +494,9 @@ export class Game {
   /** The real controls, until the player reaches the exit and walks in by themselves. */
   #readInput() {
     const input = this.input.read();
+    this.lean = this.state === 'play' && this.tilt?.isOn ? input.lean || this.dial.held : 0;
     if (this.state === 'play') {
-      this.hasBegun ||= Boolean(input.x || input.up || input.down || input.jumpPressed);
+      this.hasBegun ||= Boolean(input.x || input.up || input.down || input.jumpPressed || this.lean);
       return input;
     }
     const off = this.state === 'leaving' ? this.level.exit.x - this.player.body.translation().x : 0;
@@ -490,6 +515,8 @@ export class Game {
     }
     if (!this.level) return;
     this.recorder.stop();
+    this.dial?.dispose();
+    this.dial = null;
     this.drawing.dispose();
     this.player.dispose();
     this.weatherArt?.dispose();

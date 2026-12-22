@@ -23,7 +23,7 @@ const limp = (time) => {
 
 /** The figure sinks and its lines come apart, and their ink spreads out in the water. */
 export class Bleed {
-  constructor({ root, feet, pose, turn, a, b, isUnderWater }) {
+  constructor({ root, feet, pose, turn, a, b, isUnderWater, getLook }) {
     this.root = root;
     this.feet = feet;
     this.pose = pose;
@@ -32,7 +32,7 @@ export class Bleed {
     this.sink = Math.max(0, Math.min(b, TALL + 0.35 - a)); // how far they go down, at most until they are all under
     this.age = 0;
     this.isUnderWater = isUnderWater;
-    this.figure = new Figure();
+    this.figure = new Figure(getLook);
     this.figure.mesh.position.z = DEPTH;
     root.add(this.figure.mesh);
     this.cloud = new InkCloud(root, isUnderWater, { x: feet.x, y: feet.y - this.sink + 0.6 });

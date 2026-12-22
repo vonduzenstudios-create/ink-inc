@@ -4,11 +4,12 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { wear } from '../looks/worn.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
-import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
+import { ANGLE, EVENTS, FRAME_RATE, TILT } from './format.js';
 import { Ghost } from './ghost.js';
 import { InkTrack } from './inkTrack.js';
 import { toPoints } from './shapes.js';
@@ -17,6 +18,7 @@ import { WaterTrack } from './waterTrack.js';
 
 const SNAP = EVENTS.indexOf('snap');
 const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
+const SLOSHING = 480; // frames of it before a moment that say how the water stands on a tipped page
 const DRAWING_TIME_SCALE = 0.04; // makes the page go gray, as it does while playing
 
 /**
@@ -65,6 +67,7 @@ export class Playback {
 
   /** Put the replay on the page. */
   open() {
+    wear(this.run.look);
     this.view.scene.add(this.#root);
     this.view.snap(this.ghost.position, this.level.bounds);
     this.visuals.openPage(this.level, this.physics);
@@ -75,6 +78,19 @@ export class Playback {
     const { stops } = this.timeline;
     const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
     return Math.max(0, 1 - spent / this.capacity);
+  }
+
+  /** How far the page is tipped at this moment, in radians. */
+  get tilt() {
+    return this.#tiltAt(this.timeline.locate(this.time).frame);
+  }
+
+  #tiltAt(frame) {
+    const { tilt } = this.run;
+    if (!tilt) return 0;
+    const i = Math.min(Math.floor(frame), tilt.length - 1);
+    const next = Math.min(i + 1, tilt.length - 1);
+    return (tilt[i] + (tilt[next] - tilt[i]) * (frame - i)) * TILT;
   }
 
   get ended() {
@@ -187,12 +203,29 @@ export class Playback {
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
         const now = things.map((thing) => this.#onItsWay(thing, i / count));
+        this.weather.lean(this.#tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
         this.weather.update(1 / FRAME_RATE, now);
         if (this.water) this.weather.flow(1 / FRAME_RATE, now);
       }
+      if (jumped) this.#slosh(frame);
       this.#poses = new Map(things.map(({ key, pose }) => [key, pose]));
     }
     this.weatherArt?.render(1, gameDt, this.view.camera.position, this.view);
+  }
+
+  /** After a jump, let the ponds run to where they were by then, if the page was just tipped. */
+  #slosh(frame) {
+    const { tilt } = this.run;
+    const { pools } = this.weather;
+    const first = Math.max(0, Math.floor(frame) - SLOSHING);
+    if (!pools.length || !tilt?.slice(first, Math.floor(frame) + 1).some(Boolean)) return;
+    for (const pool of pools) {
+      for (let i = first; i <= frame; i++) {
+        pool.lean(this.#tiltAt(i));
+        pool.settle();
+        pool.update(1 / FRAME_RATE);
+      }
+    }
   }
 
   /** A thing part of the way from where it was drawn last. Water would slip through one that jumps. */

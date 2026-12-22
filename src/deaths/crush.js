@@ -114,7 +114,7 @@ export class Crush {
         wall = Math.abs(q.x) > 0.7 ? -Math.sign(q.x) : 0;
       }
     }
-    this.#pinned = most > LYING * Math.abs(motor.world.gravity.y) ? this.#pinned + dt : 0;
+    this.#pinned = most > LYING * Math.hypot(motor.world.gravity.x, motor.world.gravity.y) ? this.#pinned + dt : 0;
     return this.#pinned > PIN_TIME ? { kind: 'squash', a: wall, b: 0 } : null;
   }
 }

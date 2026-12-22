@@ -5,30 +5,35 @@ import { ExitDoor } from './exitDoor.js';
 import { Ground } from './ground.js';
 import { Seesaw } from './seesaw.js';
 import { Stain } from './stain.js';
+import { rivets } from './steelArt.js';
 import { Thorns } from './thorns.js';
+
+const CRATE_DENSITY = 30; // kg per square metre
+const STEEL_DENSITY = 50;
 
 /** Build a level's colliders and artwork from its description (see src/levels). */
 export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const root = new THREE.Group();
   scene.add(root);
 
-  /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
+  /** Everything that can move, as { body, outline, art, steel }. Pieces cut out of the ground come last. */
   const movers = [];
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
 
   const movable = [];
-  for (const { x, y, size, color, density = 30 } of data.crates ?? []) {
+  for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
     world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(density).setFriction(0.6), body);
     const e = h - 0.07;
     const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([px, py]) => ({ x: px, y: py }));
     const art = outlinedShape(corners, color, { movable: true, line: 0.14, inner: 0.05, gap: 0.15 });
+    if (steel) art.add(rivets(size));
     art.position.z = 1;
     root.add(art);
     physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
-    movable.push({ body, outline, art, home: { x, y } });
+    movable.push({ body, outline, art, steel, home: { x, y } });
   }
 
   for (const spec of data.boulders ?? []) {
