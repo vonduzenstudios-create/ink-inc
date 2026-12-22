@@ -48,6 +48,23 @@ export function tighten(path, corners) {
   return out;
 }
 
+/**
+ * The corners that the straight way from a to b cuts off, in order. The points of a hanging rope stay
+ * off the ground, but the line from one to the next can go through a corner.
+ * @param reach how far inside a corner it may be
+ */
+export function cutOff(a, b, corners, reach) {
+  const gap = dist(a, b);
+  if (!gap) return [];
+  const found = corners.flatMap((c) => {
+    const along = ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / gap;
+    if (along <= 0 || along >= gap) return [];
+    const off = { x: a.x + ((b.x - a.x) * along) / gap - c.x, y: a.y + ((b.y - a.y) * along) / gap - c.y };
+    return Math.hypot(off.x, off.y) < reach && off.x * c.into.x + off.y * c.into.y > 0 ? [{ c, along }] : [];
+  });
+  return found.sort((p, q) => p.along - q.along).map(({ c }) => c);
+}
+
 /** The path of a straight piece of band from a to b with things pressing into it, and the ground under it. */
 export function press(a, b, side, presses, corners, depth = 0) {
   const path = wrap(a, b, side, presses);
