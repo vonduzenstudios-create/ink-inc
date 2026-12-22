@@ -4,13 +4,14 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { BlotArt } from '../ink/blotArt.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
 import { Ghost } from './ghost.js';
-import { InkBody, InkLine } from './inkBody.js';
+import { InkBody, InkCord, InkLine } from './inkBody.js';
 import { Timeline } from './timeline.js';
 
 const SNAP = EVENTS.indexOf('snap');
@@ -28,6 +29,8 @@ export class Playback {
   #root = new THREE.Group();
   #bodies = new Map(); // artwork by number, made when it is first needed
   #lines = new Map();
+  #cords = new Map();
+  #blots = new Map();
   #frame = 0;
   #events = 0; // how many have been played
   #jumped = true;
@@ -64,7 +67,7 @@ export class Playback {
   /** Share of the ink that is left at this moment. */
   get inkLeft() {
     const { stops } = this.timeline;
-    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour).spent * this.timeline.progressOf(stop, this.time), 0);
+    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.blot).spent * this.timeline.progressOf(stop, this.time), 0);
     return Math.max(0, 1 - spent / this.capacity);
   }
 
@@ -98,6 +101,8 @@ export class Playback {
     else this.ghost.advance(frame, gameDt);
     this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i]?.art, tracks, frame));
     this.#showBodies(frame, dt, jumped);
+    this.#showCords(frame);
+    this.#showBlots(jumped ? Infinity : dt);
     this.#showLines(frame, stop);
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
@@ -111,7 +116,7 @@ export class Playback {
 
   dispose() {
     this.loop.targetTimeScale = 1;
-    for (const art of [...this.#bodies.values(), ...this.#lines.values()]) art.dispose();
+    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#blots.values()]) art.dispose();
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
@@ -175,6 +180,40 @@ export class Playback {
     for (const at of body.outline) this.bits.spray(at, INK, 1, 1.5);
   }
 
+  #showCords(frame) {
+    this.run.cords.forEach((saved, i) => {
+      let cord = this.#cords.get(i);
+      if (frame < saved.from || frame >= saved.to) {
+        cord?.dispose();
+        this.#cords.delete(i);
+        return;
+      }
+      if (!cord) {
+        this.#cords.set(i, (cord = new InkCord(saved)));
+        this.#root.add(cord.art.group);
+      }
+      cord.show(frame);
+    });
+  }
+
+  #showBlots(dt) {
+    this.timeline.stops.forEach((stop, i) => {
+      if (!stop.blot) return;
+      let blot = this.#blots.get(i);
+      if (this.time < stop.start) {
+        blot?.dispose();
+        this.#blots.delete(i);
+        return;
+      }
+      if (!blot) {
+        this.#blots.set(i, (blot = new BlotArt({ x: stop.blot.x / 100, y: stop.blot.y / 100 })));
+        this.#root.add(blot.group);
+      }
+      blot.show(this.timeline.progressOf(stop, this.time));
+      blot.dry(dt);
+    });
+  }
+
   #showLines(frame, stop) {
     this.timeline.stops.forEach((other, i) => {
       if (!other.line) return;
@@ -215,6 +254,10 @@ export class Playback {
     if (stop.line) {
       const { tip } = this.#lines.get(this.timeline.stops.indexOf(stop));
       this.pen.position.set(tip.x, tip.y, 8);
+      return;
+    }
+    if (stop.blot) {
+      this.pen.position.set(stop.blot.x / 100, stop.blot.y / 100, 8);
       return;
     }
     const body = this.#bodies.get(stop.pour.body);

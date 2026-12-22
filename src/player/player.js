@@ -14,11 +14,11 @@ const DEPTH = 3; // drawn in front of the level and its crates
  * the last two steps. Animation runs on physics time, so it slows down with it.
  */
 export class Player {
-  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat }) {
+  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope }) {
     this.spawn = { ...spawn };
     this.bottom = bottom; // falling below this starts the player over
     this.input = input;
-    this.motor = motor ?? new Motor({ RAPIER, world, spawn, isAfloat });
+    this.motor = motor ?? new Motor({ RAPIER, world, spawn, isAfloat, findRope });
     this.animator = new Animator();
     this.figure = new Figure();
     this.puffs = new Puffs();

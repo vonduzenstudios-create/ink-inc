@@ -139,9 +139,11 @@ test('damaged and hostile replays are refused', async () => {
     { lines: [{ ...run.lines[0], at: -1 }] },
     { lines: [{ ...run.lines[0], points: [0, 0, 1] }] },
     { player: { ...run.player, x: [1] } },
-    { player: { ...run.player, pose: run.player.pose.map(() => 7) } },
+    { player: { ...run.player, pose: run.player.pose.map(() => 64) } },
     { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'fine', spent: 1 }] },
     { events: [[0, 99, 0, 0]] },
+    { blots: [{ at: -1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }] },
+    { cords: [{ from: 0, to: 3, ink: 'black', brush: 'rope', width: 7, x: [[1]], y: [[1]] }] },
   ];
   for (const change of broken) await assert.rejects(async () => decode(await encode({ ...run, ...change })), /damaged/, JSON.stringify(change).slice(0, 80));
 });

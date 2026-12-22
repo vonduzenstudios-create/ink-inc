@@ -43,6 +43,7 @@ export class Bend {
     this.axles = []; // where wheels hold the drawing up
     this.contacts = []; // forces on it in the last step
     this.loads = new Map(); // what water and wind do to each block: { fx, fy, torque }, set from outside
+    this.pulls = new Map(); // the same for ropes and elastic that are tied to it
 
     this.first = new Map(); // the number of each part's first piece
     let count = 0;
@@ -308,7 +309,7 @@ export class Bend {
     const angle = this.body.rotation();
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    return Array.from(this.loads, ([block, load]) => {
+    return Array.from([...this.loads, ...this.pulls], ([block, load]) => {
       const fx = load.fx * cos + load.fy * sin;
       const fy = load.fy * cos - load.fx * sin;
       return { block, fx, fy, torque: load.torque - (this.centre.x * fy - this.centre.y * fx) };

@@ -16,7 +16,8 @@ const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 /** One ink bottle per reserve, a pencil and the brushes, in the corner of the screen. */
 export class InkHud {
-  constructor(reserves, { onSelect, onBrush, onInkAll }) {
+  /** @param brushes the ids of the brushes this level has */
+  constructor(reserves, brushes, { onSelect, onBrush, onInkAll }) {
     this.reserves = reserves;
     this.root = document.createElement('div');
     this.root.className = 'ink-hud';
@@ -49,7 +50,8 @@ export class InkHud {
 
     const row = document.createElement('div');
     row.className = 'ink-brushes';
-    this.brushes = Object.entries(BRUSHES).map(([id, { name, width, cost }]) => {
+    this.brushes = brushes.map((id) => {
+      const { name, width, cost } = BRUSHES[id];
       const el = document.createElement('button');
       el.type = 'button';
       el.title = `${name} (Q and E to change)`;
@@ -57,7 +59,7 @@ export class InkHud {
         <svg viewBox="0 0 40 24" aria-hidden="true">
           <path d="M9 15C15 5 23 19 31 9" stroke-width="${(width * 40).toFixed(1)}"/>
         </svg>
-        <span>${cost === 0.5 ? '½' : cost}×</span>`;
+        <span>${{ 0.25: '¼', 0.5: '½' }[cost] ?? cost}×</span>`;
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         onBrush(id);

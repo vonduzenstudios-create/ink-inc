@@ -66,4 +66,18 @@ export const MOVE = {
   grabRangeDown: 0.3,
   grabCooldown: 0.25,
   climbTime: 0.4,
+
+  // On a rope. Lengths are from the player's centre up to their hands.
+  ropeReach: 0.6, // on one that hangs
+  crossReach: 0.95, // under one that is tied at both ends
+  ropeGrabX: 0.42, // how far to the side they can grab one
+  ropeGrabSpeed: 4, // rising faster than this, they only grab one if up is held
+  ropeCooldown: 0.35,
+  ropeUpSpeed: 3.2,
+  ropeDownSpeed: 5.5,
+  crossSpeed: 3.6,
+  ropePump: 9, // how hard they can swing it, in metres per second squared
+  ropeJump: 0.85, // share of a normal jump when letting go of one
+  ropeJumpX: 2.5, // speed added to the side
+  bandJump: 0.75, // share of a normal jump off elastic that is at rest
 };

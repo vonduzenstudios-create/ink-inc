@@ -3,7 +3,7 @@ import { moveBy } from '../ink/bend.js';
 import { simplify } from '../ink/geometry.js';
 import { pieceAt } from '../ink/parts.js';
 import { BODY } from '../player/tuning.js';
-import { ANGLE, BEND_POINTS, BODY_TRACKS, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION } from './format.js';
+import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION } from './format.js';
 
 const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
 const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
@@ -24,6 +24,7 @@ export class Recorder {
     this.#game = game;
     on('line', (line) => this.#onLine(line));
     on('pour', (pour) => this.#onPour(pour));
+    on('blot', (blot) => this.#onBlot(blot));
     on('snap', ({ x, y }) => this.#event('snap', cm(x), cm(y)));
   }
 
@@ -42,11 +43,14 @@ export class Recorder {
       bodies: [],
       lines: [],
       pours: [],
+      blots: [],
+      cords: [],
       events: [],
     };
     this.full = false;
     this.quiet = 0;
     this.live = new Map(); // drawings in the world, and what is saved about each
+    this.liveCords = new Map(); // ropes and elastic, and what is saved about each
     this.unborn = new Map(); // art of lines that aren't part of the world yet
     this.left = { ...this.#game.drawing.reserves.left };
     this.heard = new WeakSet();
@@ -69,6 +73,9 @@ export class Recorder {
     this.#run = null;
     if (!run?.frames || this.full) return null;
     for (const { body } of this.live.values()) body.to = run.frames;
+    for (const cord of this.liveCords.values()) cord.to = run.frames;
+    // One that was tied in the very last step was never seen.
+    run.cords = run.cords.filter(({ from }) => from < run.frames);
     for (const line of this.unborn.values()) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
     return run;
@@ -81,6 +88,7 @@ export class Recorder {
     run.ticks++;
     const row = []; // pairs of a track and its next value
     let news = this.#watchDrawings(row);
+    news = this.#watchCords(row) || news;
     this.#readPlayer(row);
     this.#game.level.movers.forEach(({ body }, i) => readBody(run.movers[i], body, row));
     for (const event of this.#game.player.motor.events) {
@@ -114,16 +122,17 @@ export class Recorder {
     const at = { x: body.x, y: body.y + stepOffset };
     const feet = { x: at.x, y: at.y - BODY.halfHeight };
     const grounded = motor.state === 'ground';
-    const point = ['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at;
+    const { rope } = motor;
+    const point = rope?.point ?? (['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at);
     const ground = (x) => (grounded ? cm(player.groundAt(feet, x)?.height ?? 0) : 0);
     const now = {
       x: cm(at.x),
       y: cm(at.y),
       pose: packPose(state === 'hurt' ? { ...motor, state: 'gone' } : motor),
-      speed: grounded ? Math.round(motor.surfaceSpeed * 10) : 0,
+      speed: rope ? Math.round(rope.lean * 100) : grounded ? Math.round(motor.surfaceSpeed * 10) : 0,
       ledgeX: cm(point.x - at.x),
       ledgeY: cm(point.y - at.y),
-      climb: motor.state === 'climb' ? Math.round(motor.climbProgress * 100) : 0,
+      climb: rope ? cm(rope.s) : motor.state === 'climb' ? Math.round(motor.climbProgress * 100) : 0,
       left: ground(-FOOT_REACH),
       right: ground(FOOT_REACH),
     };
@@ -159,6 +168,45 @@ export class Recorder {
       if (stroke.bend) readBends(body, stroke, row);
     }
     return news;
+  }
+
+  /** Follow ropes and elastic. Returns true if one is new or gone. */
+  #watchCords(row) {
+    const { cords, frames } = this.#run;
+    const list = this.#game.drawing.cords?.list ?? [];
+    let news = false;
+    for (const [cord, saved] of this.liveCords) {
+      if (list.includes(cord)) continue;
+      saved.to = frames;
+      this.liveCords.delete(cord);
+      news = true;
+    }
+    for (const cord of list) {
+      let saved = this.liveCords.get(cord);
+      if (!saved) {
+        news = true;
+        const empty = () => Array.from({ length: CORD_POINTS }, () => []);
+        saved = { from: frames, to: frames, ...saveInk(cord.ink), x: empty(), y: empty() };
+        cords.push(saved);
+        this.liveCords.set(cord, saved);
+        const line = this.unborn.get(cord.art);
+        if (line) line.until = frames;
+        this.unborn.delete(cord.art);
+      }
+      if ((frames - saved.from) % CORD_STEP) continue;
+      for (let k = 0; k < CORD_POINTS; k++) {
+        const { x, y } = cord.pointAt((cord.length * k) / (CORD_POINTS - 1));
+        row.push([saved.x[k], cm(x)], [saved.y[k], cm(y)]);
+      }
+    }
+    return news;
+  }
+
+  #onBlot({ x, y, ink }) {
+    if (!this.#run) return;
+    const { ink: id, brush } = saveInk(ink);
+    this.#run.blots.push({ at: this.#now, x: cm(x), y: cm(y), ink: id, brush, spent: this.#charge(ink) });
+    this.quiet = 0;
   }
 
   #onLine({ points, ink, art }) {

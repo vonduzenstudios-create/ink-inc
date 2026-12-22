@@ -112,6 +112,14 @@ export class Weather {
     return false;
   }
 
+  /** What flows past a point: its speed, how dense it is, and whether it is water. */
+  flowAt(x, y) {
+    const pool = this.poolAt(x, y);
+    if (pool) return { x: pool.speedAt(x), y: 0, density: WATER_DENSITY, wet: true };
+    const { x: vx, y: vy } = this.air?.at(x, y) ?? STILL;
+    return { x: vx, y: vy, density: AIR_DENSITY, wet: false };
+  }
+
   /** Something that isn't an object, such as the player, falls in. */
   splashAt(x, speed, size = 0.6) {
     const pool = this.pools.find((p) => x > p.x && x < p.right);

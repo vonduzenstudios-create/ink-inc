@@ -1,4 +1,4 @@
-import { BRUSHES, INKS } from '../ink/inks.js';
+import { BRUSHES, brushesOf, INKS } from '../ink/inks.js';
 
 /** What the game and the score server have to agree on. Has no DOM or three.js, so both can use it. */
 
@@ -17,7 +17,7 @@ const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'bound
  */
 export function boardOf(level) {
   const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].fillCost]);
-  const brushes = Object.entries(BRUSHES).map(([id, { cost }]) => [id, cost]);
+  const brushes = brushesOf(level).map((id) => [id, BRUSHES[id].cost]);
   const layout = JSON.stringify([level, costs, brushes], (key, value) => {
     if (COSMETIC.has(key)) return undefined;
     // Level data is partly worked out, so ignore rounding errors.

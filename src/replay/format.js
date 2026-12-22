@@ -18,7 +18,9 @@
  *                pose            see packPose
  *                speed           along the ground, in tenths of a metre per second
  *                ledgeX, ledgeY  the ledge they hang on, from the middle of the body
- *                climb           how far up a ledge, in percent
+ *                climb           how far up a ledge, in percent. On a rope, how far along it they hold
+ *                                on, in centimetres. There, the ledge is the place they hold, and the
+ *                                speed is how far they lean, in hundredths of a radian
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
  *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
@@ -32,12 +34,16 @@
  *              frame `at` until it becomes part of a body
  *   pours      [{ at, body, part, blots, ink, brush, spent }]  each time a shape was filled. body is -1
  *              if the shape was gone by then
+ *   blots      [{ at, x, y, ink, brush, spent }]  blots that lines are tied to. Can be left out
+ *   cords      [{ from, to, ink, brush, width, x, y }]  ropes and elastic, seen on frames from <= f < to.
+ *              x and y have CORD_POINTS tracks each, for places spread evenly along the line, with a
+ *              value for every CORD_STEP frames. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
  * Lengths are whole centimetres, points are flat lists [x, y, x, y, ...], blots are [x, y, r, ...],
  * angles are in ANGLE steps, and `spent` is thousandths of a unit of ink. All the ink used in
- * a run is in lines and pours: refused and cancelled ones are not there.
+ * a run is in lines, pours and blots: refused and cancelled ones are not there.
  */
 
 export const VERSION = 1;
@@ -47,8 +53,11 @@ export const MAX_BYTES = 256 * 1024;
 export const ANGLE = 1 / 200; // radians
 export const BEND_POINTS = 7;
 export const FOOT_REACH = 0.3; // metres
-export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone'];
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap'];
+export const CORD_POINTS = 9;
+export const CORD_STEP = 3;
+// The pose has room for these eight only.
+export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -69,7 +78,7 @@ export const unpackPose = (pose) => ({
 
 /** Turn a run into bytes. Throws if it is too long. */
 export async function encode(run) {
-  const tracks = [run.player, ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)])];
+  const tracks = [run.player, ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
   const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
   const saved = {
     ...run,
@@ -84,6 +93,7 @@ export async function encode(run) {
       parts: parts.map((part) => ({ ...part, points: packPoints(part.points) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+    cords: (run.cords ?? []).map((cord) => ({ ...cord, x: cord.x.map(pack), y: cord.y.map(pack) })),
   };
   const text = new TextEncoder().encode(JSON.stringify(saved));
   const squeezed = await pipe(text, new CompressionStream('deflate-raw'), Infinity);
@@ -165,6 +175,15 @@ function readRun(run) {
       const part = body < 0 ? 0 : whole(pour.part, 0, bodies[body].parts.length - 1);
       return { at: frame(pour.at), body, part, blots: numbers(pour.blots, 24, 3), ...ink(pour), spent: whole(pour.spent, 0, MAX_VALUE) };
     })),
+    blots: inOrder(list(run.blots ?? [], 1000).map((blot) => ({
+      at: frame(blot.at), x: whole(blot.x), y: whole(blot.y), ...ink(blot), spent: whole(blot.spent, 0, MAX_VALUE),
+    }))),
+    cords: list(run.cords ?? [], 1000).map((cord) => {
+      const from = frame(cord.from);
+      const to = whole(cord.to, from + 1, frames);
+      const read = (saved) => list(saved, CORD_POINTS, CORD_POINTS).map((t) => track(t, Math.ceil((to - from) / CORD_STEP)));
+      return { from, to, ...ink(cord), width: whole(cord.width, 1, 200), x: read(cord.x), y: read(cord.y) };
+    }),
     events: list(run.events, 20000).map((event) => {
       const [at, type, a, b] = list(event, 4, 4);
       return [frame(at), whole(type, 0, EVENTS.length - 1), whole(a), whole(b)];

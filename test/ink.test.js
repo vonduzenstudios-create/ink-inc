@@ -10,6 +10,7 @@ import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke
 
 const DT = 1 / 60;
 const ink = dip('black');
+const SOLID = Object.keys(BRUSHES).filter((brush) => !BRUSHES[brush].limp);
 
 /** Put a shape into the world as a drawing with one part. */
 function createStroke(physics, shape, brushed = ink, ignored = []) {
@@ -255,7 +256,7 @@ function loadBridge(brush, span, weight, drop = 0) {
 }
 
 test('every brush holds the player, and thicker lines bend less', () => {
-  const [fine, medium, bold] = Object.keys(BRUSHES).map((brush) => {
+  const [fine, medium, bold] = SOLID.map((brush) => {
     assert.notEqual(loadBridge(brush, 4.5, 60, 1.5), null, `${brush} holds a jump`);
     return loadBridge(brush, 3, 60);
   });
@@ -272,7 +273,7 @@ test('thicker lines hold heavier loads before they snap', () => {
 });
 
 test('a long line survives being dropped across several supports', () => {
-  for (const brush of Object.keys(BRUSHES)) {
+  for (const brush of SOLID) {
     const physics = createPhysics();
     const { RAPIER, world } = physics;
     for (const [left, right] of [[-6, 0], [5.2, 6.4], [13.8, 20]]) {

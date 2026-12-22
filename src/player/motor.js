@@ -41,10 +41,12 @@ function toWorld(body, local) {
  * the player push, carry and weigh on each other through the solver. Each step
  * reads back the velocity the solver left, applies the rules, and sets it again.
  *
- * States: ground, air, wall (sliding), hang, climb.
+ * States: ground, air, wall (sliding), hang, climb, rope (on one that hangs), cross (under one
+ * that is tied at both ends).
  */
 export class Motor {
-  constructor({ RAPIER, world, spawn, isAfloat = () => false }) {
+  constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null }) {
+    this.findRope = findRope; // looks for a rope near the hands, see Cords.within
     this.isAfloat = isAfloat; // tells whether water holds up a body
     this.world = world;
     this.body = world.createRigidBody(
@@ -81,6 +83,12 @@ export class Motor {
     this.carrier = null; // what is underfoot and its speed after the last step
     this.wall = null;
     this.ledge = null;
+    this.grip = null; // where they hold a rope: { cord, s, offset, push, goal }
+    this.rope = null; // how that looks: { point, s, lean }
+    this.ropeCooldown = 0;
+    this.band = null; // which way elastic throws them, while it does
+    this.sinceBand = Infinity;
+    this.jumpIsHeld = false;
     this.balance.reset();
     this.pushing = false;
     this.skidding = false;
@@ -103,7 +111,7 @@ export class Motor {
    * Returns how far the player moved, or 0 if there is no room or the line is too high.
    */
   stepOver(points, radius) {
-    if (this.state === 'hang' || this.state === 'climb') return 0;
+    if (this.state === 'hang' || this.state === 'climb' || this.grip) return 0;
     const pos = this.body.translation();
     const near = points.filter((p) => Math.abs(p.x - pos.x) < BODY.halfWidth + radius);
     const touches = (y) => near.some((p) =>
@@ -139,11 +147,15 @@ export class Motor {
     this.sinceJumpPress = input.jumpPressed ? 0 : this.sinceJumpPress + dt;
     this.steerLock = Math.max(0, this.steerLock - dt);
     this.grabCooldown = Math.max(0, this.grabCooldown - dt);
+    this.ropeCooldown = Math.max(0, this.ropeCooldown - dt);
+    this.sinceBand += dt;
+    this.jumpIsHeld = input.jumpHeld;
     this.stepLift = 0;
     this.pushing = false;
 
     if (this.state === 'hang') this.updateHang(dt, input, pos, vel);
     else if (this.state === 'climb') this.updateClimb(dt, pos, vel);
+    else if (this.grip) this.updateRope(dt, input, pos, vel);
     else this.updateFree(dt, input, pos, vel);
 
     this.velocity = vel;
@@ -151,6 +163,7 @@ export class Motor {
   }
 
   updateFree(dt, input, pos, vel) {
+    if (this.tryRope(input, pos, vel)) return;
     this.senseGround(pos, vel);
     if (this.state === 'ground') this.moveOnGround(dt, input, pos, vel);
     else this.moveInAir(dt, input, pos, vel);
@@ -337,6 +350,19 @@ export class Motor {
       return;
     }
 
+    // Elastic that is at rest under them can be jumped off. Otherwise it does the throwing.
+    if (this.sinceJumpPress <= MOVE.jumpBuffer && this.sinceBand < 0.05) {
+      const { x, y } = this.band;
+      const leaving = vel.x * x + vel.y * y;
+      const more = MOVE.jumpSpeed * MOVE.bandJump - Math.abs(leaving);
+      if (Math.abs(leaving) < 3) {
+        vel.x += x * more;
+        vel.y += y * more;
+        this.sinceJumpPress = Infinity;
+        this.emit('jump');
+      }
+    }
+
     if (this.tryGrab(input, pos, vel)) return;
     this.moveOnWall(dt, input, pos, vel);
   }
@@ -403,6 +429,124 @@ export class Motor {
     this.emit('grab', { speed: Math.max(0, -vel.y), vx: vel.x });
     this.holdLedge(1 / 60, pos, vel);
     return true;
+  }
+
+  /** Elastic pushes them this way. */
+  onBand(way) {
+    this.band = way;
+    this.sinceBand = 0;
+    this.jumping = false; // letting go of jump doesn't cut this short
+    this.lastWallJump = null;
+  }
+
+  /** True if they push off from elastic, which makes it throw them higher. */
+  get springing() {
+    return this.jumpIsHeld;
+  }
+
+  /** Grab a rope that is within reach. In the air that happens by itself, on the ground up does it. */
+  tryRope(input, pos, vel) {
+    if (this.ropeCooldown || input.down) return false;
+    if (this.state === 'ground' ? !input.upPressed : vel.y > MOVE.ropeGrabSpeed && !input.up) return false;
+    const { ropeReach, crossReach, ropeGrabX } = MOVE;
+    const found = this.findRope({ x: pos.x, y: pos.y + ropeReach }, { x: ropeGrabX, up: crossReach - ropeReach, down: ropeReach });
+    if (!found) return false;
+    const { cord, s, point } = found;
+    this.grip = { cord, s, offset: { x: pos.x - point.x, y: pos.y - point.y }, push: 0, goal: { x: pos.x, y: pos.y } };
+    cord.takeOn(s, vel);
+    this.rope = { point, s, lean: 0 };
+    this.ground = this.carrier = this.wall = null;
+    this.jumping = this.skidding = false;
+    this.lastWallJump = null;
+    this.surfaceSpeed = 0;
+    this.enter(cord.span ? 'cross' : 'rope');
+    this.emit('grab', { speed: Math.max(0, -vel.y), vx: vel.x });
+    return true;
+  }
+
+  /** Climb, cross, swing or let go. The rope itself moves the player, see follow(). */
+  updateRope(dt, input, pos, vel) {
+    const { grip } = this;
+    const { cord } = grip;
+    if (cord.gone || (!cord.ties[0] && !cord.ties[1])) {
+      this.leaveRope();
+      return;
+    }
+    // A wall or the floor was in the way, and stops the rope too.
+    const slip = { x: pos.x - grip.goal.x, y: pos.y - grip.goal.y };
+    if (Math.hypot(slip.x, slip.y) > 0.01) cord.holdBack(grip.s, slip);
+
+    if (this.sinceJumpPress <= MOVE.jumpBuffer && this.stateTime > 0.08) {
+      const swing = cord.velocityAt(grip.s);
+      this.leaveRope();
+      Object.assign(vel, swing);
+      if (input.down) return;
+      vel.x += input.x * MOVE.ropeJumpX;
+      vel.y = Math.max(0, vel.y * 0.6) + MOVE.jumpSpeed * MOVE.ropeJump;
+      this.jumping = true;
+      this.sinceJumpPress = Infinity;
+      if (input.x) this.facing = input.x;
+      this.emit('jump');
+      return;
+    }
+
+    const state = cord.span ? 'cross' : 'rope';
+    if (state !== this.state) this.enter(state);
+    const along = cord.tangentAt(grip.s);
+    const wish = Number(input.up) - Number(input.down);
+    const sideways = cord.span && Math.abs(along.x) > 0.3;
+    let climb = 0;
+    if (input.x && sideways) climb = input.x * Math.sign(along.x) * MOVE.crossSpeed;
+    else if (wish && Math.abs(along.y) > 0.3) {
+      climb = wish * Math.sign(along.y) * (wish > 0 ? MOVE.ropeUpSpeed : MOVE.ropeDownSpeed);
+    }
+    grip.push = sideways ? 0 : input.x * MOVE.ropePump;
+    if (input.x) this.facing = input.x;
+    const ends = cord.ties.map((tie) => (tie ? 0.25 : 0.03));
+    const s = grip.s + climb * dt;
+    grip.s = clamp(s, ends[0], Math.max(ends[0], cord.length - ends[1]));
+    const slidOff = (s < 0 && !cord.ties[0]) || (s > cord.length && !cord.ties[1]);
+    const onFloor = input.down && this.stateTime > 0.15 && this.senses.ground(pos, 0.03);
+    if (slidOff || onFloor) {
+      Object.assign(vel, cord.velocityAt(grip.s));
+      this.leaveRope();
+      return;
+    }
+    if (input.x && this.stateTime > 0.15 && this.tryGrab(input, pos, vel)) this.grip = this.rope = null;
+  }
+
+  leaveRope() {
+    this.grip = this.rope = null;
+    this.ropeCooldown = MOVE.ropeCooldown;
+    this.sinceGround = Infinity;
+    this.enter('air');
+  }
+
+  /** The place on the rope that they hold is going to be here after this step. */
+  follow(point, dt) {
+    const { grip } = this;
+    const pos = this.body.translation();
+    const reach = this.state === 'cross' ? MOVE.crossReach : MOVE.ropeReach;
+    const ease = 1 - Math.exp(-14 * dt);
+    grip.offset.x -= grip.offset.x * ease;
+    grip.offset.y += (-reach - grip.offset.y) * ease;
+    const vel = {
+      x: clamp((point.x + grip.offset.x - pos.x) / dt, -30, 30),
+      y: clamp((point.y + grip.offset.y - pos.y) / dt, -30, 30),
+    };
+    grip.goal = { x: pos.x + vel.x * dt, y: pos.y + vel.y * dt };
+    this.velocity = vel;
+    this.body.setLinvel(vel, true);
+
+    // The body hangs in line with the rope above it, or trails behind when crossing.
+    let lean = clamp(vel.x * 0.05, -0.35, 0.35);
+    if (this.state === 'rope') {
+      const { x, y } = grip.cord.tangentAt(grip.s);
+      const up = grip.cord.ties[0] ? -1 : 1;
+      lean = clamp(Math.atan2(x * up, y * up), -1.3, 1.3);
+    }
+    lean = this.rope.lean + (lean - this.rope.lean) * (1 - Math.exp(-12 * dt));
+    this.rope = { point, s: grip.s, lean };
   }
 
   /** Follow the ledge, which may be part of something that moves. */
