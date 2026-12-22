@@ -3,7 +3,7 @@ import { Loop } from './core/loop.js';
 import { loadPhysics } from './core/physics.js';
 import { View } from './core/view.js';
 import { Game } from './game/game.js';
-import { levels } from './levels/index.js';
+import { chapters, levels } from './levels/index.js';
 import { playground } from './levels/playground.js';
 
 await loadPhysics();
@@ -18,11 +18,12 @@ const loop = new Loop({
   },
 });
 
-// Add ?playground to the address for the test area, or #2 to open the second level.
+// Add ?playground to the address for the test area, or a level's number or id, such as #2 or #roll-out.
 const inPlayground = new URLSearchParams(location.search).has('playground');
-const game = new Game({ view, loop, levels: inPlayground ? [playground] : levels });
-const wanted = Number(location.hash.slice(1)) - 1;
-game.load(game.levels[wanted] ? wanted : 0);
+const game = new Game({ view, loop, ...(inPlayground ? { levels: [playground] } : { levels, chapters }) });
+const wanted = location.hash.slice(1);
+const index = game.levels.findIndex(({ id }, i) => id === wanted || String(i + 1) === wanted);
+game.load(Math.max(index, 0));
 view.renderer.setAnimationLoop((now) => loop.frame(now));
 
 // For the browser console and automated checks.

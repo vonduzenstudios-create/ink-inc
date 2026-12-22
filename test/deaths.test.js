@@ -4,6 +4,9 @@ import RAPIER from '@dimforge/rapier2d-compat';
 import { Crush } from '../src/deaths/crush.js';
 import { crossing, slopeUnder } from '../src/deaths/drops.js';
 import { DEATHS } from '../src/deaths/index.js';
+import { dip } from '../src/ink/inks.js';
+import { weldsBetween } from '../src/ink/parts.js';
+import { createBody, makePart } from '../src/ink/stroke.js';
 import { Motor } from '../src/player/motor.js';
 import { EVENTS } from '../src/replay/format.js';
 
@@ -58,6 +61,28 @@ test('crates and light drawings do not, from however high', () => {
     assert.equal(live(({ ball }) => ball(0.1, height, 1, 60)), null, `drawing from ${height}`);
   }
   assert.equal(live(({ crate }) => [crate(0, 2.2, 1, 1, 43), crate(0, 3.3, 1, 1, 43)]), null, 'two crates on the head');
+});
+
+/** Pen lines on top of each other, as a scribble back and forth makes them. */
+const scribble = (length, passes, x, y) => ({ world }) => {
+  const physics = { RAPIER, world };
+  const parts = [];
+  const welds = [];
+  for (let i = 0; i < passes; i++) {
+    const at = y + i * 0.03;
+    const part = makePart(physics, { points: [{ x: x - length / 2, y: at }, { x: x + length / 2, y: at }], closed: false }, dip('black'));
+    if (parts.length) welds.push(...weldsBetween(part, parts.at(-1)));
+    parts.push(part);
+  }
+  return createBody(physics, parts, welds).body;
+};
+
+test('a scribble is as deadly as its weight, also when it hits with its end', () => {
+  for (const x of [0.05, 0.7, 1.1]) {
+    const kill = scribble(2, 10, x, 6);
+    assert.equal(live(kill)?.kind, 'squash', `151 kg, ${x} m to the side`);
+    assert.equal(live(scribble(2, 5, x, 6)), null, `76 kg, ${x} m to the side`);
+  }
 });
 
 test('a boulder that comes rolling runs the player over, also when they run away or lean against it', () => {
