@@ -416,11 +416,8 @@ export class Game {
     motor.balloon = gas?.body ?? null;
     const burned = this.fire?.burnsPlayer(motor.box, dt);
     const crushed = this.crush.after(this.player.motor, dt);
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt('burst');
-    else if (burned) this.#hurt('burn');
-  }
-
     if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
+    else if (burned) this.#hurt('burn');
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
     else if (exit?.contains(this.#onPage(feet)) && this.player.motor.state === 'ground') this.#finish();
