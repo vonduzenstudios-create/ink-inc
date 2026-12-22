@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a production build to `dist/`. `npm test` checks the movement and the ink physics.
+`npm run build` writes a production build to `dist/`. `npm test` checks the movement, the ink physics and the levels.
 
 ## Controls
 
@@ -22,7 +22,8 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 - `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
-- `src/levels/` has level descriptions. `playground.js` is a test area.
+- `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level.
 
 ## Deployment
 

@@ -1,10 +1,13 @@
 import RAPIER from '@dimforge/rapier2d-compat';
 
+export const loadPhysics = () => RAPIER.init();
+
 /**
- * The 2D physics world. Units are metres and kilograms (as if one metre deep), y points up, and the game plane is z = 0 in three.js.
+ * A new 2D physics world. Wait for loadPhysics() before making the first one.
+ * Units are metres and kilograms (as if one metre deep), y points up, and the game
+ * plane is z = 0 in three.js.
  */
-export async function createPhysics({ gravity = -20 } = {}) {
-  await RAPIER.init();
+export function createPhysics({ gravity = -20 } = {}) {
   const world = new RAPIER.World({ x: 0, y: gravity });
   world.numSolverIterations = 8;
 
@@ -57,6 +60,12 @@ export async function createPhysics({ gravity = -20 } = {}) {
         // Angles wrap at ±π, so turn the short way round.
         object.rotation.z = prev.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha;
       }
+    },
+
+    /** Free the whole world. Nothing in it can be used afterwards. */
+    dispose() {
+      tracked.clear();
+      world.free();
     },
   };
 }

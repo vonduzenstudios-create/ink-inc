@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { createPhysics } from '../src/core/physics.js';
+import { before, test } from 'node:test';
+import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
 import { INKS } from '../src/ink/inks.js';
 import { Pen } from '../src/ink/pen.js';
@@ -10,6 +10,8 @@ import { applyFill, createStrokeBody, shapeStroke } from '../src/ink/stroke.js';
 const DT = 1 / 60;
 const ink = INKS.black;
 
+before(loadPhysics);
+
 const ellipse = (cx, cy, rx, ry, turn = 1, n = 90) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const t = (i / n) * Math.PI * 2 * turn;
@@ -18,7 +20,7 @@ const ellipse = (cx, cy, rx, ry, turn = 1, n = 90) =>
 
 /** A flat floor at y = 0, or tilted down to the right through the origin. */
 async function worldWithFloor(slope = 0) {
-  const physics = await createPhysics();
+  const physics = createPhysics();
   const { RAPIER, world } = physics;
   const floor = world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed()
@@ -187,7 +189,7 @@ test('each ink drains only its own reserve', () => {
 
 /** Stand a player-sized weight on a pencil line across a gap. Returns the sag, or null if it snaps. */
 async function pencilBridge(span, drop, weight = 60) {
-  const physics = await createPhysics();
+  const physics = createPhysics();
   const { RAPIER, world } = physics;
   for (const side of [-1, 1]) {
     const bank = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(side * (span / 2 + 2), -1));

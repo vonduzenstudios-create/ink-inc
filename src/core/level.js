@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { INK } from '../art/palette.js';
+import { ExitDoor } from './exitDoor.js';
+import { Thorns } from './thorns.js';
 
 const LINE = 0.16;
 
@@ -8,6 +10,7 @@ const LINE = 0.16;
 export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const root = new THREE.Group();
   scene.add(root);
+
   for (const { points, color } of data.solids) {
     const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     // Solid triangles rather than a hollow outline, so nothing can get stuck inside a wall.
@@ -18,7 +21,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     }
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     root.add(outlinedShape(inset(points, LINE / 2), color, { line: LINE }));
-    root.add(grassTufts(points, color));
+    root.add(grassTufts(points, color, data.thorns));
   }
 
   const movable = [];
@@ -37,21 +40,38 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
 
+  const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
+  for (const bed of thorns) root.add(bed.group);
+  const exit = data.exit ? new ExitDoor(data.exit) : null;
+  if (exit) root.add(exit.group);
+
   return {
     /** All of the level's artwork. */
     root,
+    exit,
+    thorns,
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
     /** Put everything that can move back where it started. */
     reset() {
       for (const { body, home } of movable) physics.place(body, home);
+      exit?.reset();
+    },
+    /** Remove the artwork. The bodies go away with the physics world. */
+    dispose() {
+      root.removeFromParent();
+      root.traverse(({ geometry, material }) => {
+        geometry?.dispose();
+        material?.dispose();
+      });
     },
   };
 }
 
 /** Short blades along every edge that is flat enough to walk on. */
-function grassTufts(points, color) {
+function grassTufts(points, color, thorns = []) {
+  const overgrown = (x) => thorns.some((bed) => x > bed.points[0].x && x < bed.points.at(-1).x);
   const group = new THREE.Group();
   const material = lineMaterial(INK);
   const accent = lineMaterial(color);
@@ -63,6 +83,7 @@ function grassTufts(points, color) {
     for (let d = 0.7; d < length - 0.5; d += 1.3 + 1.1 * Math.abs(Math.sin(d * 12.9 + i))) {
       const x = a.x + ((b.x - a.x) * d) / length;
       const y = a.y + ((b.y - a.y) * d) / length;
+      if (overgrown(x)) continue;
       [-0.16, 0, 0.15].forEach((lean, k) => {
         const tip = 0.3 - Math.abs(lean) * 0.7;
         const blade = [
