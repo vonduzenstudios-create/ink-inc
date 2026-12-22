@@ -1,7 +1,7 @@
 import './hud.css';
 import { emit } from '../core/events.js';
-import { BRUSHES, BUCKET, ERASER, INKS, PENCIL } from './inks.js';
-import { isPen, isPlanner, keyOf } from './mouseTools.js';
+import { BRUSHES, BUCKET, ERASER, INKS, PENCIL, penInk, SKETCHED_FOR } from './inks.js';
+import { drawsLines, isPen, isPlanner, keyOf } from './mouseTools.js';
 
 // Outlines of what each reserve looks like. The inside empties from top to bottom.
 const ICONS = {
@@ -45,6 +45,7 @@ const LABELS = { pencil: 'free', eraser: 'erase', bucket: 'fill' };
 
 const INK_ALL = 'Ink all: turn every sketch into ink at once (F)';
 const PLANNING = 'Plan mode: time stands still, but the clock runs. Sketch for free, and pick a pen to go on.';
+const LEAD_KEY = 'X';
 const EXPLAINED = 3.5; // seconds that it tells what was just picked
 const SUGGESTED = 7; // seconds that it points out the bucket
 
@@ -67,8 +68,9 @@ export class InkHud {
    * @param bar the toolbar: { tools, say(text) }
    * @param stage what the toolbar leaves for the game
    * @param onPick called with a tool and 'left' or 'right'
+   * @param onLead called with the pen that the pencil should sketch for
    */
-  constructor({ reserves, tools, bar, stage, onPick, onInkAll }) {
+  constructor({ reserves, tools, bar, stage, onPick, onLead, onInkAll }) {
     this.reserves = reserves;
     this.#bar = bar;
     const pens = tools.filter(isPen);
@@ -90,10 +92,23 @@ export class InkHud {
     this.inkAll.addEventListener('pointerenter', () => (this.#hovered = INK_ALL));
     this.inkAllCost = this.inkAll.querySelector('span');
 
+    // With only one pen there is nothing to choose.
+    const leads = tools.filter(drawsLines);
+    this.leads = leads.length < 2 ? [] : leads.map((id) => {
+      const label = `Sketch for the ${SKETCHED_FOR[id].label} (${LEAD_KEY} for the next one). Each sketch keeps its own pen. Click a sketch with the pencil to change it.`;
+      const el = this.#button(label, drawLead(id), 'ink-lead');
+      el.addEventListener('click', () => onLead(id));
+      el.addEventListener('pointerenter', () => (this.#hovered = label));
+      return { id, el };
+    });
+    const leadBox = document.createElement('div');
+    leadBox.className = 'ink-leads';
+    leadBox.append(...this.leads.map(({ el }) => el));
+
     const elements = (which) => this.buttons.filter(({ id }) => which(id)).map(({ el }) => el);
     bar.tools.replaceChildren(
       group('Ink', 'shared', [this.bottle, ...elements((id) => isPen(id) || id === 'bucket')]),
-      group('Sketches', '', [...elements(isPlanner), this.inkAll]),
+      group('Sketches', '', [...elements((id) => id === 'pencil'), ...(this.leads.length ? [leadBox] : []), ...elements((id) => id === 'eraser'), this.inkAll]),
     );
     const special = elements(isSpecial);
     if (special.length) bar.tools.append(group('Special', '', special));
@@ -133,6 +148,12 @@ export class InkHud {
     this.#tell(`${button === 'left' ? 'Left' : 'Right'} button. ${infoOf(id).name}`);
   }
 
+  /** Tell which pen the pencil sketches for now. */
+  tellLead(id) {
+    emit('pick', { tool: id });
+    this.#tell(`Sketching for the ${SKETCHED_FOR[id].label}. Click a sketch to change it to that. ${LEAD_KEY} picks the next pen.`);
+  }
+
   /** Point out the bucket to someone who tries to fill a shape with a pen. */
   suggestBucket() {
     this.refuse('bucket');
@@ -141,11 +162,12 @@ export class InkHud {
 
   /**
    * @param held the tool on each mouse button: { left, right }
+   * @param lead the pen that the pencil sketches for
    * @param planning whether time stands still
    * @param sketched what inking every sketch would cost: { cost, enough }, or null without sketches
    * @param drawing whether a tool is in use
    */
-  update({ held, planning, sketched, drawing }) {
+  update({ held, lead, planning, sketched, drawing }) {
     const isTelling = performance.now() / 1000 < this.#tellUntil;
     // It tells about plan mode for as long as that lasts, once it has told what was picked.
     this.#bar.say(this.#hovered ?? (isTelling ? this.#message : isPlanner(held.left) ? PLANNING : ''));
@@ -159,6 +181,7 @@ export class InkHud {
       el.classList.toggle('on-left', id === held.left);
       el.classList.toggle('on-right', id === held.right);
     }
+    for (const { id, el } of this.leads) el.classList.toggle('selected', id === lead);
     for (const { ink, el, level, label } of this.gauges) {
       const left = this.reserves.left[ink];
       const share = left / this.reserves.capacity[ink];
@@ -178,10 +201,10 @@ export class InkHud {
     this.#tellUntil = performance.now() / 1000 + seconds;
   }
 
-  #button(label, html) {
+  #button(label, html, className = 'ink-tool') {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'ink-tool';
+    el.className = className;
     el.setAttribute('aria-label', label);
     el.innerHTML = html;
     // Keep keyboard focus on the game, so Space still jumps.
@@ -200,6 +223,17 @@ export class InkHud {
         <path class="glass" d="${body}" style="fill: ${color}"/>
       </svg>`;
   }
+}
+
+/** A bit of a sketch for a pen, a little less wide than next to the pen itself. */
+function drawLead(id) {
+  const width = penInk(id).width * 30 + 1.5;
+  const path = 'M7 10C14 5 24 13 31 7';
+  return `
+    <svg viewBox="0 0 38 17" aria-hidden="true">
+      <path d="${path}" stroke="${hex(PENCIL.line)}" stroke-width="${width.toFixed(1)}"/>
+      <path d="${path}" stroke="${hex(SKETCHED_FOR[id].tint)}" stroke-width="${(width - 2.4).toFixed(1)}"/>
+    </svg>`;
 }
 
 function drawIcon(id, tool) {
