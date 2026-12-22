@@ -3,7 +3,7 @@ import { dist } from './geometry.js';
 const PASSES = 3; // how often each small step is corrected
 const SMALL_STEPS = 3; // in one step of the game, or more when a heavy load would make the light points shake
 const MOST_SMALL_STEPS = 24;
-const STEADY = 1.2; // how far a point may swing across the line in one small step, in radians
+const STEADY = 2; // how far a point may swing across the line in one small step, in radians: beyond this it would swing wider each time
 const CALM = 0.45; // how quickly a swinging line comes to rest by itself, per second
 const CALM_LOADED = 0.08; // the same for whatever hangs on it
 

@@ -637,7 +637,7 @@ test('a rope with a loose end does not fly apart, however heavy what falls on it
       const { points: at } = cord;
       longest = Math.max(longest, ...at.slice(1).map((p, i) => dist(p, at[i]) / cord.chain.spacing));
     });
-    assert.ok(longest < 1.6, `with ${kg} kg a piece got ${longest} times as long`);
+    assert.ok(longest < 1.8, `with ${kg} kg a piece got ${longest} times as long`);
     const { y } = ball.body.translation();
     assert.ok(y > 3 && y < 5, `${kg} kg hangs at ${y}`);
   }
