@@ -140,7 +140,8 @@ export class Recorder {
     const feet = { x: at.x, y: at.y - BODY.halfHeight };
     const grounded = motor.state === 'ground';
     const { rope } = motor;
-    const point = rope?.point ?? (['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at);
+    const held = motor.hold && { x: body.x + motor.hold.x, y: body.y + motor.hold.y };
+    const point = rope?.point ?? held ?? (['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at);
     const ground = (x) => (grounded ? cm(player.groundAt(feet, x)?.height ?? 0) : 0);
     const now = {
       x: cm(at.x),

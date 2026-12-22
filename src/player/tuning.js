@@ -26,8 +26,8 @@ export const MOVE = {
   crouchSlideTurn: 45, // the same while steering against it
   crouchHop: 0.2, // room above the head that a jump while crouched needs
 
-  // Highest acceleration while leaning on something movable. Multiplied by the
-  // player's mass, this is the strongest push the player can give.
+  // Highest acceleration while leaning on something movable with the chest, such as part of what
+  // they stand on. See PUSH for the hands.
   pushAccel: 18,
 
   jumpSpeed: (2 * JUMP_HEIGHT) / JUMP_TIME_TO_APEX,
@@ -79,4 +79,32 @@ export const MOVE = {
   tightJump: 1, // the same from under a tight one, just enough to land on top of it
   ropeJumpX: 2.5, // speed added to the side
   bandJump: 0.75, // share of a normal jump off a tight one that is at rest
+};
+
+// Pushing loose things by hand. Metres, seconds and newtons.
+export const PUSH = {
+  force: 1400, // the strongest push. It fades to nothing at topSpeed, so heavy things go slowly
+  topSpeed: 7,
+  reach: 0.4, // how far from the chest a thing can be for them to start pushing
+  stretch: 0.9, // how far they reach in under one that leans over them
+  armLength: 0.28, // how much of that they keep while walking behind something
+  gap: 0.12, // between their chest and what hangs over
+  follow: 10, // how fast they get back to that, per second
+  low: 0.1, // the hands go between these heights above the feet
+  high: 1.25,
+  comfort: 0.75, // where the hands are drawn if the thing reaches that high
+  facing: 0.6, // how squarely a surface has to face them, as a cosine
+  // On a flat side both hands get a grip. That keeps it from toppling forward and takes some weight off.
+  handsApart: 0.2,
+  flat: 0.995, // how alike the surface is at both hands, as a cosine. Big wheels are not flat
+  steady: 1500, // newton metres
+  tipping: 8, // how fast it can tip to lie flat, per second
+  carry: 350, // newtons, but never more than carryShare of its weight
+  carryShare: 0.5,
+  // Something that moves slower than stuckSpeed for a while is heaved over: the hands go up
+  // along it, and lift as well as push.
+  stuckSpeed: 0.25,
+  patience: 0.8,
+  heaveSpeed: 0.7,
+  lift: 0.6, // radians
 };

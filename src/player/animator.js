@@ -131,8 +131,10 @@ export class Animator {
     else if (clip === 'slide') target = slide(this.time, this.hunch);
     else if (clip === 'tuck') target = tuck(Math.max(-1, Math.min(1, velocity.y / MOVE.jumpSpeed)), this.time);
     else if (clip === 'skid') target = skid(Math.min(1, pace / 4));
-    else if (clip === 'push') target = push(this.phase, pace, Math.min(1, this.clip === 'push' ? this.clipTime / 0.25 : 0));
-    else if (clip === 'ground') {
+    else if (clip === 'push') {
+      const hands = motor.hold && { x: motor.hold.x * motor.facing, y: motor.hold.y + BODY.halfHeight };
+      target = push(this.phase, pace, Math.min(1, this.clip === 'push' ? this.clipTime / 0.25 : 0), hands ?? undefined);
+    } else if (clip === 'ground') {
       target = mix(idle(this.time, this.stillTime), run(this.phase, pace), smooth((pace - 0.15) / 1.6));
     } else if (clip === 'wall') target = wallSlide(this.time, -velocity.y);
     else if (clip === 'hang' || clip === 'climb') {
