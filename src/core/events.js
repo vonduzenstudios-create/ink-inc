@@ -4,7 +4,8 @@
  *   snap  {x, y, color}   a line breaks
  *   line  {points, ink, art}   a line of ink is finished and paid for
  *   pour  {part, ink}     no more ink is being poured into a shape
- *   paint {points, ink}   a tool has brushed ink onto the page (see `tools` in drawing.js)
+ *   paint {points, ink, drops}   a tool has brushed ink onto the page (see `tools` in drawing.js).
+ *                         drops are the places of painted water, if that is what it was
  *   paintGone             the same object as in `paint`, once it is no longer on the page
  *   ground {solids, area}   part of the level's ground was erased, or all of it is back. area is a
  *                         box around what changed: {left, right, bottom, top}

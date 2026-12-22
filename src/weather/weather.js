@@ -1,4 +1,5 @@
 import { Air, AIR_DENSITY } from './air.js';
+import { DROP, DROP_AREA, Paint } from './paint.js';
 import { Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
 
@@ -17,6 +18,7 @@ const DRIFT = 40; // the same sideways: how fast the air would have to go by to 
 const FEEL_GAS = 0.6; // metres outside a balloon at which the wind that carries it is measured
 const THIN = 4; // metres below the top of the page where helium starts to lift less
 
+const WATER_HOLDS = 0.3; // share of a body's weight that painted water must hold up for it to count as floating
 const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
 const SPLASH_SPEED = 1.6; // metres per second at which something hits the water hard enough to splash
 
@@ -33,6 +35,7 @@ const SPLASH_SPEED = 1.6; // metres per second at which something hits the water
  * - art is the three.js object that shows it, already placed for the frame being drawn. Without
  *   one it is drawn at its pose.
  * - lifts lists the helium in it: { kg, centre, spread, owner }. It can be left out.
+ * - solid is true if nothing can be inside it, not even water, such as for a crate
  * - onCargo(cargo) is told when the water it carries changes: { area, centre, inertia, density }
  * - onLoad(loads) is told what pushes on each part: a Map from owner to { fx, fy, torque }
  */
@@ -43,17 +46,20 @@ export class Weather {
   #afloat = new Set(); // handles of bodies that water or helium holds up
   #shapes = new Map(); // key: { silhouette, object, sides }
 
-  constructor({ water = [], winds = [], solids = [], bounds }, gravity = 20) {
+  constructor({ water = [], winds = [], solids = [], bounds, ink }, gravity = 20) {
     this.top = bounds?.top ?? Infinity;
     this.gravity = gravity;
     this.pools = water.map((spec) => new Pool(spec, solids, gravity));
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
+    /** Water that the player paints, in levels that have the ink for it. */
+    this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
   }
 
   /** Part of the level's ground was erased, or put back. */
   setGround(solids) {
     for (const pool of this.pools) pool.setGround(solids);
     this.air?.setGround(solids);
+    this.paint?.setGround(solids);
   }
 
   /** The shapes in the water and wind now: [{ silhouette, object }]. */
@@ -68,6 +74,25 @@ export class Weather {
     this.splashes = [];
     for (const pool of this.pools) pool.reset();
     this.air?.reset();
+    this.paint?.reset();
+  }
+
+  /** Let painted water flow. Call it after the physics step, with objects where they are now. */
+  flow(dt, objects) {
+    const { paint } = this;
+    if (!paint) return;
+    paint.update(dt, objects);
+    if (!this.pools.length) return;
+    // What falls into a pool becomes part of it.
+    for (let i = paint.count - 1; i >= 0; i--) {
+      const [x, y] = [paint.x[i], paint.y[i]];
+      const pool = this.poolAt(x, y + DROP / 2);
+      if (!pool || this.isInside(x, y)) continue;
+      const speed = -paint.vy[i];
+      paint.remove(i);
+      pool.pour(x, DROP_AREA);
+      if (speed > SPLASH_SPEED) this.#noteSplash(x, pool.surfaceAt(x), speed, DROP);
+    }
   }
 
   /** One fixed step. Call it before the physics step. */
@@ -191,6 +216,8 @@ export class Weather {
     this.#rub(shape, pool, push);
     if (body) for (const lift of object.lifts ?? []) this.#lift(pose, lift, push);
     if (silhouette.water) this.#carry(shape, push);
+    for (const each of this.paint?.pushesOn(object.key) ?? []) push.add(each);
+    if (body && this.paint && push.painted > WATER_HOLDS * body.mass() * this.gravity) this.#afloat.add(body.handle);
     if (!body) return;
     const loads = push.apply(dt);
     object.onLoad?.(loads);
@@ -338,7 +365,11 @@ export class Weather {
     const near = silhouette.facets.map((facet) => toWorld(pose, facet.x, facet.y)).filter((p) => p.y < y + 0.6);
     const left = Math.min(x, ...near.map((p) => p.x)) - 0.1;
     const right = Math.max(x, ...near.map((p) => p.x)) + 0.1;
-    x = x - left < right - x ? left : right;
+    this.#noteSplash(x - left < right - x ? left : right, y, speed, length);
+  }
+
+  /** Splashes that happen in the same place are drawn as one. */
+  #noteSplash(x, y, speed, length) {
     const last = this.splashes.at(-1);
     if (last && Math.abs(last.x - x) < 0.6) {
       last.speed = Math.max(last.speed, speed);
@@ -400,6 +431,7 @@ export function toLocal({ x, y, angle }, wx, wy) {
  * back faster than they came in.
  */
 class Push {
+  painted = 0; // newtons that painted water pushes up with
   #fx = 0;
   #fy = 0;
   #torque = 0;
@@ -442,6 +474,16 @@ class Push {
     this.load(owner, rx, ry, fx, fy);
   }
 
+  /** The same for the whole push on one part, with its torque about the body's origin. */
+  add({ owner, fx, fy, torque }) {
+    if (!this.body) return;
+    this.painted += fy;
+    this.#fx += fx;
+    this.#fy += fy;
+    this.#torque += torque - (this.cx * fy - this.cy * fx);
+    this.#share(owner, fx, fy, torque);
+  }
+
   /** Resist moving along n through something that itself moves at (ux, uy). */
   drag(rx, ry, nx, ny, c, ux, uy, owner) {
     if (!this.body || c <= 0) return;
@@ -464,11 +506,15 @@ class Push {
 
   /** Note what a part has to bear, without pushing the body. */
   load(owner, rx, ry, fx, fy) {
+    this.#share(owner, fx, fy, rx * fy - ry * fx);
+  }
+
+  #share(owner, fx, fy, torque) {
     let load = this.#loads.get(owner);
     if (!load) this.#loads.set(owner, (load = { fx: 0, fy: 0, torque: 0 }));
     load.fx += fx;
     load.fy += fy;
-    load.torque += rx * fy - ry * fx;
+    load.torque += torque;
   }
 
   /** Change the body's speed. Returns the force on each part of it, about the body's origin. */

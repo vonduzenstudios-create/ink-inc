@@ -71,6 +71,17 @@ export const INKS = {
     cost: 0.5,
     fillCost: 2,
   },
+  // One unit is 1.4 square metres of water, which weighs 55 kg.
+  watercolor: {
+    name: 'Watercolor: paint water, and it falls and flows. Hold still for a bigger blob',
+    icon: 'brush',
+    tool: true,
+    width: 0.4,
+    line: 0x5aa9e6,
+    core: 0x2f7fd0,
+    cost: 1,
+    fillCost: 2,
+  },
   glue: {
     name: 'Glue: whatever is drawn on it sticks, even in mid-air. More glue holds more weight',
     icon: 'glue',
