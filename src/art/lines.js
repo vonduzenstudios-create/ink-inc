@@ -1,48 +1,111 @@
 import * as THREE from 'three';
+import { DRAIN_GLSL, NOISE_GLSL, page, soakedPaper } from './page.js';
 import { INK } from './palette.js';
 
 const DISC_SIDES = 14;
-const clock = { value: 0 };
+const EVERYTHING = 1e9;
 
-/** Advance the hand-drawn shimmer. Runs on real time, so it carries on in slow motion. */
+/** Advance the hand-drawn wobble. Runs on real time, so it carries on in slow motion. */
 export function tickLines(realDt) {
-  clock.value += realDt;
+  page.time.value += realDt;
 }
 
 /**
- * Flat colour whose edges shift very slightly a few times a second, as if redrawn by hand.
- * The shift depends on local position, so moving objects don't swim.
+ * Flat colour whose edges boil: they shift a few times a second, as if every frame
+ * were drawn again by hand. The shift depends on local position, so moving objects don't swim.
+ *
+ * vivid lines keep their colour while the rest of the page drains to gray.
+ * The wet uniform (0 to 1) gives a line from lineGeometry a gloss, which dries in patches.
+ * The start, direction, length and drawn uniforms show only part of a line, for sketching it in.
  */
-export function lineMaterial(color, { shimmer = 0.012 } = {}) {
+export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(color) }, time: clock, shimmer: { value: shimmer } },
+    uniforms: {
+      color: { value: new THREE.Color(color) },
+      time: page.time,
+      drain: vivid ? { value: 0 } : page.drain,
+      shimmer: { value: shimmer },
+      seed: { value: Math.random() * 40 },
+      wet: { value: 0 },
+      start: { value: 0 },
+      direction: { value: 1 },
+      length: { value: EVERYTHING },
+      drawn: { value: EVERYTHING },
+    },
     vertexShader: /* glsl */ `
+      attribute float along;
+      attribute vec2 offset;
       uniform float time;
       uniform float shimmer;
+      uniform float seed;
+      varying float vAlong;
+      varying vec2 vOffset;
+      varying vec2 vLocal;
       void main() {
-        float beat = floor(time * 6.0);
+        float beat = mod(floor(time * 7.0), 64.0) * 2.4 + seed;
         vec3 p = position;
-        p.x += shimmer * sin(p.y * 5.3 + p.x * 2.1 + beat * 2.4);
-        p.y += shimmer * sin(p.x * 4.7 - p.y * 1.7 + beat * 4.1);
+        p.x += shimmer * (0.65 * sin(p.y * 4.3 + p.x * 2.1 + beat) + 0.35 * sin(p.y * 9.7 - p.x * 3.0 + beat * 1.7));
+        p.y += shimmer * (0.65 * sin(p.x * 3.9 - p.y * 1.7 + beat * 1.3) + 0.35 * sin(p.x * 8.9 + p.y * 4.0 - beat * 2.1));
+        // The pen presses harder in some places than in others.
+        p.xy += offset * (0.11 * sin(along * 3.1 + beat * 0.9) + 0.07 * sin(along * 7.3 - beat * 1.9));
+        vAlong = along;
+        vOffset = mat2(modelMatrix) * offset;
+        vLocal = position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 color;
+      uniform float wet;
+      uniform float start;
+      uniform float direction;
+      uniform float length;
+      uniform float drawn;
+      varying float vAlong;
+      varying vec2 vOffset;
+      varying vec2 vLocal;
+      ${NOISE_GLSL}
+      ${DRAIN_GLSL}
       void main() {
-        gl_FragColor = vec4(color, 1.0);
+        if (drawn < length && mod((vAlong - start) * direction, length) > drawn) discard;
+        vec3 c = drained(color);
+        if (wet > 0.0) {
+          float patches = noise(vLocal * 5.0) * 0.7 + noise(vLocal * 17.0) * 0.3;
+          float still = smoothstep(patches - 0.12, patches + 0.12, wet * 1.24 - 0.12);
+          float lit = dot(vOffset, vec2(-0.45, 0.89)) / 0.09;
+          float gloss = smoothstep(0.28, 0.42, lit) * (1.0 - smoothstep(0.58, 0.74, lit));
+          float broken = smoothstep(0.3, 0.42, noise(vec2(vAlong * 2.6, 4.0)));
+          float sheen = smoothstep(-1.0, 0.9, lit) * 0.07;
+          c += still * (vec3(0.8, 0.88, 1.0) * gloss * broken + vec3(0.35, 0.5, 1.0) * sheen);
+        }
+        gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   });
 }
 
-/** A line of even width with round joins and ends. Points are {x, y}. */
+/**
+ * A line of even width with round joins and ends. Points are {x, y}.
+ * Each vertex knows how far along the line it is, and its offset from the middle.
+ * userData.path keeps the points, the distance along at each, and the full length.
+ */
 export function lineGeometry(points, width, { closed = false } = {}) {
   const r = width / 2;
   const position = [];
+  const alongs = [];
+  const offsets = [];
   const index = [];
   const count = points.length;
+  const vertex = (p, x, y, along, ox = x, oy = y) => {
+    position.push(p.x + x, p.y + y, 0);
+    alongs.push(along);
+    offsets.push(ox, oy);
+  };
 
-  for (let i = 0; i < (closed ? count : count - 1); i++) {
+  const distances = [];
+  let along = 0;
+  for (let i = 0; i < count; i++) {
+    distances.push(along);
+    if (!closed && i === count - 1) break;
     const a = points[i];
     const b = points[(i + 1) % count];
     const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -50,23 +113,38 @@ export function lineGeometry(points, width, { closed = false } = {}) {
     const nx = (-(b.y - a.y) / length) * r;
     const ny = ((b.x - a.x) / length) * r;
     const o = position.length / 3;
-    position.push(a.x + nx, a.y + ny, 0, a.x - nx, a.y - ny, 0);
-    position.push(b.x - nx, b.y - ny, 0, b.x + nx, b.y + ny, 0);
+    vertex(a, nx, ny, along);
+    vertex(a, -nx, -ny, along);
+    along += length;
+    vertex(b, -nx, -ny, along);
+    vertex(b, nx, ny, along);
     index.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
-  for (const p of points) {
+  points.forEach((p, i) => {
+    const a = points[closed ? (i + count - 1) % count : Math.max(0, i - 1)];
+    const b = points[closed ? (i + 1) % count : Math.min(count - 1, i + 1)];
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx = -(b.y - a.y) / l;
+    const ny = (b.x - a.x) / l;
     const o = position.length / 3;
-    position.push(p.x, p.y, 0);
+    vertex(p, 0, 0, distances[i]);
     for (let s = 0; s < DISC_SIDES; s++) {
       const t = (s / DISC_SIDES) * Math.PI * 2;
-      position.push(p.x + Math.cos(t) * r, p.y + Math.sin(t) * r, 0);
+      const x = Math.cos(t) * r;
+      const y = Math.sin(t) * r;
+      // Only the part across the line, to match the straight pieces the disc overlaps.
+      const across = x * nx + y * ny;
+      vertex(p, x, y, distances[i], across * nx, across * ny);
       index.push(o, o + 1 + s, o + 1 + ((s + 1) % DISC_SIDES));
     }
-  }
+  });
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('along', new THREE.Float32BufferAttribute(alongs, 1));
+  geometry.setAttribute('offset', new THREE.Float32BufferAttribute(offsets, 2));
   geometry.setIndex(index);
+  geometry.userData.path = { points, distances, length: along, closed };
   return geometry;
 }
 
@@ -109,18 +187,24 @@ function leftNormal(a, b) {
 }
 
 /**
- * The house style for solid things: paper fill, bold black outline, thin coloured inner stroke.
- * Points run counter-clockwise.
+ * The house style for solid things: paper soaked with colour, bold black outline, thin coloured
+ * inner stroke. Points run counter-clockwise. Pass a fill for one flat colour instead of paper,
+ * and movable for things that don't stay put on the page.
  */
-export function outlinedShape(points, color, { fill = 0xffffff, line = 0.16, inner = 0.055, gap = 0.17 } = {}) {
+export function outlinedShape(
+  points,
+  color,
+  { fill = null, movable = false, line = 0.16, inner = 0.055, gap = 0.17 } = {},
+) {
   const group = new THREE.Group();
-  const add = (geometry, c, z) => {
-    const mesh = new THREE.Mesh(geometry, lineMaterial(c));
+  const add = (geometry, material, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.z = z;
     group.add(mesh);
   };
-  add(fillGeometry(points), fill, 0);
-  add(lineGeometry(subdivide(inset(points, gap), 0.4), inner, { closed: true }), color, 0.01);
-  add(lineGeometry(subdivide(points, 0.4), line, { closed: true }), INK, 0.02);
+  add(fillGeometry(points), fill === null ? soakedPaper(points, color, { movable }) : lineMaterial(fill), 0);
+  const innerLine = subdivide(inset(points, gap), 0.4);
+  add(lineGeometry(innerLine, inner, { closed: true }), lineMaterial(color), 0.01);
+  add(lineGeometry(subdivide(points, 0.4), line, { closed: true }), lineMaterial(INK), 0.02);
   return group;
 }
