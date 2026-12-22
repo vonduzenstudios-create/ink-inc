@@ -6,6 +6,9 @@ const MIN_VIEW_WIDTH = 16; // narrow windows zoom out to keep at least this much
 
 /** Renderer, scene and a flat camera that follows a point. */
 export class View {
+  /** Draws something over the finished frame, such as a turning page. */
+  overlay = null;
+
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     document.body.appendChild(this.renderer.domElement);
@@ -60,6 +63,7 @@ export class View {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+    this.overlay?.();
   }
 
   #clamp({ x, y }, b) {

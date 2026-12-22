@@ -90,7 +90,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(251 250 246 / 0.6);
+  background: rgb(251 250 246 / 0.78);
   animation: report-in 0.25s ease-out;
 }
 
@@ -99,14 +99,9 @@
   display: none;
 }
 
+/* No box: the teacher writes straight on the page. */
 .report .card {
   min-width: 300px;
-  padding: 20px 32px 28px;
-  border: 5px solid #141416;
-  border-radius: 10px;
-  outline: 2px solid #4fae4a;
-  outline-offset: -12px;
-  background: #fff;
   text-align: center;
 }
 
@@ -114,18 +109,6 @@
   margin: 0;
   font-size: 17px;
   line-height: 1.5;
-}
-
-.report .grade {
-  color: #d23b2e;
-  font-size: 120px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.report .note {
-  color: #d23b2e;
-  font-size: 20px;
 }
 
 .report .ink {

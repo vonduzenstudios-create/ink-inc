@@ -1,15 +1,17 @@
+import { showGrade } from '../visuals/grade.js';
 import './game.css';
 
-/** The card shown at the end of a level, with the grade and what to do next. */
+/** What is written on the page at the end of a level, with the grade and what to do next. */
 export class Report {
+  #writing = null;
+
   constructor({ onRetry, onNext }) {
     this.root = document.createElement('div');
     this.root.className = 'report';
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="card" role="dialog" aria-label="Level complete">
-        <p class="grade"></p>
-        <p class="note"></p>
+        <div class="grade"></div>
         <p class="ink"></p>
         <p class="best"></p>
         <div class="buttons">
@@ -29,8 +31,8 @@ export class Report {
 
   show({ grade, note, share, best, isRecord, hasNext }) {
     const percent = (n) => `${Math.round(n * 100)}%`;
-    this.part('grade').textContent = grade;
-    this.part('note').textContent = note;
+    this.#writing?.remove();
+    this.#writing = showGrade({ grade, note, parent: this.part('grade') });
     this.part('ink').textContent = `Ink left: ${percent(share)}`;
     this.part('best').textContent = isRecord ? 'Your best run yet' : `Your best: ${percent(best)}`;
     this.part('next').hidden = !hasNext;
@@ -39,5 +41,7 @@ export class Report {
 
   hide() {
     this.root.hidden = true;
+    this.#writing?.remove();
+    this.#writing = null;
   }
 }

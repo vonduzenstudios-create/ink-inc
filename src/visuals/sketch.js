@@ -22,6 +22,11 @@ export class Sketch {
     return this.#jobs.length > 0;
   }
 
+  /** Leave the page blank for a while longer. */
+  hold(seconds) {
+    this.#age = -seconds;
+  }
+
   /** Blank everything under a root, then draw it in. view is {x, y, width, height}. */
   start(root, view) {
     this.finish();
@@ -47,7 +52,7 @@ export class Sketch {
         job.kind = 'soak';
         uniforms.soak.value = 0;
         mesh.geometry.boundingBox.getSize(at);
-        job.begin = (at.x > view.width ? DELAY : job.begin) + 0.6;
+        job.begin = at.x > view.width ? DELAY + 1 : job.begin + 0.6; // once the outline has passed
       } else if (path && path.length > 1.2 && users.get(mesh.material) === 1) {
         job.kind = 'line';
         const visibleFirst = startOf(path, mesh, left + 0.5);
