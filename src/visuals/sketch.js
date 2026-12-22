@@ -53,7 +53,7 @@ export class Sketch {
         uniforms.soak.value = 0;
         mesh.geometry.boundingBox.getSize(at);
         job.begin = at.x > view.width ? DELAY + 1 : job.begin + 0.6; // once the outline has passed
-      } else if (path && path.length > 1.2 && users.get(mesh.material) === 1) {
+      } else if (uniforms.drawn && path && path.length > 1.2 && users.get(mesh.material) === 1) {
         job.kind = 'line';
         const visibleFirst = startOf(path, mesh, left + 0.5);
         // Outlines run counter-clockwise, so going backward draws floors left to right.

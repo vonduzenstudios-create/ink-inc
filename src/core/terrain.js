@@ -14,24 +14,25 @@ const MARGIN = 100; // metres around the page
  * no physics or artwork, so the score server can use it too.
  *
  * A piece comes loose once nothing holds it: it isn't connected to ground that can't be erased,
- * such as the edge of the page, not even through other solids that it touches. A solid that a level
- * lets float in the air hangs on by the biggest piece that is left of it.
+ * such as the edge of the page, not even through other solids that it touches. A solid with
+ * `superglue: true` is stuck to the page itself: it can be erased, but no piece of it ever falls.
+ * Every solid that a level lets float in the air needs that.
  *
  * Some parts can't be erased: solids with `permanent: true`, the boxes in the level's `permanent`
  * list ({ x, y, w, h }), everything outside its bounds, and what the start, the exit, seesaws and
  * thorns stand on.
  */
 export class Terrain {
-  /** One for each of the level's solids: { points, color, permanent, whole, box, pieces, floats }. */
+  /** One for each of the level's solids: { points, color, permanent, superglue, whole, box, pieces }. */
   parts;
   /** The ground that has to be marked as permanent: [{ area, color }]. */
   permanent = [];
   #kept = null; // the area that can't be erased, or null if nothing can be
 
   constructor(level) {
-    this.parts = level.solids.map(({ points, color, permanent = false }) => {
+    this.parts = level.solids.map(({ points, color, permanent = false, superglue = false }) => {
       const whole = areaFrom(points);
-      return { points, color, permanent, whole, box: boundsOf(whole), pieces: [whole], floats: false };
+      return { points, color, permanent, superglue, whole, box: boundsOf(whole), pieces: [whole] };
     });
     if (!level.ink.whiteout) return;
     const marked = [...(level.permanent ?? []), ...neededBoxes(level)].reduce((area, box) => unite(area, boxArea(box)), []);
@@ -40,8 +41,6 @@ export class Terrain {
       const area = permanent ? whole : intersect(whole, marked);
       return area.length ? [{ area, color }] : [];
     });
-    const held = this.#held();
-    for (const part of this.parts) part.floats = !held.has(part.whole);
   }
 
   /** How many square metres a brush of this width would erase on its way along these points. */
@@ -82,12 +81,16 @@ export class Terrain {
     });
   }
 
+  /** The solids that nothing holds up. A level shouldn't have any: they would fall at the first cut anywhere. */
+  get adrift() {
+    const held = this.#held();
+    return this.parts.filter(({ pieces }) => pieces.some((piece) => !held.has(piece)));
+  }
+
   /** The pieces that are held in place, by themselves or by others that they touch. */
   #held() {
     const all = this.parts.flatMap((part) => part.pieces.map((piece) => ({ part, piece, box: boundsOf(piece) })));
-    const biggest = (pieces) => pieces.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
-    const holds = ({ part, piece }) =>
-      part.permanent || (part.floats && piece === biggest(part.pieces)) || intersect(piece, this.#kept).length > 0;
+    const holds = ({ part, piece }) => part.permanent || part.superglue || intersect(piece, this.#kept).length > 0;
     const found = all.filter(holds);
     const held = new Set(found.map(({ piece }) => piece));
     // The list grows while it is gone through.

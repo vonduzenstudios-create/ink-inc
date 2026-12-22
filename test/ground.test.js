@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { on } from '../src/core/events.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
+import { Terrain } from '../src/core/terrain.js';
 import { containsPoint, signedArea } from '../src/ink/geometry.js';
+import { levels } from '../src/levels/index.js';
 import { playground } from '../src/levels/playground.js';
 import { Player } from '../src/player/player.js';
 import { levelThing } from '../src/weather/things.js';
@@ -115,13 +117,19 @@ test('what still hangs on the edge of the page or on other ground stays', () => 
   assert.ok(!isSolid(level, 6.5, 3) && !isSolid(level, 9, 6.5) && isSolid(level, 6.5, 11));
 });
 
-test('a wall that floats in its level keeps floating by the biggest piece', () => {
-  const { level } = build({ solids: [floor, { points: box(6, 2, 1, 6), color: 0 }] });
-  level.ground.erase([{ x: 5.5, y: 5 }, { x: 6.2, y: 5 }], BRUSH);
+test('no piece of a superglued wall falls, however it is cut', () => {
+  const { level, step } = build({ solids: [floor, { points: box(6, 2, 1, 6), color: 0, superglue: true }] });
+  level.ground.erase([{ x: 5.5, y: 6 }, { x: 7.5, y: 6 }, { x: 5.5, y: 4 }, { x: 7.5, y: 4 }], BRUSH);
+  step(30);
   assert.equal(level.movers.length, 0);
-  level.ground.erase(across(4), BRUSH);
-  assert.equal(level.movers.length, 1);
-  assert.ok(!isSolid(level, 6.5, 2.5) && isSolid(level, 6.5, 7));
+  assert.ok(isSolid(level, 6.5, 2.5) && isSolid(level, 6.5, 7.5) && !isSolid(level, 6.5, 6));
+});
+
+test('every wall that floats in a level is superglued', () => {
+  for (const data of [...levels, playground]) {
+    const { adrift } = new Terrain({ ...data, ink: { ...data.ink, whiteout: 1 } });
+    assert.deepEqual(adrift.map(({ box }) => box), [], data.name);
+  }
 });
 
 test('a hilltop falls when one cut goes in at the slope and out at the cliff', () => {

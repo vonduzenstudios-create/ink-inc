@@ -48,8 +48,8 @@ export const playground = {
         { x: -20, y: 20 },
       ],
     },
-    { color: STONE, points: box(-6.2, 2.4, 0.8, 6) },
-    { color: STONE, points: box(-2.4, 2.4, 0.8, 6) },
+    { color: STONE, superglue: true, points: box(-6.2, 2.4, 0.8, 6) },
+    { color: STONE, superglue: true, points: box(-2.4, 2.4, 0.8, 6) },
     { color: STONE, points: box(18.4, -5, 1.2, 7.5) },
   ],
   crates: [
