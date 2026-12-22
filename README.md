@@ -69,17 +69,14 @@ It is the only way to erase ink, and the only way out of a shape that players dr
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
-## Folding the page
+## Fire
 
-This is a prototype, on a page of its own: add `?fold` to the address. With the fold tool (C), take hold of a far place and drag it over to a near one. The page between them is tucked away with everything on it, and the two places meet. It folds sideways as well as up and down. A paper clip holds the fold, and a click opens the page again.
+Fire burns drawings, ropes, crates, glue and the page itself, and jumps from one to the next. It runs along a line like a fuse, and what burns through falls apart or drops. Water of any kind puts it out: painted watercolor, pools, and paper that is soaked doesn't burn until it is dry. Burning Page is built around it, and the test area has a fire, crates and a sheet of paper to its left.
 
-- Time stands still while the page moves. Whoever stands on the part that moved is carried back with it when the page opens, so a fold is also a way to travel, or a lift.
-- Crates, drawings and painted water in the fold are stored there, and come back as they were. A drawing is never bent or cut: it goes with its middle, or up and down with what it stands on. If it is halfway in the fold, the page springs back.
-- The player, the start and the exit can't be tucked away. The fold stops when it gets to them.
-- A level has as many paper clips as its `ink` gives for `fold`, but only one fold at a time works so far.
-- Ponds, glue, ropes, seesaws, coffee, wind and correction fluid don't fold yet, so don't combine them. Runs aren't recorded, so there is no replay and no board.
+- `fires: [{ x, y, w }]` puts fires on the ground. They burn until water puts them out, and light again if something burning touches them.
+- `paper: { x, y, w, h, speed, wait, chases }` is a part of the page that can burn. The fire climbs `speed` metres a second. It starts along the lower edge `wait` seconds after the player begins, or only once something burning touches it if there is no `wait`. With `chases: 3` it gets up to three times faster while the player is far ahead, so it stays close to quick players without being too fast for slow ones. It starts over when the player dies.
 
-The code is in `src/fold/`: `crease.js` is the geometry, `loose.js` is what lies on the page, `pageFold.js` is the tool, and `foldArt.js` draws it.
+`src/fire/paperFire.js` works out how paper burns, `kindling.js` how things that can move do, and `fire.js` brings them together with water, glue and the player. The flames are a small fluid simulation on the graphics card, in `flamesArt.js`. It only draws: nothing in the game depends on it.
 
 ## Tipping the page
 
@@ -96,6 +93,7 @@ The player starts over after each death, while drawings and used ink stay. Any k
 - **Squashed:** something heavy falls on them, or presses them against a wall. They are flattened, and their ink splatters.
 - **Rolled over:** something heavy and round rolls over them and flattens them bit by bit.
 - **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
+- **Burned:** in a fire for more than about an eighth of a second, or a third on something drawn, so a quick jump over a burning line is fine. They burn up from the feet and leave ash.
 - **Out of breath:** in helium for too long. They turn blue, drop to their knees and fade into bubbles.
 - **Thorns and falling off the page:** they burst into flicks of ink. Thorns poke through anything drawn, also a loop around the player, so only feet above the tips are safe.
 
@@ -136,10 +134,11 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
+- `src/fire/` has fire: how it spreads and what it looks like.
 - `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
 - `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool, or something like fire. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
 
 ## Top 100 boards
 

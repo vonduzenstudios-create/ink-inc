@@ -377,6 +377,11 @@ export class Glue {
     this.#onTear(patch);
   }
 
+  /** These patches let go, as if they had torn. */
+  melt(patches) {
+    for (const patch of patches) this.#tear(patch);
+  }
+
   #drop(patch) {
     patch.gone = true;
     patch.art.dispose();

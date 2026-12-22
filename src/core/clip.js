@@ -55,12 +55,6 @@ export function grow(area, metres) {
   return out;
 }
 
-/** The same area somewhere else, moved by a number of metres. */
-export function shifted(area, { x, y }) {
-  const [dx, dy] = [Math.round(x * SCALE), Math.round(y * SCALE)];
-  return area.map((ring) => ring.map(({ X, Y }) => ({ X: X + dx, Y: Y + dy })));
-}
-
 const THIN = 0.14; // metres; what is left of a cut area has to be thicker than this somewhere
 
 /** What is left of an area once another was cut out of it, in pieces. Slivers are dropped. */

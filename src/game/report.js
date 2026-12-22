@@ -40,7 +40,7 @@ export class Report {
     return !this.root.hidden;
   }
 
-  show({ grade, note, score, share, seconds, best, isRecord, race, hasNext, hasReplay = true }) {
+  show({ grade, note, score, share, seconds, best, isRecord, race, hasNext }) {
     this.#writing?.remove();
     this.#writing = showGrade({ grade, note, parent: this.part('grade') });
     const write = (name, text) => (this.part(name).textContent = text);
@@ -53,7 +53,6 @@ export class Report {
     write('race', race);
     this.part('race').hidden = !race;
     this.part('next').hidden = !hasNext;
-    this.part('watch').hidden = !hasReplay;
     this.root.hidden = false;
   }
 

@@ -140,15 +140,6 @@ export class Paint {
     this.hanging = [];
   }
 
-  /** Put a drop somewhere else, without letting it seem to flow there. */
-  shift(i, x, y) {
-    this.x[i] += x;
-    this.beforeX[i] += x;
-    this.y[i] += y;
-    this.beforeY[i] += y;
-    this.#calm = 0;
-  }
-
   /** Take a drop away. The last one gets its number. */
   remove(i) {
     const last = --this.count;

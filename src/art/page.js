@@ -20,7 +20,8 @@ export const page = {
   impacts: { value: Array.from({ length: MAX_IMPACTS }, () => new THREE.Vector3()) },
 };
 
-const rgb = (hex) => {
+/** A colour as it is written in a shader. */
+export const rgb = (hex) => {
   const c = new THREE.Color(hex);
   return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(5)).join(', ')})`;
 };
