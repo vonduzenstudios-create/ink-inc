@@ -21,7 +21,8 @@ export const rainyDay = {
   time: 90,
   bounds: { left: -2, right: FAR + 11, bottom: -6.5, top: 11 },
   rain: 0.8,
-  water: [{ x: SHORE - 0.5, y: WATER, w: FAR - SHORE + 0.5, current: -0.9 }],
+  // It reaches over the banks on both sides, so that waves can run up them and drain back.
+  water: [{ x: SHORE - 3, y: WATER, w: FAR - SHORE + 3, current: -0.9 }],
   winds: [{ x: 4, y: WATER, w: FAR - 2, h: 12.2, vx: 26, gust: 0.2, shelter: 0.95 }],
   solids: [
     {
