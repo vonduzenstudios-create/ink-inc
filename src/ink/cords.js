@@ -713,7 +713,7 @@ export class Cords {
       flow,
       load: grip && { s: grip.s, mass: BODY.mass, push: grip.push },
       calm: cord.span && cord.isBent ? CALM_BENT : undefined, // as it was in the last step
-      around: this.#aroundCorners(cord),
+      around: cord.tight ? undefined : this.#aroundCorners(cord),
       slides: cord.span || Boolean(grip),
     });
     if (cord.isBent && (cord.span || grip)) this.#slowDown(cord, ends, dt);
