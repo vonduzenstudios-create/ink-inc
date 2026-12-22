@@ -40,7 +40,7 @@ const DRAWING_REACH = 0.12; // metres from the edge of a drawing in which a line
 const GROUND_REACH = 0.12; // the same for something in the level
 const SNAP_THING = 0.45; // and in which the end of a line is pulled over to something that can move,
 const SNAP_GROUND = 0.25; // or to the ground
-const END_REACH = 0.35; // and to the loose end of another line. A drawing this close hangs from it
+const END_REACH = 0.45; // and to the loose end of another line. A drawing this close hangs from it
 const KNOT_REACH = 0.08; // from the edge of a line to that of a drawing over it that is then tied to it
 const SHORT_TAIL = 0.35; // metres of line past a knot that are too short to leave hanging
 const PULLEY_DRAG = 70; // newtons that hold back what a rope pulls over corners at one metre per second. It grows with the square of the speed
@@ -482,10 +482,11 @@ export class Cords {
     const d = dist(found.point, at);
     if (d > reach && !found.isInside) return null;
     if (from && dist(found.point, from) < 0.3) return null;
-    // A rope that is let down to the floor should hang free, not be nailed to it.
-    if (from && from.y > at.y + 0.5 && from.y - at.y > Math.abs(from.x - at.x) && (at.y - y) / (d || 1) > FLOOR) return null;
     const body = found.collider.parent();
-    return body && !body.isFixed() ? { body, local: toLocal(body, { x, y }) } : { at: { x, y }, ground: this.#isOnGround({ x, y }) };
+    const isMovable = body && !body.isFixed();
+    // A rope that is let down to the floor should hang free, not be nailed to it.
+    if (!isMovable && from && from.y > at.y + 0.5 && from.y - at.y > Math.abs(from.x - at.x) && (at.y - y) / (d || 1) > FLOOR) return null;
+    return isMovable ? { body, local: toLocal(body, { x, y }) } : { at: { x, y }, ground: this.#isOnGround({ x, y }) };
   }
 
   /** Where a tie is now. */
