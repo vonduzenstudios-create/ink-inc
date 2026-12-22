@@ -21,7 +21,7 @@ const LOST = 25; // metres below the page at which a loose piece stops falling
  * cut further, wherever they lie.
  */
 export class Ground {
-  /** What is left now: [{ points, color }], one outline for each piece. The list itself stays the same. */
+  /** What is left now: [{ points, color, steel }], one outline for each piece. The list itself stays the same. */
   solids = [];
   #physics;
   #root;
@@ -40,7 +40,7 @@ export class Ground {
     this.#bottom = data.bounds.bottom - LOST;
     this.#terrain = new Terrain(data);
     this.#built = new Map(this.#terrain.parts.map((part) => {
-      const art = new GroundArt(part.points, part.color, data.thorns);
+      const art = new GroundArt(part.points, part.color, data.thorns, part.steel);
       root.add(art.group);
       const glue = part.superglue ? new SuperglueArt(part.points) : null;
       if (glue) root.add(glue.group);
@@ -83,7 +83,7 @@ export class Ground {
       built.glue?.cut(part.pieces);
       this.#stale.push(...built.colliders);
       built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
-      for (const piece of loose) this.#drop(piece, part.color);
+      for (const piece of loose) this.#drop(piece, part);
     }
     this.#changed(boundsOf([...brushArea(points, width), ...changes.flatMap(({ gone }) => gone)]));
   }
@@ -127,7 +127,7 @@ export class Ground {
     const [biggest, ...others] = pieces;
     const spin = body.angvel();
     for (const piece of others) {
-      const other = this.#makeLoose(piece, color, { ...body.translation(), angle: body.rotation() }, falls);
+      const other = this.#makeLoose(piece, { color, steel: mover.steel }, { ...body.translation(), angle: body.rotation() }, falls);
       if (!falls) continue;
       const at = other.worldCom();
       other.setLinvel(body.velocityAtPoint(at), true);
@@ -137,19 +137,19 @@ export class Ground {
   }
 
   /** Make a piece that came loose fall. */
-  #drop(piece, color) {
+  #drop(piece, { color, steel }) {
     const box = boundsOf(piece);
     const home = { x: (box.left + box.right) / 2, y: (box.bottom + box.top) / 2 };
     const rings = ringsOf(piece).map((ring) => ring.map(({ x, y }) => ({ x: x - home.x, y: y - home.y })));
     // It still lies inside the old ground, so it only starts to fall once that is gone.
-    this.#makeLoose(rings.flatMap(areaFrom), color, home, false);
+    this.#makeLoose(rings.flatMap(areaFrom), { color, steel }, home, false);
   }
 
-  #makeLoose(piece, color, { x, y, angle = 0 }, falls) {
+  #makeLoose(piece, { color, steel }, { x, y, angle = 0 }, falls) {
     const { RAPIER, world } = this.#physics;
     const { fixed, dynamic } = RAPIER.RigidBodyDesc;
     const body = world.createRigidBody((falls ? dynamic() : fixed()).setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
-    const loose = { mover: { body }, color, falls };
+    const loose = { mover: { body, steel, material: steel ? 'steel' : 'stone' }, color, falls };
     this.#shape(loose, piece);
     this.#loose.push(loose);
     this.#movers.push(loose.mover);
@@ -225,9 +225,9 @@ export class Ground {
 
   #list() {
     this.solids.length = 0;
-    for (const { points, color, whole, pieces } of this.#terrain.parts) {
-      if (pieces[0] === whole) this.solids.push({ points, color });
-      else this.solids.push(...pieces.map((piece) => ({ points: seamed(ringsOf(piece)), color })));
+    for (const { points, color, steel, whole, pieces } of this.#terrain.parts) {
+      if (pieces[0] === whole) this.solids.push({ points, color, steel });
+      else this.solids.push(...pieces.map((piece) => ({ points: seamed(ringsOf(piece)), color, steel })));
     }
   }
 

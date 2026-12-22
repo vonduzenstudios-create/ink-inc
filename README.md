@@ -91,7 +91,7 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 ## Sound and music
 
-The speaker in the toolbar has a volume for sounds, one for music, and mute, which is also on M. The browser remembers them. Browsers allow no sound before the first key or click.
+The speaker in the toolbar has a volume for sounds, one for music, and mute, which is also on N. The browser remembers them. Browsers allow no sound before the first key or click.
 
 Every sound and the music are placeholders that the game works out itself, in code, so there are no recordings and no licenses to credit. They are all in one list, `src/sound/sounds.js`. The top of that file tells how to put a recording in the place of any of them, and the top of `music.js` does the same for the music. A recording needs a `source` with its author and license.
 
@@ -127,7 +127,7 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
 - `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing. `poles.js` tells which half of a magnet line is red and which is blue, `magnets.js` how magnets pull and push, and `filingsArt.js` draws the iron filings around them.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/sound/` has the sounds and the music. Like `src/visuals/`, it only watches the game. `index.js` decides what is heard, and `engine.js` plays it.

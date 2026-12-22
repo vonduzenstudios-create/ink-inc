@@ -46,6 +46,7 @@ const bubble = (from, to, seconds) => shape(glide(seconds, (t) => from + (to - f
 export const SOUNDS = {
   // Pens and other tools, while they work.
   pen: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(3600, 0.9, 0.55, 1), 1], [scratch(1300, 1.2, 0.6, 2), 0.5]) },
+  magnet: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(3300, 0.9, 0.55, 3), 1], [scratch(230, 26, 0.3, 4), 0.7]) },
   fineTip: { loop: true, bus: 'desk', peak: 0.22, make: () => scratch(6200, 1.4, 0.45, 5) },
   marker: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(1700, 0.8, 0.25, 7), 1], [scratch(2500, 14, 0.8, 8), 0.5]) },
   pencil: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(2300, 0.7, 0.85, 9), 1], [scratch(850, 1.5, 0.9, 10), 0.6]) },
@@ -82,6 +83,8 @@ export const SOUNDS = {
   click: { bus: 'desk', peak: 0.2, make: knock([[1500, 0.012, 0.7], [2300, 0.008, 0.4]], { click: 0.5, seconds: 0.09 }) },
   pick: { bus: 'desk', peak: 0.22, versions: 2, make: (v) => mix([knock([[1150, 0.02, 0.8], [2050, 0.012, 0.4]], { click: 0.5, seconds: 0.12 })(v), 1], [knock([[1700, 0.02, 0.8]], { click: 0.3, seconds: 0.1 })(v), 0.6, 0.055]) },
   refuse: { bus: 'desk', peak: 0.22, gap: 0.2, make: () => mix([ring(0.16, [[196, 0.05, 1], [392, 0.03, 0.4]]), 1], [ring(0.2, [[165, 0.06, 1], [330, 0.03, 0.4]]), 1, 0.11]) },
+  // A rubber stamp on the order form of the catalog.
+  buy: { bus: 'desk', peak: 0.34, most: 1, make: () => mix([knock([[150, 0.04, 1], [420, 0.02, 0.6]], { click: 0.8, seconds: 0.2 })(0), 1], [ring(0.7, [[1318.5, 0.16, 1], [2637, 0.07, 0.3]]), 0.3, 0.12]) },
   undo: { bus: 'desk', peak: 0.2, make: () => shape(filter(noise(0.22, 31), 'band', 1100, 0.8), (t) => Math.abs(Math.sin(t * 29)) * swell(0.22)(t)) },
   page: { bus: 'desk', peak: 0.34, most: 1, make: () => shape(mix([filter(noise(1, 33), 'band', 2100, 0.5), 1], [filter(noise(1, 34), 'high', 5000), 0.35]), (t) => swell(0.95, 0.35)(t) * (0.55 + 0.45 * Math.sin(t * 9) ** 2) + 0.9 * Math.exp(-(((t - 0.8) / 0.035) ** 2))) },
   restart: { bus: 'desk', peak: 0.24, most: 1, make: () => shape(filter(noise(0.4, 35), 'band', 1500, 0.6), (t) => swell(0.4, 0.6)(t)) },
@@ -111,6 +114,7 @@ export const SOUNDS = {
   hollow: { peak: 0.5, versions: 4, crowded: true, make: knock([[236, 0.075, 1], [545, 0.04, 0.5], [1010, 0.02, 0.25]], { click: 0.35, seconds: 0.4 }) },
   filled: { peak: 0.7, versions: 4, crowded: true, make: knock([[88, 0.09, 1], [161, 0.05, 0.6], [330, 0.02, 0.3]], { click: 0.45, seconds: 0.45, hiss: 1500 }) },
   crate: { peak: 0.5, versions: 4, crowded: true, make: knock([[290, 0.035, 1], [474, 0.03, 0.8], [862, 0.018, 0.4]], { click: 0.5, seconds: 0.25, hiss: 2600 }) },
+  steel: { peak: 0.5, versions: 3, crowded: true, make: knock([[318, 0.16, 1], [877, 0.12, 0.6], [1715, 0.07, 0.4], [2830, 0.04, 0.2]], { click: 0.4, seconds: 0.8 }) },
   plank: { peak: 0.5, versions: 3, crowded: true, make: knock([[182, 0.07, 1], [505, 0.04, 0.6], [990, 0.02, 0.3]], { click: 0.4, seconds: 0.4 }) },
   stone: { peak: 0.8, versions: 3, crowded: true, make: (v) => mix([knock([[52, 0.16, 1], [97, 0.09, 0.7], [183, 0.04, 0.3]], { click: 0.5, seconds: 0.7, hiss: 900 })(v), 1], [shape(filter(noise(0.5, 60 + v), 'low', 420), pluck(0.004, 0.09)), 0.8]) },
   roll: { loop: true, peak: 0.4, make: () => blend([scratch(150, 0.9, 0.7, 62, 2.2), 1], [scratch(520, 0.8, 0.8, 63, 2.2), 0.3]) },
@@ -155,6 +159,7 @@ export const SOUNDS = {
 export const TOOL_SOUNDS = {
   pen: { name: 'pen' },
   marker: { name: 'marker' },
+  magnet: { name: 'magnet' },
   fineTip: { name: 'fineTip' },
   pencil: { name: 'pencil' },
   eraser: { name: 'eraser' },

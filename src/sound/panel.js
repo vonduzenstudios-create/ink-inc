@@ -15,11 +15,11 @@ export class SoundPanel {
     this.root = document.createElement('div');
     this.root.className = 'sound';
     this.root.innerHTML = `
-      <button type="button" class="speaker" aria-expanded="false" title="Sound and music (M to mute)" aria-label="Sound and music">${SPEAKER}</button>
+      <button type="button" class="speaker" aria-expanded="false" title="Sound and music (N to mute)" aria-label="Sound and music">${SPEAKER}</button>
       <div class="sheet" role="group" aria-label="Sound and music" hidden>
         <label>Sounds <input type="range" name="sound" min="0" max="100" step="5"></label>
         <label>Music <input type="range" name="music" min="0" max="100" step="5"></label>
-        <label class="mute"><input type="checkbox" name="muted"> Mute all <kbd>M</kbd></label>
+        <label class="mute"><input type="checkbox" name="muted"> Mute all <kbd>N</kbd></label>
       </div>`;
     this.button = this.root.querySelector('.speaker');
     this.sheet = this.root.querySelector('.sheet');
@@ -39,7 +39,7 @@ export class SoundPanel {
     // The arrow keys move a slider that was reached with Tab, and not the player as well.
     this.sheet.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') this.#open(false);
-      else if (e.code !== 'KeyM' && e.code !== 'Tab') e.stopPropagation();
+      else if (e.code !== 'KeyN' && e.code !== 'Tab') e.stopPropagation();
     });
     window.addEventListener('pointerdown', (e) => !this.root.contains(e.target) && this.#open(false));
     parent.append(this.root);

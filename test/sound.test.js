@@ -4,7 +4,7 @@ import { DEATHS } from '../src/deaths/index.js';
 import { INKS, BRUSHES } from '../src/ink/inks.js';
 import { Crowd } from '../src/sound/crowd.js';
 import { paceOf } from '../src/sound/engine.js';
-import { gravityAt, knockSound, rubbing, savedKnocks, savedMotion } from '../src/sound/knocks.js';
+import { gravityAt, knockSound, LiveKnocks, rubbing, savedKnocks, savedMotion } from '../src/sound/knocks.js';
 import { BAR, notesOf, ROUND_BARS } from '../src/sound/music.js';
 import { samplesOf } from '../src/sound/samples.js';
 import { Settings } from '../src/sound/settings.js';
@@ -89,6 +89,20 @@ test('on a tipped page, sliding along with gravity is no knock', () => {
   assert.equal(savedKnocks({ mass: 80, size: 0.5 }, fall, 0, () => Math.PI / 6).length, 0);
   assert.equal(savedMotion({}, fall, 30, Math.PI / 6).isHeld, false);
   assert.equal(savedMotion({}, { x: track(0), y: track(0), angle: track(0) }, 30, Math.PI / 6).isHeld, true);
+});
+
+test('what a magnet pulls or holds makes no knock until it hits something', () => {
+  const pull = { x: 0, y: 6000 };
+  const body = { isDynamic: () => true, isSleeping: () => false, angvel: () => 0, mass: () => 10, userForce: () => pull, translation: () => ({ x: 0, y: 0 }) };
+  const dt = 1 / 60;
+  const gravity = gravityAt(0);
+  const heard = [];
+  const knocks = new LiveKnocks();
+  const rises = (gravity.y + pull.y / 10) * dt;
+  [0, rises, rises * 2, 0, 0, 0].forEach((vy, step) => {
+    knocks.watch([{ key: body, body: { ...body, linvel: () => ({ x: 0, y: vy }) }, size: 1 }], dt, gravity, () => false, () => heard.push(step));
+  });
+  assert.deepEqual(heard, [3]);
 });
 
 test('a wheel rolls, a box scrapes, and what falls or rides on wheels does neither', () => {

@@ -46,7 +46,7 @@ export class Sound {
     for (const type of GESTURES) window.addEventListener(type, () => this.#wake(), { capture: true });
     document.addEventListener('visibilitychange', () => this.#apply());
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.panel.toggleMute();
+      if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.panel.toggleMute();
     });
     document.addEventListener('click', (e) => {
       const button = e.target.closest?.('button');
