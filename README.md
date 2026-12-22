@@ -37,6 +37,8 @@ Every level lists which `brushes` it has. The pencil only sketches, and is alway
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. Balloon Day introduces it.
 
+A shape can be overfilled, so that small ones fly too. A pen line takes twice what fits inside without minding. Past that it turns red, and the redder it is, the lighter a touch bursts it, until it bursts by itself at four times. A marker line takes half as much again. Once it is deep red, brushing against a ceiling, a crate or the player is enough. The outline then falls apart in shreds, the helium is lost, and whatever hung on it falls. The amounts are `overfill` of the helium in `src/ink/inks.js` and `tough` of the marker there, and how hard a touch it takes is `BURSTS_AT` in `src/ink/drawing.js`.
+
 A loop around the player can be filled too, and carries them up if it lifts 60 kg more than it weighs. The label counts them in. Nothing outside can be pushed off from in there, so hopping doesn't make it climb any faster. They can't breathe helium: a ring around the head shows the breath they have left, which lasts 6 seconds in a full shape and longer the less helium is in it, such as 12 seconds in a half full one. In air it comes back within 2 seconds. The numbers are `BREATH` in `src/player/tuning.js`.
 
 ## Watercolor
@@ -58,7 +60,7 @@ Brush it over walls, ground and your own drawings to erase them. Letting go leav
 
 A hole beside or under a pond fills up, and the surface of the pond drops by what ran in. Ponds and the holes they reach are one body of water: `src/weather/pool.js` lets it flow wherever the ground is open, also through tunnels and up shafts.
 
-It is the only way to erase ink, and the only way out of a shape that players drew around themselves (`src/ink/cut.js`):
+It is the only way to erase ink, and besides bursting an overfilled balloon the only way out of a shape that players drew around themselves (`src/ink/cut.js`):
 
 - A line, thin or thick, is cut where the brush covers its middle. Lines on top of each other each cost fluid. What nothing holds any more falls.
 - A hollow shape becomes an open line. Helium escapes, and water runs out. Closing the gap with the pen makes it a shape again.

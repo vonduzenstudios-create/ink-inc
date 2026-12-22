@@ -151,7 +151,7 @@ function fillTo(part, progressOf) {
   part.art.showFill({ ink, share });
 }
 
-/** How full a shape is, from 0 to 1. Old runs saved round patches of ink, so measure what they cover. */
+/** How full a shape is, from 0 to 1, or more for an overfilled balloon. Old runs saved round patches of ink, so measure what they cover. */
 export function shareOf({ full, blots }, outline) {
   if (full !== undefined) return full / 1000;
   if (!blots.length) return 0;

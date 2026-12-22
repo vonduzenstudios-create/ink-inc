@@ -19,7 +19,7 @@ import { toPoints } from './shapes.js';
 import { Timeline } from './timeline.js';
 import { WaterTrack } from './waterTrack.js';
 
-const SNAP = EVENTS.indexOf('snap');
+const BREAKS = ['snap', 'pop'];
 const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
 const SLOSHING = 480; // frames of it before a moment that say how the water stands on a tipped page
 const DRAWING_TIME_SCALE = 0.04; // makes the page go gray, as it does while playing
@@ -200,11 +200,11 @@ export class Playback {
     if (jumped) this.#events = events.filter(([at]) => at <= frame).length;
     for (; this.#events < events.length && events[this.#events][0] <= frame; this.#events++) {
       const [, type, a, b] = events[this.#events];
-      if (type !== SNAP) this.ghost.handle(type, a, b);
+      if (!BREAKS.includes(EVENTS[type])) this.ghost.handle(type, a, b);
       else {
         const at = { x: a / 100, y: b / 100 };
         this.bits.spray(at, INK, 9, 5);
-        emit('snap', { ...at, color: INK });
+        emit(EVENTS[type], { ...at, color: INK });
       }
     }
   }

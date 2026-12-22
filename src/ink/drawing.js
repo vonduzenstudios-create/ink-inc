@@ -5,6 +5,7 @@ import { StrokeArt } from './art.js';
 import { axlePoint, movePin, pin, toLocal, toWorld, wheelCentre, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
+import { readContacts } from './contacts.js';
 import { Cords } from './cords.js';
 import { brushOf, cutDrawing, erasedFromParts, gapToBrush } from './cut.js';
 import { Eraser, ERASER_WIDTH } from './eraser.js';
@@ -30,6 +31,13 @@ const MIN_STEP = 0.03; // metres the pen moves before the line grows
 const MIN_LENGTH = 0.25; // anything shorter is a stray click, and costs nothing
 const PAUSE = 0.12; // seconds the pen rests before ink gathers under it
 const POUR_SPEED = 1.3; // square metres per real second while filling a shape
+const PRESS_SPEED = 0.8; // times its own room that goes into a shape each real second at most, once it is full
+// Newtons that something has to press on a balloon to burst it: when its lines are only just strained, and
+// when they are as red as they get. In between it falls quickly. The player weighs 1200.
+const BURSTS_AT = { calm: 9000, tight: 300 };
+const RIPS = 3; // places where the outline of a balloon tears open
+const RIP_WIDTH = 0.3; // metres
+const BURST_SPEED = 2.5; // metres per second at which the shreds fly apart
 const HOLD_TIME = 0.4; // seconds of holding still before a sketch is inked, longer than anyone pauses before drawing
 const HOLD_REACH = 0.2; // moving further than this in that time starts a line instead
 
@@ -385,6 +393,7 @@ export class Drawing {
       this.#remove(stroke);
       if (stroke === this.#pouring?.stroke) this.#finish();
     }
+    this.#burstTouched(dt);
     this.cords.update(dt, this.killY);
     this.magnets.update();
     for (const tool of Object.values(this.#tools)) tool.fixedUpdate?.(dt);
@@ -394,7 +403,7 @@ export class Drawing {
     if (!this.drawing) this.#take('left');
     if (this.#pressed && (this.#pressed.age += realDt) > HOLD_TIME) this.#beginHold();
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
-    if (this.#pouring) this.#pour(POUR_SPEED * realDt);
+    if (this.#pouring) this.#pour(realDt);
     if (this.#inking) this.#inkMore(realDt);
     this.#using?.hold(realDt);
     for (const tool of Object.values(this.#tools)) tool.render?.(alpha, realDt);
@@ -825,11 +834,15 @@ export class Drawing {
     const spare = Math.round(lift - weightOf(stroke) - (isRidden ? BODY.mass : 0));
     if (isRidden) this.liftLabel.textContent = spare > 0 ? `lifts you and ${spare} kg` : `${-spare} kg too heavy with you`;
     else this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
-    this.#placeLiftLabel(spare > 0);
+    const strain = Math.max(...stroke.parts.map(({ fill }) => fill?.strain ?? 0));
+    const isStrained = strain > 0.05;
+    if (isStrained) this.liftLabel.textContent += strain > 0.6 ? ', about to burst!' : ', stretched';
+    this.#placeLiftLabel(spare > 0, isStrained);
   }
 
-  #placeLiftLabel(rises) {
+  #placeLiftLabel(rises, isStrained = false) {
     this.liftLabel.classList.toggle('rises', rises);
+    this.liftLabel.classList.toggle('strained', isStrained);
     const { x, y } = this.#cursor;
     this.liftLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
@@ -869,7 +882,7 @@ export class Drawing {
     for (const stroke of this.strokes) {
       for (const part of stroke.parts) {
         const { cage, fill } = part;
-        if (cage && fill?.ink?.lift && fill.share > (gas?.share ?? 0) && isAround(stroke, part, at)) gas = { share: fill.share, body: stroke.body };
+        if (cage && fill?.ink?.lift && fill.share > (gas?.share ?? 0) && isAround(stroke, part, at)) gas = { share: Math.min(1, fill.share), body: stroke.body };
       }
     }
     return gas;
@@ -995,15 +1008,64 @@ export class Drawing {
     return nearest;
   }
 
-  #pour(area) {
+  #pour(realDt) {
     const { stroke, part, ink } = this.#pouring;
     const { fill, art } = part;
-    const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(ink));
+    // Pressing more gas into a small shape goes slowly enough to stop in time.
+    const speed = fill.share < 1 ? POUR_SPEED : Math.min(POUR_SPEED, fill.area * PRESS_SPEED);
+    const area = speed * realDt;
+    const poured = Math.min(area, fill.roomFor(ink), this.reserves.areaLeft(ink));
     fill.pour(poured, ink);
     this.reserves.spendOnFill(ink, poured);
     updateMass(stroke);
     art.showFill(fill);
-    if (poured < area) this.#finish();
+    const { strain } = fill;
+    if (strain >= 1) this.#burst(stroke, part);
+    else if (poured < area) this.#finish();
+    else if (strain > 0) emit('sound', { name: 'stretch', gain: 0.5 + strain / 2, rate: 0.8 + strain * 0.7 });
+  }
+
+  /** Burst every overfilled balloon that something pushes on too hard. The redder its lines, the less that takes. */
+  #burstTouched(dt) {
+    for (const stroke of [...this.strokes]) {
+      for (const part of stroke.parts) {
+        const strain = part.fill?.strain ?? 0;
+        if (!strain) continue;
+        let [sum, most, place] = [0, 0, null];
+        for (const collider of stroke.colliders.get(part).flat()) {
+          readContacts(this.#physics.world, collider, dt, (at, fx, fy) => {
+            const force = Math.hypot(fx, fy);
+            sum += force;
+            if (force > most) [most, place] = [force, { x: at.x, y: at.y }];
+          });
+        }
+        if (sum <= BURSTS_AT.calm * (BURSTS_AT.tight / BURSTS_AT.calm) ** strain) continue;
+        this.#burst(stroke, part, place);
+        break; // what is left of the drawing is a new one
+      }
+    }
+  }
+
+  /** The outline of a balloon tears open, at a place in the world and across from it, and its shreds fly off. */
+  #burst(stroke, part, place = null) {
+    if (part === this.#pouring?.part) this.#finish();
+    const points = worldPoints(stroke, part);
+    const first = place ? nearestOn({ points, closed: true }, place).i : Math.floor(Math.random() * points.length);
+    const rips = Array.from({ length: RIPS }, (_, k) => points[(first + Math.round((k * points.length) / RIPS)) % points.length]);
+    const { centre } = lineMass(points, part.ink.width, true);
+    const { line: color } = part.ink;
+    for (let i = 0; i < points.length; i += 3) this.bits.spray(points[i], part.fill.ink.line, 1, 5);
+    for (const rip of rips) this.bits.spray(rip, color, 4, 5);
+    const pieces = this.#cut(stroke, brushOf(rips.map((rip) => [rip]), RIP_WIDTH), [stroke], part);
+    for (const { body, parts } of pieces) {
+      if (parts.some((one) => stroke.parts.includes(one))) continue; // what the balloon carried just falls
+      const c = body.worldCom();
+      const far = dist(c, centre) || 1;
+      const v = body.linvel();
+      body.setLinvel({ x: v.x + ((c.x - centre.x) / far) * BURST_SPEED, y: v.y + ((c.y - centre.y) / far) * BURST_SPEED }, true);
+    }
+    this.#physics.world.forEachRigidBody((body) => body.isDynamic() && body.wakeUp());
+    emit('pop', { x: rips[0].x, y: rips[0].y, color });
   }
 
   #finish() {
@@ -1221,7 +1283,7 @@ export class Drawing {
 
   /** Put parts that are placed in the world together as one drawing. */
   #build({ parts, welds }) {
-    const { body, bend } = createBody(this.#physics, parts, welds);
+    const { body, bend, colliders } = createBody(this.#physics, parts, welds);
     const group = new THREE.Group();
     group.position.z = 2;
     for (const part of parts) {
@@ -1236,7 +1298,7 @@ export class Drawing {
     }
     this.#view.scene.add(group);
     this.#physics.track(body, group);
-    const stroke = { body, bend, parts, welds, group, wheel: findWheel(parts) };
+    const stroke = { body, bend, colliders, parts, welds, group, wheel: findWheel(parts) };
     this.strokes.push(stroke);
     if (parts.includes(this.#pouring?.part)) this.#pouring.stroke = stroke;
     return stroke;
@@ -1320,8 +1382,8 @@ export class Drawing {
     if (cut.length) this.#physics.world.forEachRigidBody((body) => body.isDynamic() && body.wakeUp());
   }
 
-  /** Erase what a brush covers of a drawing. `queue` lists the drawings that are being cut. */
-  #cut(stroke, brush, queue) {
+  /** Erase what a brush covers of a drawing, or `only` of one part. `queue` lists the drawings that are being cut. Returns what is left. */
+  #cut(stroke, brush, queue, only = null) {
     const motion = motionOf(stroke);
     // An axle holds on as long as the ink around it is still there.
     const axles = this.#axlesOf([stroke]).map((axle) => {
@@ -1331,7 +1393,7 @@ export class Drawing {
     const gas = stroke.parts.filter(({ fill }) => fill?.ink?.lift);
     this.#takeApart(stroke);
     const { parts, welds } = stroke;
-    const groups = cutDrawing(parts, welds, brush);
+    const groups = cutDrawing(parts, welds, brush, only);
     for (const { points, fill, ink } of gas) {
       if (groups.some((group) => group.parts.some((part) => part.fill === fill))) continue;
       for (const p of points) if (gapToBrush(brush, p) < (brush.width + ink.width) / 2) this.bits.spray(p, fill.ink.line, 3, 3);
@@ -1344,6 +1406,7 @@ export class Drawing {
       else if (wheel === stroke) bare.add(frame);
     }
     for (const frame of bare) this.#rebuild(frame, queue);
+    return pieces;
   }
 
   /** Put a drawing together again, without the axles that it lost. */

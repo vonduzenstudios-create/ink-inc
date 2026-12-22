@@ -53,6 +53,16 @@ test('a hollow shape and a balloon turn into an open line', () => {
   }
 });
 
+test('a balloon that bursts tears open in several places, but the line it touches there stays whole', () => {
+  const loop = part(circle(0, 0, 1));
+  loop.fill.pour(9, dip('helium'));
+  const tail = part([{ x: 1, y: 0 }, { x: 4, y: 0 }]);
+  const rips = brushOf([[{ x: 1, y: 0 }], [{ x: -0.5, y: 0.866 }], [{ x: -0.5, y: -0.866 }]], 0.3);
+  const parts = cutDrawing([loop, tail], [], rips, loop).flatMap((group) => group.parts);
+  assert.equal(parts.length, 4);
+  assert.ok(parts.includes(tail) && parts.every(({ closed }) => !closed));
+});
+
 test('a filled shape keeps its ink on both sides of a cut, and nothing gets lost', () => {
   for (const share of [0.3, 1]) {
     const disc = part(circle(0, 0, 1.5));

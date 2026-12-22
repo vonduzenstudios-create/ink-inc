@@ -61,6 +61,7 @@ export class Sound {
     on('player', (event) => this.#onPlayer(event));
     on('die', ({ kind, x, y }) => this.#play(kind in SOUNDS ? kind : 'die', {}, { x, y }));
     on('snap', (at) => this.#play('snap', { rate: 0.9 + Math.random() * 0.25 }, at));
+    on('pop', (at) => this.#play('pop', { rate: 0.9 + Math.random() * 0.2 }, at));
     on('tear', (at) => this.#play('tear', {}, at));
     on('dissolve', (at) => this.#play('dissolve', {}, at));
     on('splash', ({ x, y, speed, size }) => {

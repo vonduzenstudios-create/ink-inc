@@ -121,6 +121,26 @@ test('a shape holds one kind of ink', async () => {
   assert.ok(Math.abs(fill.lift.kg - (fill.area / 2) * helium.lift) < 0.5, `${fill.lift.kg}`);
 });
 
+test('gas can be pressed into a shape past full, which strains its outline, sooner for a pen than for a marker', async () => {
+  const physics = await worldWithFloor();
+  for (const [brush, tough] of [['pen', 1], ['marker', 1.5]]) {
+    const { fill } = createStroke(physics, shapeStroke(ellipse(5, 5, 1, 1)), dip('black', brush));
+    const helium = dip('helium', brush);
+    const { easy, most } = helium.overfill;
+    assert.deepEqual([easy, most], [INKS.helium.overfill.easy * tough, INKS.helium.overfill.most * tough]);
+    fill.pour(fill.area * easy, helium);
+    assert.ok(Math.abs(fill.share - easy) < 1e-6 && fill.strain < 1e-6, 'it does not mind that much');
+    assert.ok(Math.abs(fill.lift.kg - fill.area * easy * helium.lift) < 0.5, 'and lifts more');
+    fill.pour((fill.area * (most - easy)) / 2, helium);
+    assert.ok(Math.abs(fill.strain - 0.5) < 1e-6 && fill.takes(helium));
+    fill.pour(99, helium);
+    assert.ok(Math.abs(fill.share - most) < 1e-6 && fill.strain > 1 - 1e-6 && !fill.takes(helium));
+  }
+  const { fill } = createStroke(physics, shapeStroke(ellipse(5, 5, 1, 1)));
+  fill.pour(99, ink);
+  assert.deepEqual([fill.share, fill.strain], [1, 0], 'ink never goes past full');
+});
+
 test('a loop drawn around something is a cage', async () => {
   const physics = await worldWithFloor();
   const { RAPIER, world } = physics;

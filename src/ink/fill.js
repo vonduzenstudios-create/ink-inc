@@ -1,8 +1,12 @@
 import { areaMass, lineMass, pathLength } from './geometry.js';
+import { strainOf } from './inks.js';
 
 const FULL = 1e-6; // square metres of space that no longer count
 
-/** Ink poured into a closed shape. It always covers the whole inside evenly, and gets darker. */
+/** How many times its own room a shape can take of an ink. */
+const mostOf = ({ overfill }) => overfill?.most ?? 1;
+
+/** Ink poured into a closed shape. It always covers the whole inside evenly, and gets darker. Gas can be pressed in past full. */
 export class Fill {
   /** The ink inside, or null while it is empty. A shape holds only one kind. */
   ink = null;
@@ -20,12 +24,23 @@ export class Fill {
     this.area = Math.max(0, this.space.area - rimInside);
   }
 
-  /** How full it is, from 0 to 1. */
+  /** How full it is, from 0 to 1, and more with gas that was pressed in. */
   get share() {
-    return this.areaLeft > FULL ? this.poured / this.area : 1;
+    const isFull = Math.abs(this.area - this.poured) <= FULL;
+    return isFull || !this.area ? 1 : this.poured / this.area;
   }
 
-  /** Square metres of ink that still fit in. */
+  /** How close the gas inside is to bursting the outline, from 0 to 1. */
+  get strain() {
+    return this.ink ? strainOf(this.ink, this.share) : 0;
+  }
+
+  /** Square metres of an ink that can still be poured in. Gas bursts the outline once there is no more. */
+  roomFor(ink) {
+    return Math.max(0, this.area * mostOf(ink) - this.poured);
+  }
+
+  /** Square metres that are left until it is just full. */
   get areaLeft() {
     return Math.max(0, this.area - this.poured);
   }
@@ -33,7 +48,7 @@ export class Fill {
   /** True if some of this ink still fits in. */
   takes(ink) {
     if (this.holds && !ink.lift) return false;
-    return this.share < 1 && (!this.ink || this.ink.id === ink.id);
+    return this.roomFor(ink) > FULL && (!this.ink || this.ink.id === ink.id);
   }
 
   /** Move along with the outline. `to` maps an old place to the new one. */
@@ -45,7 +60,7 @@ export class Fill {
   /** Add this many square metres of an ink. */
   pour(area, ink) {
     this.ink ??= ink;
-    this.poured = Math.min(this.area, this.poured + area);
+    this.poured = Math.min(this.area * mostOf(ink), this.poured + area);
   }
 
   /** Area, centre and second moment of area of the ink inside, or null if there is none. */

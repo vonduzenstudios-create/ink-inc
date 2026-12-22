@@ -122,6 +122,8 @@ export const SOUNDS = {
   roll: { loop: true, peak: 0.4, make: () => blend([scratch(150, 0.9, 0.7, 62, 2.2), 1], [scratch(520, 0.8, 0.8, 63, 2.2), 0.3]) },
   scrape: { loop: true, peak: 0.24, make: () => scratch(900, 0.6, 0.6, 64, 2) },
   snap: { peak: 0.6, versions: 2, gap: 0.03, make: (v) => mix([shape(filter(noise(0.2, 65 + v), 'high', 900), pluck(0.0005, 0.016)), 1], [ring(0.2, [[640, 0.02, 0.7], [1330, 0.012, 0.5]]), 0.8], [shape(filter(noise(0.1, 68 + v), 'band', 2600), pluck(0.0005, 0.01)), 0.5, 0.035]) },
+  pop: { peak: 0.6, versions: 2, gap: 0.03, make: (v) => mix([shape(filter(noise(0.25, 180 + v), 'band', 1100, 0.5), pluck(0.0004, 0.03)), 1], [bubble(420, 90, 0.1), 0.8], [shape(filter(noise(0.4, 182 + v), 'high', 2600), pluck(0.01, 0.08)), 0.35, 0.02]) },
+  stretch: { bus: 'desk', peak: 0.16, versions: 3, gap: 0.16, make: (v) => shape(glide(0.14, (t) => 330 + v * 25 + 900 * t + 30 * Math.sin(t * 160), 0.3), swell(0.14, 0.4)) },
   tear: { peak: 0.36, gap: 0.05, make: () => mix([shape(filter(noise(0.36, 70), 'band', 1300, 0.7), (t) => (0.3 + 0.7 * Math.abs(Math.sin(t * 90 * (1 + t)))) * swell(0.36, 0.7)(t)), 1], [bubble(300, 760, 0.08), 1, 0.3]) },
   strain: { loop: true, peak: 0.09, make: () => scatter(22, 71, (random) => [shape(filter(noise(0.05, random() * 90), 'band', 700 + 700 * random(), 4), swell(0.05, 0.3)), 0.3 + 0.7 * random(), random() * 1.2]) },
   dissolve: { peak: 0.26, gap: 0.1, make: () => shape(filter(noise(0.8, 72), 'high', 3800), (t) => pluck(0.02, 0.22)(t) * (0.6 + 0.4 * Math.sin(t * 210))) },
