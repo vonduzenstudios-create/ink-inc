@@ -3,6 +3,7 @@ import { containsPoint, dist, distToSegment, resample } from '../ink/geometry.js
 export const CELL = 0.08; // metres; finer than the thinnest brush, so every line is watertight
 const FACET = 0.25; // metres between the places where water and air push on an outline
 const RETILT = 0.035; // radians of turning before the hollows are worked out again
+const LEANING = 0.7; // metres that the room above a hollow can be wider than its opening
 const MIN_HOLLOW = 14; // cells; smaller ones are only the jagged edge of a slanted line
 
 const OPEN = 0; // water and air get in from any side
@@ -21,7 +22,10 @@ const SEALED = 2; // closed off from the outside
 export class Silhouette {
   /** Pieces of outline to push on: { x, y, nx, ny, length, closed, owner, half }. Normals of closed ones point out. */
   facets = [];
-  /** Spaces that can hold water now: { cells, heights, spill, lip, water }. cells run from low to high. */
+  /**
+   * Spaces that can hold water now: { cells, heights, spill, lip, water, pouring }. cells run from
+   * low to high. pouring is how fast water comes in over the lip, in square metres per second.
+   */
   hollows = [];
   angle = NaN;
 
@@ -41,6 +45,7 @@ export class Silhouette {
     this.kind = new Uint8Array(count);
     this.owner = new Int32Array(count).fill(-1);
     this.hollowOf = new Int16Array(count).fill(-1);
+    this.aboveOf = new Int16Array(count); // number of the hollow that a cell is above, from 1
     for (const outline of outlines) {
       if (solid) this.#fillIn(outline);
       else this.#drawWalls(outline);
@@ -87,6 +92,15 @@ export class Silhouette {
     if (this.kind[cell] !== OPEN) return true;
     const hollow = this.hollows[this.hollowOf[cell]];
     return Boolean(hollow) && x * this.sin + y * this.cos > this.levelIn(hollow);
+  }
+
+  /** True if a point is right above a hollow that isn't full yet. Water there would fall in. */
+  isAbove(x, y) {
+    const across = x * this.cos - y * this.sin;
+    const height = x * this.sin + y * this.cos;
+    const over = this.aboveOf[Math.max(0, this.cellAt(x, y))] - 1;
+    if (over >= 0) return !isFull(this.hollows[over]);
+    return this.hollows.some((hollow) => height > hollow.spill - CELL && across > hollow.from && across < hollow.to && !isFull(hollow));
   }
 
   /** The area, centre and inertia of the water inside, in the object's frame. Null if there is none. */
@@ -284,7 +298,8 @@ export class Silhouette {
     const lips = new Int32Array(count);
     const reach = (cell, level, lip) => {
       spill[cell] = Math.max(level, height[cell]);
-      lips[cell] = height[cell] >= level ? cell : lip;
+      // Past the edge the way goes on level, so only a real step up is a new edge.
+      lips[cell] = height[cell] > height[lip] + CELL / 2 ? cell : lip;
       bins[Math.floor((spill[cell] - low) / step)].push(cell);
     };
     for (let c = 0; c < count; c++) {
@@ -302,6 +317,7 @@ export class Silhouette {
     }
 
     this.hollowOf.fill(-1);
+    this.aboveOf.fill(0);
     this.hollows = [];
     const held = (c) => kind[c] === OPEN && spill[c] - height[c] > CELL * 0.6;
     const seen = new Uint8Array(count);
@@ -326,7 +342,40 @@ export class Silhouette {
         lip: { x: this.xOf(lips[c]), y: this.yOf(lips[c]) },
         capacity: cells.length * CELL ** 2,
         water: 0,
+        pouring: 0,
+      });
+    }
+    this.hollows.forEach((hollow, i) => this.#findMouth(hollow, i, height));
+  }
+
+  /**
+   * Find the opening at the top of a hollow, from `from` to `to` across, and the cells above it.
+   * A wall that leans away, such as a mast, leaves more room above than the opening is wide.
+   */
+  #findMouth(hollow, i, height) {
+    const across = (cell) => this.xOf(cell) * this.cos - this.yOf(cell) * this.sin;
+    const top = hollow.cells.filter((cell) => height[cell] > hollow.spill - CELL * 1.5);
+    const places = top.map(across);
+    hollow.from = Math.min(...places) - CELL / 2;
+    hollow.to = Math.max(...places) + CELL / 2;
+    const lip = hollow.lip.x * this.cos - hollow.lip.y * this.sin;
+    const isRight = (hollow.isRight = lip > (hollow.from + hollow.to) / 2);
+    const low = isRight ? hollow.from - LEANING : hollow.from;
+    const high = isRight ? hollow.to : hollow.to + LEANING;
+    const queue = [...top];
+    hollow.above = [];
+    for (const cell of queue) {
+      this.#neighbours(cell, (next) => {
+        if (this.kind[next] !== OPEN || this.aboveOf[next] || this.hollowOf[next] >= 0) return;
+        const x = across(next);
+        if (height[next] < hollow.spill - CELL || x < low || x > high) return;
+        this.aboveOf[next] = i + 1;
+        hollow.above.push(next);
+        queue.push(next);
       });
     }
   }
 }
+
+/** Water can stand over a hollow only once that is full. */
+export const isFull = ({ water, capacity }) => water > capacity * 0.97;

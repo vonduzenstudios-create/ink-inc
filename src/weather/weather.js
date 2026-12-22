@@ -49,6 +49,7 @@ export class Weather {
   splashes = [];
 
   #afloat = new Set(); // handles of bodies that water or helium holds up
+  #isFresh = true; // until the first step after a start or a jump in a recording
   #shapes = new Map(); // key: { silhouette, object, sides }
 
   constructor({ water = [], winds = [], solids = [], bounds, ink }, gravity = 20) {
@@ -84,6 +85,7 @@ export class Weather {
     this.#shapes.clear();
     this.#afloat.clear();
     this.splashes = [];
+    this.#isFresh = true;
     for (const pool of this.pools) pool.reset();
     this.air?.reset();
     this.paint?.reset();
@@ -123,7 +125,11 @@ export class Weather {
       }
       this.#takeRoom(shape);
     }
-    for (const pool of this.pools) pool.settle();
+    for (const pool of this.pools) {
+      if (this.#isFresh) pool.makeRoom();
+      pool.settle();
+    }
+    this.#isFresh = false;
     for (const shape of this.#shapes.values()) this.#act(shape, dt);
     for (const pool of this.pools) {
       if (this.air) for (let i = 0; i < pool.count; i++) pool.wind[i] = this.air.at(pool.columnX(i), pool.level + 0.8).x;
@@ -151,7 +157,7 @@ export class Weather {
   isInside(x, y) {
     for (const { silhouette, object } of this.#shapes.values()) {
       const at = toLocal(object.pose, x, y);
-      if (silhouette.isDry(at.x, at.y)) return true;
+      if (silhouette.isDry(at.x, at.y) || silhouette.isAbove(at.x, at.y)) return true;
     }
     return false;
   }
@@ -274,12 +280,15 @@ export class Weather {
     const { silhouette, object: { pose } } = shape;
     let changed = false;
     for (const hollow of silhouette.hollows) {
+      hollow.pouring = 0;
       const lip = toWorld(pose, hollow.lip.x, hollow.lip.y);
       const over = pool.surfaceAt(lip.x) - (pose.y + hollow.spill);
       const room = hollow.capacity - hollow.water;
       if (over <= 0 || !pool.holds(lip.x, lip.y) || room <= 1e-6) continue;
       const wanted = Math.min(room, POUR_IN * over ** 1.5 * dt);
-      hollow.water += -pool.pour(lip.x, -wanted);
+      const got = -pool.pour(lip.x, -wanted);
+      hollow.water += got;
+      hollow.pouring = got / dt;
       changed = true;
     }
     if (changed) this.#tellCargo(shape);

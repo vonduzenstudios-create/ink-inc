@@ -274,8 +274,9 @@ export class Playback {
       const things = [...drawn, ...this.level.movers.filter(({ gone }) => !gone).map(levelScenery)];
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
-        this.weather.update(1 / FRAME_RATE, things);
-        if (this.water) this.weather.flow(1 / FRAME_RATE, things.map((thing) => this.#onItsWay(thing, i / count)));
+        const now = things.map((thing) => this.#onItsWay(thing, i / count));
+        this.weather.update(1 / FRAME_RATE, now);
+        if (this.water) this.weather.flow(1 / FRAME_RATE, now);
       }
       this.#poses = new Map(things.map(({ key, pose }) => [key, pose]));
     }
@@ -287,7 +288,7 @@ export class Playback {
     const { pose } = thing;
     const from = this.#poses.get(thing.key) ?? pose;
     const mix = (k) => from[k] + (pose[k] - from[k]) * share;
-    return { ...thing, pose: { x: mix('x'), y: mix('y'), angle: mix('angle') } };
+    return { ...thing, pose: { x: mix('x'), y: mix('y'), angle: from.angle + Math.atan2(Math.sin(pose.angle - from.angle), Math.cos(pose.angle - from.angle)) * share } };
   }
 
   #showPen(stop, progress) {

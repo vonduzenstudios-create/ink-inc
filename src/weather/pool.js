@@ -159,6 +159,14 @@ export class Pool {
     }
   }
 
+  /** Let the water lie flat around what is in it from the start, as if it had been there for long. */
+  makeRoom() {
+    const { volume } = this;
+    this.#smoothTaken();
+    this.depth.forEach((depth, i) => (this.depth[i] = Math.max(0, depth - this.filled[i])));
+    this.setVolume(volume);
+  }
+
   /**
    * Take in where objects are now. Objects must be pushed by a surface that already allows for
    * them: with an answer that comes a step late, they would pump up the waves they float on.
