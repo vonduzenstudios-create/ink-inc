@@ -1,0 +1,211 @@
+import { BODY, MOVE } from './tuning.js';
+
+/**
+ * Poses, as plain numbers. The figure faces +x with its feet at the origin.
+ * Feet are ankle positions, hands are absolute too. Angles are in radians:
+ * lean tips the torso forward, a foot angle above zero lifts the toes.
+ */
+
+export const BONES = { thigh: 0.42, shin: 0.42, torso: 0.5, upperArm: 0.3, foreArm: 0.3, foot: 0.13, head: 0.17 };
+export const ANKLE = 0.05;
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (t) => Math.min(Math.max(t, 0), 1);
+export const smooth = (t) => {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+};
+
+export function mix(a, b, t) {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const out = {};
+  for (const key in a) out[key] = lerp(a[key], b[key], t);
+  return out;
+}
+
+/** Where the shoulders end up for a given hip and lean. */
+export function shoulder(pose) {
+  const reach = BONES.torso * 0.9;
+  return {
+    x: pose.hipX + Math.sin(pose.lean + pose.bend * 0.5) * reach,
+    y: pose.hipY + Math.cos(pose.lean + pose.bend * 0.5) * reach,
+  };
+}
+
+function build({ hipX = 0, hipY = 0.8, lean = 0, bend = 0, nod = 0, near, far, nearArm, farArm }) {
+  const pose = {
+    hipX, hipY, lean, bend, nod,
+    nearFootX: near[0], nearFootY: near[1], nearFootA: near[2] ?? 0,
+    farFootX: far[0], farFootY: far[1], farFootA: far[2] ?? 0,
+  };
+  const s = shoulder(pose);
+  // An arm is either { swing, elbow } angles or an { x, y } hand position.
+  const hand = (arm) => {
+    if ('x' in arm) return arm;
+    const fore = arm.swing + arm.elbow;
+    return {
+      x: s.x + Math.sin(arm.swing) * BONES.upperArm + Math.sin(fore) * BONES.foreArm,
+      y: s.y - Math.cos(arm.swing) * BONES.upperArm - Math.cos(fore) * BONES.foreArm,
+    };
+  };
+  const n = hand(nearArm);
+  const f = hand(farArm);
+  return { ...pose, nearHandX: n.x, nearHandY: n.y, farHandX: f.x, farHandY: f.y };
+}
+
+export function idle(time, sinceStill) {
+  const breath = Math.sin(time * 2.1);
+  // After a while, wait impatiently: a few foot taps every so often.
+  const cycle = (sinceStill - 4) % 5;
+  const tapping = sinceStill > 4 && cycle < 1.6 ? smooth(Math.min(cycle, 1.6 - cycle) * 6) : 0;
+  const tap = tapping * Math.max(0, Math.sin(cycle * 15));
+  return build({
+    hipX: -0.01 - tapping * 0.03,
+    hipY: 0.855 + breath * 0.006,
+    lean: 0.03 + breath * 0.012 - tapping * 0.04,
+    bend: 0.06 + breath * 0.02,
+    nod: 0.04 - breath * 0.02 + tapping * 0.12,
+    near: [0.13, ANKLE, tap * 0.55],
+    far: [-0.12, ANKLE],
+    nearArm: { swing: -0.12 - breath * 0.03, elbow: 0.3 + tapping * 1.1 },
+    farArm: { swing: 0.14 + breath * 0.03, elbow: 0.35 },
+  });
+}
+
+/** Length of a full left-right cycle, chosen so planted feet never slide. */
+export function strideLength(speed) {
+  const { length, planted } = gait(speed);
+  return length / planted;
+}
+
+function gait(speed) {
+  const pace = clamp01(speed / MOVE.runSpeed);
+  return { pace, length: lerp(0.4, 0.86, pace), planted: lerp(0.62, 0.36, pace) };
+}
+
+function runLeg(phase, { pace, length, planted }) {
+  const p = phase - Math.floor(phase);
+  if (p < planted) {
+    const k = p / planted;
+    const push = Math.max(0, (k - 0.6) / 0.4) ** 2;
+    const strike = Math.max(0, 1 - k / 0.18);
+    return [length * (0.46 - k), ANKLE + push * 0.1, strike * 0.35 - push * 0.9];
+  }
+  const k = (p - planted) / (1 - planted);
+  const x = length * lerp(-0.54, 0.46, smooth(k * 0.94 + 0.03));
+  // The heel kicks up behind, then the knee drives through.
+  const lift = Math.sin(Math.PI * k ** 0.72) * lerp(0.1, 0.46, pace);
+  return [x - Math.sin(Math.PI * k) * 0.1 * pace, ANKLE + lerp(0.1, 0, smooth(k)) + lift, lerp(-0.9 - pace * 0.5, 0.35, smooth(k * 1.15))];
+}
+
+export function run(phase, speed) {
+  const g = gait(speed);
+  const { pace, planted } = g;
+  const swing = Math.cos(phase * Math.PI * 2);
+  const bob = Math.cos((phase - planted / 2) * Math.PI * 4);
+  const reach = lerp(0.3, 1.05, pace);
+  const elbow = lerp(0.35, 1.5, pace);
+  return build({
+    hipX: -0.02,
+    hipY: lerp(0.78, 0.755, pace) - bob * lerp(0.012, 0.05, pace),
+    lean: lerp(0.05, 0.27, pace) + bob * 0.03 * pace,
+    bend: 0.08 + 0.08 * pace,
+    nod: -0.12 * pace - bob * 0.05 * pace,
+    near: runLeg(phase, g),
+    far: runLeg(phase + 0.5, g),
+    nearArm: { swing: -swing * reach - 0.1, elbow: elbow - swing * 0.35 * pace },
+    farArm: { swing: swing * reach - 0.1, elbow: elbow + swing * 0.35 * pace },
+  });
+}
+
+/** Changing direction at speed: planted low, leaning into the new way. */
+export function skid(amount) {
+  return build({
+    hipX: 0.06,
+    hipY: 0.66,
+    lean: 0.42 * amount,
+    bend: 0.2,
+    nod: -0.2,
+    near: [0.3, ANKLE + 0.05, 0.1],
+    far: [-0.42, ANKLE, 0.25],
+    nearArm: { swing: 0.9, elbow: 0.8 },
+    farArm: { swing: -1.3, elbow: 0.5 },
+  });
+}
+
+/** `rise` runs from 1 at take-off through 0 at the top to -1 at full fall. */
+export function airborne(rise, time, wallKick) {
+  const flutter = Math.sin(time * 21) * clamp01(-rise) * 0.16;
+  const up = build({
+    hipY: 0.84, lean: 0.12, bend: -0.08, nod: -0.22,
+    near: [0.2, 0.42, -0.25], far: [-0.2 - wallKick * 0.2, 0.05 + wallKick * 0.16, -1.1],
+    nearArm: { swing: -0.9, elbow: 0.6 }, farArm: { swing: 2.3, elbow: 0.4 },
+  });
+  const top = build({
+    hipY: 0.84, lean: 0.2, bend: 0.18, nod: 0.02,
+    near: [0.24, 0.42, -0.1], far: [-0.16, 0.3, -0.7],
+    nearArm: { swing: -1.2, elbow: 0.7 }, farArm: { swing: 1.4, elbow: 0.7 },
+  });
+  const down = build({
+    hipY: 0.84, lean: 0.04, bend: 0.12, nod: 0.2,
+    near: [0.2, 0.17, 0.2], far: [-0.2, 0.26, -0.35],
+    nearArm: { swing: -2.1 + flutter, elbow: -0.35 }, farArm: { swing: 2.2 - flutter, elbow: 0.4 },
+  });
+  return rise > 0 ? mix(top, up, smooth(rise * 1.3)) : mix(top, down, smooth(-rise * 1.6));
+}
+
+export function wallSlide(time, speed) {
+  const wall = BODY.halfWidth;
+  const shake = Math.sin(time * 38) * 0.008 * Math.min(speed / 3, 1.5);
+  return build({
+    hipX: -0.17, hipY: 0.74 + shake, lean: 0.12, bend: -0.2, nod: -0.12,
+    near: [wall - 0.07, 0.26 + shake, 1.3], far: [wall - 0.09, -0.04 - shake, 1.1],
+    nearArm: { x: wall - 0.03, y: 1.42 - shake }, farArm: { swing: -1.0 + shake * 6, elbow: 0.7 },
+  });
+}
+
+/** `ledge` is the ledge corner in figure space, `sway` a pendulum angle. */
+export function hang(ledge, sway, time) {
+  const idleSway = Math.sin(time * 1.7) * 0.03;
+  const a = sway + idleSway;
+  return build({
+    hipX: -0.1 - Math.sin(a) * 0.4, hipY: 0.79, lean: a * 0.8 + 0.04, bend: 0.05, nod: -0.3,
+    near: [0.02 - Math.sin(a) * 0.7, 0.08 + Math.abs(a) * 0.1, -0.5],
+    far: [-0.17 - Math.sin(a * 1.15) * 0.8, 0.0 + Math.abs(a) * 0.12, -0.9],
+    nearArm: { x: ledge.x + 0.05, y: ledge.y + 0.03 }, farArm: { x: ledge.x + 0.1, y: ledge.y + 0.03 },
+  });
+}
+
+export function climb(t, ledge) {
+  const tuck = Math.sin(Math.PI * clamp01(t / 0.9));
+  const step = smooth((t - 0.3) / 0.35);
+  const follow = smooth((t - 0.62) / 0.33);
+  const release = smooth((t - 0.66) / 0.3);
+  const body = { hipX: -0.04 + tuck * 0.06, hipY: 0.79 - tuck * 0.16, lean: 0.75 * tuck, bend: 0.25 * tuck, nod: -0.3 * tuck };
+  const held = {
+    near: [lerp(0.08, ledge.x + 0.22, step), lerp(0.2 + tuck * 0.2, ledge.y + ANKLE, step), -0.5 * (1 - step)],
+    far: [lerp(-0.1, -0.12, follow), lerp(0.05, ANKLE, follow) + Math.sin(Math.PI * follow) * 0.22, -1 * (1 - follow)],
+  };
+  const gripping = build({
+    ...body, ...held,
+    nearArm: { x: ledge.x + 0.05, y: ledge.y + 0.03 }, farArm: { x: ledge.x + 0.12, y: ledge.y + 0.03 },
+  });
+  const free = build({
+    ...body, near: [0.13, ANKLE], far: held.far,
+    nearArm: { swing: -0.3, elbow: 0.4 }, farArm: { swing: 0.3, elbow: 0.5 },
+  });
+  return mix(gripping, free, release);
+}
+
+/** Leaning on something heavy. The legs come from the walk cycle. */
+export function push(phase, speed, strain) {
+  const walk = run(phase, Math.max(speed, 0.5) * 0.7);
+  const lean = lerp(0.16, 0.5, strain);
+  return build({
+    hipX: -0.3 * strain - 0.04, hipY: 0.76 - 0.07 * strain, lean, bend: 0.05, nod: 0.12 * strain,
+    near: [walk.nearFootX - 0.42 * strain, walk.nearFootY, walk.nearFootA],
+    far: [walk.farFootX - 0.42 * strain, walk.farFootY, walk.farFootA],
+    nearArm: { x: BODY.halfWidth + 0.02, y: 1.12 }, farArm: { x: BODY.halfWidth + 0.02, y: 0.98 },
+  });
+}
