@@ -10,7 +10,7 @@ const box = (x, y, w, h) => [
 /**
  * A test area, not one of the real levels. Metres; outlines run counter-clockwise.
  * Left to right: 3 m ledge, wall-jump shaft, open floor, 30° slope, wide gap with a
- * pillar, and a long hill to roll things down.
+ * pillar, a long hill to roll things down, and a windy pond.
  */
 export const playground = {
   id: 'playground',
@@ -18,16 +18,20 @@ export const playground = {
   hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
   ink: { black: 40 },
-  bounds: { left: -16, right: 58, bottom: -8, top: 16 },
+  bounds: { left: -16, right: 104, bottom: -8, top: 16 },
   solids: [
     {
       color: GRASS,
       points: [
         { x: -20, y: -12 },
-        { x: 62, y: -12 },
-        { x: 62, y: 20 },
-        { x: 57, y: 20 },
-        { x: 57, y: -2 },
+        { x: 108, y: -12 },
+        { x: 108, y: 20 },
+        { x: 103, y: 20 },
+        { x: 103, y: -2 },
+        { x: 97, y: -2 },
+        { x: 93, y: -6 },
+        { x: 64, y: -6.5 },
+        { x: 58, y: -2 },
         { x: 48, y: -2 },
         { x: 30, y: 3 },
         { x: 24, y: 3 },
@@ -52,6 +56,9 @@ export const playground = {
     { x: 4.4, y: 1.5, size: 1, color: WOOD },
     { x: 27, y: 3.6, size: 1.2, color: WOOD },
   ],
+  // A windy pond past the hill, to float and sail things on.
+  water: [{ x: 58, y: -2.5, w: 38.5, current: -0.5 }],
+  winds: [{ x: 56, y: -2.5, w: 42, h: 11, vx: 11, gust: 0.25, shelter: 0.5 }],
   clouds: [
     { x: -9, y: 10.5, scale: 1.1 },
     { x: 3, y: 9, scale: 1.4 },
@@ -59,5 +66,7 @@ export const playground = {
     { x: 27, y: 9.5, scale: 1.5 },
     { x: 41, y: 8, scale: 1.2 },
     { x: 52, y: 11, scale: 1 },
+    { x: 68, y: 10, scale: 1.3 },
+    { x: 84, y: 11.5, scale: 1.1 },
   ].map((c) => ({ ...c, color: CLOUD })),
 };

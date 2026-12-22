@@ -40,7 +40,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     art.position.z = 1;
     root.add(art);
     physics.track(body, art);
-    movable.push({ body, home: { x, y } });
+    const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
+    movable.push({ body, outline, art, home: { x, y } });
   }
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
@@ -65,6 +66,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
+    /** Everything that water and wind can push, with its outline around the body. */
+    movable: [...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank }))],
     /** Put everything that can move back where it started. */
     reset() {
       for (const { body, home } of movable) physics.place(body, home);

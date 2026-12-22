@@ -5,12 +5,16 @@ import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
 import { Visuals } from '../visuals/index.js';
+import { drawnThing, levelThing } from '../weather/things.js';
+import { Weather } from '../weather/weather.js';
+import { WeatherArt } from '../weather/weatherArt.js';
 import { gradeFor } from './grade.js';
 import { Header } from './header.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
 
 const HURT_SECONDS = 0.45;
+const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
 const FALL_ROOM = 3; // how far below the level the player can fall
 
 /** Runs one level at a time: loading, falling and thorns, reaching the exit, and grading. */
@@ -48,9 +52,12 @@ export class Game {
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
     const { bounds, ink, spawn } = this.level;
+    this.weather = data.water || data.winds ? new Weather(data, -world.gravity.y) : null;
+    this.weatherArt = data.water || data.winds || data.rain ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
     this.player = new Player({
       RAPIER, world, scene, spawn, bottom: -Infinity,
+      isAfloat: (body) => this.weather?.isAfloat(body) ?? false,
       input: { read: () => this.#readInput(), dispose: () => this.input.dispose() },
     });
     this.drawing = new Drawing({
@@ -68,6 +75,8 @@ export class Game {
     this.level.reset();
     this.player.reset();
     this.drawing.reset();
+    this.weather?.reset();
+    this.weatherArt?.reset();
     this.visuals.reset();
     this.#start();
   }
@@ -88,6 +97,7 @@ export class Game {
       if (this.hurtTime <= 0) this.#comeBack();
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
+    this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movable.map(levelThing)]);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
     const { stains } = this.level;
@@ -100,6 +110,7 @@ export class Game {
     this.physics.render(alpha);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
+    this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.visuals.render(alpha, realDt);
     const { exit } = this.level;
     exit?.update(realDt, this.player.position);
@@ -126,7 +137,10 @@ export class Game {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
     const rim = this.drawing.rimAround(this.player.body.translation());
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
+    if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
+      this.weather.splashAt(feet.x, Math.max(3, -this.player.motor.velocity.y));
+      this.#hurt();
+    } else if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
 
@@ -187,6 +201,7 @@ export class Game {
     if (!this.level) return;
     this.drawing.dispose();
     this.player.dispose();
+    this.weatherArt?.dispose();
     this.level.dispose();
     this.physics.dispose();
   }
