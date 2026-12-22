@@ -33,7 +33,10 @@ export class InkBody {
       art.setShape({ points, closed: part.closed }, { local: true });
       art.group.position.z = 0;
       this.group.add(art.group);
-      const stages = [{ blots: part.blots }, ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ blots: stop.pour.blots, stop }))];
+      const stages = [
+        { blots: part.blots, ink: inkOf({ ...part, ink: part.fill }) },
+        ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ blots: stop.pour.blots, ink: inkOf({ ...part, ink: stop.pour.ink }), stop })),
+      ];
       const reach = part.closed ? Math.max(...points.map((p) => dist(p, points[0]))) : 0;
       return { art, points, closed: part.closed, stages, reach, bends: saved.bends[i], shown: '', filled: '' };
     });
@@ -123,10 +126,12 @@ function along(values, axis, t) {
 
 function fillTo(part, progressOf) {
   let blots = [];
+  let ink = null;
   for (const stage of part.stages) {
     const progress = stage.stop ? progressOf(stage.stop) : 1;
     if (progress <= 0) break;
     const before = blots;
+    ink = stage.ink;
     blots = Array.from({ length: stage.blots.length / 3 }, (_, i) => {
       const [x, y, r] = stage.blots.slice(i * 3, i * 3 + 3).map((v) => v / 100);
       if (progress === 1) return { x, y, r };
@@ -139,7 +144,7 @@ function fillTo(part, progressOf) {
   if (key === part.filled) return;
   part.filled = key;
   const empty = Array.from({ length: 8 }, () => ({ x: 0, y: 0, r: 0 }));
-  part.art.showFill({ blots: empty.map((none, i) => blots[i] ?? none) });
+  part.art.showFill({ ink, blots: empty.map((none, i) => blots[i] ?? none) });
 }
 
 /** A line while the pen draws it, and until it becomes part of a drawing. */

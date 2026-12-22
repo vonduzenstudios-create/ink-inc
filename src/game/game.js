@@ -69,7 +69,7 @@ export class Game {
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
     const { bounds, ink, spawn } = this.level;
-    this.weather = data.water || data.winds ? new Weather(data, -world.gravity.y) : null;
+    this.weather = data.water || data.winds || data.ink.helium ? new Weather(data, -world.gravity.y) : null;
     this.weatherArt = data.water || data.winds || data.rain ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
     this.player = new Player({

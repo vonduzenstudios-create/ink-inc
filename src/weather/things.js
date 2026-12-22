@@ -1,4 +1,5 @@
 import { dist } from '../ink/geometry.js';
+import { moveBy } from '../ink/bend.js';
 import { pieceCount } from '../ink/parts.js';
 import { updateMass } from '../ink/stroke.js';
 
@@ -33,6 +34,12 @@ export function drawnThing(stroke) {
     pose: poseOf(body),
     body,
     art: stroke.group,
+    lifts: parts.flatMap((part) => {
+      const lift = part.fill?.lift;
+      if (!lift) return [];
+      const centre = bend ? moveBy(bend.poseOf(part), lift.centre) : lift.centre;
+      return { ...lift, centre, owner: bend?.blockOf(part, 0) ?? 0 };
+    }),
     onCargo(cargo) {
       stroke.cargo = cargo && { area: cargo.area * cargo.density, centre: cargo.centre, inertia: cargo.inertia * cargo.density };
       updateMass(stroke);

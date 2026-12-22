@@ -7,7 +7,7 @@ import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
 import { InkHud } from './hud.js';
-import { BRUSHES, dip, PENCIL } from './inks.js';
+import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
 import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
@@ -77,6 +77,10 @@ export class Drawing {
     this.#selected = this.#ink.id;
     this.hud = new InkHud(this.reserves, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
     this.joinRing = this.#makeJoinRing();
+    this.liftLabel = document.createElement('div');
+    this.liftLabel.className = 'ink-cost ink-lift';
+    this.liftLabel.hidden = true;
+    document.body.append(this.liftLabel);
     this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
     this.#reportTool();
@@ -84,7 +88,13 @@ export class Drawing {
 
   #reportTool() {
     const pencil = this.#selected === 'pencil';
-    this.onSelect({ tool: pencil ? 'pencil' : 'pen', width: pencil ? SKETCH_WIDTH : this.#ink.width });
+    const tool = this.#fillsOnly ? this.#selected : pencil ? 'pencil' : 'pen';
+    this.onSelect({ tool, width: pencil ? SKETCH_WIDTH : this.#ink.width });
+  }
+
+  /** True if the ink in hand can only fill shapes, not draw lines. */
+  get #fillsOnly() {
+    return Boolean(INKS[this.#selected]?.fillOnly);
   }
 
   /** True while the mouse button is held to draw, fill or ink something. */
@@ -94,7 +104,8 @@ export class Drawing {
 
   select(id) {
     if (this.drawing) return;
-    if (id in this.reserves.capacity) this.#dip(id, this.#ink.brush);
+    // The pen's ink stays on the brush, because sketches are priced in it.
+    if (id in this.reserves.capacity) INKS[id].fillOnly || this.#dip(id, this.#ink.brush);
     else if (id !== 'pencil') return;
     this.#selected = id;
     this.#reportTool();
@@ -168,6 +179,7 @@ export class Drawing {
     this.reset();
     this.#listeners.abort();
     this.joinRing.removeFromParent();
+    this.liftLabel.remove();
     this.hud.dispose();
   }
 
@@ -189,6 +201,7 @@ export class Drawing {
     if (this.#line?.changed) this.#redraw(this.#line);
     this.#showRing();
     this.#showCosts();
+    this.#showLift();
     for (const { parts, bend, flexing, wasFlexing } of this.strokes) {
       for (const part of parts) {
         if (part.wet) part.wet = part.art.dry(realDt);
@@ -242,6 +255,10 @@ export class Drawing {
   }
 
   #begin(at) {
+    if (this.#fillsOnly) {
+      this.hud.refuse(this.#selected);
+      return;
+    }
     const pencil = this.#selected === 'pencil';
     const ink = this.#ink;
     if (!pencil && this.reserves.left[ink.id] <= 0) return;
@@ -397,7 +414,7 @@ export class Drawing {
   #showRing() {
     let at = null;
     if (this.#line?.joins) [at] = this.#path(this.#line);
-    else if (!this.drawing && this.enabled && this.#hover) {
+    else if (!this.drawing && this.enabled && this.#hover && !this.#fillsOnly) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
       const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
       at = sketch ? sketch.path.at(-1) : this.#anchorAt(cursor)?.at;
@@ -416,6 +433,19 @@ export class Drawing {
     if (sketch?.raw) sketch.updateLabel(this.#view, this.reserves.left[ink.id], points.at(-1));
   }
 
+  /** While helium goes in, tell how much more the drawing could carry, or how much too heavy it is. */
+  #showLift() {
+    const { stroke, ink } = this.#pouring ?? {};
+    this.liftLabel.hidden = !ink?.lift;
+    if (!ink?.lift) return;
+    const lift = stroke.parts.reduce((sum, { fill }) => sum + (fill?.lift?.kg ?? 0), 0);
+    const spare = Math.round(lift - weightOf(stroke) - (stroke.cargo?.area ?? 0));
+    this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
+    this.liftLabel.classList.toggle('rises', spare > 0);
+    const { x, y } = this.#cursor;
+    this.liftLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
+  }
+
   /** Handle a press on a sketch, or inside a closed shape with room for ink. False if neither. */
   #press(at) {
     if (this.#selected === 'pencil') return false;
@@ -431,10 +461,11 @@ export class Drawing {
   #fillableAt(at) {
     for (const stroke of this.strokes) {
       for (const part of stroke.parts) {
-        if (!part.fill || part.fill.share >= 1 || this.reserves.left[part.ink.id] <= 0) continue;
+        const ink = this.#fillsOnly ? dip(this.#selected, part.ink.brush) : part.ink;
+        if (!part.fill?.takes(ink) || this.reserves.left[ink.id] <= 0) continue;
         const onBody = toLocal(stroke.body, at);
         const local = stroke.bend ? moveBack(stroke.bend.poseOf(part), onBody) : onBody;
-        if (containsPoint(part.points, local)) return { stroke, part, local };
+        if (containsPoint(part.points, local)) return { stroke, part, ink, local };
       }
     }
     return null;
@@ -456,7 +487,7 @@ export class Drawing {
       this.#beginInking([sketch]);
       return;
     }
-    inside.part.fill.pourAt(inside.local);
+    inside.part.fill.pourAt(inside.local, inside.ink);
     this.#pouring = inside;
   }
 
@@ -564,8 +595,8 @@ export class Drawing {
   }
 
   #pour(area) {
-    const { stroke, part } = this.#pouring;
-    const { fill, ink, art } = part;
+    const { stroke, part, ink } = this.#pouring;
+    const { fill, art } = part;
     const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(ink));
     fill.pour(poured);
     this.reserves.spendOnFill(ink, poured);
@@ -579,7 +610,7 @@ export class Drawing {
     if (this.#inking?.all) return;
     if (this.#pouring || this.#pressed || this.#inking) {
       if (this.#inking) this.#stopInking();
-      if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.part.ink });
+      if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink });
       this.#pouring = null;
       this.#pressed = null;
       this.#loop.targetTimeScale = 1;

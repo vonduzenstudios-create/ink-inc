@@ -34,6 +34,7 @@ function inkUsed({ lines, pours }, level) {
     spent[stroke.ink] += stroke.spent;
   }
   for (const { ink, brush, points, spent } of lines) {
+    demand(!INKS[ink].fillOnly, 'a line of an ink that only fills');
     const cost = INKS[ink].cost * BRUSHES[brush].cost;
     const least = ((lengthOf(points) * cost) / METRES_PER_UNIT) * 1000;
     demand(least <= spent * SLACK + 20, `a line that takes ${least} for ${spent}`);

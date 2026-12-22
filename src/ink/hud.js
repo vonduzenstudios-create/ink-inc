@@ -8,8 +8,11 @@ const ICONS = {
     outline: 'M17 14v6C9 23 5 28 5 35v15q0 6 6 6h26q6 0 6-6V35c0-7-4-12-12-15v-6',
     level: '#141416',
   },
+  balloon: { outline: 'M21 50C12 43 5 35 5 26a19 19 0 0 1 38 0c0 9-7 17-16 24', cap: 'M24 50l-5 7h10z' },
   pencil: { outline: 'M14 14v28l10 14 10-14V14', level: '#f0b93a' },
 };
+
+const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 /** One ink bottle per reserve, a pencil and the brushes, in the corner of the screen. */
 export class InkHud {
@@ -23,16 +26,16 @@ export class InkHud {
       const el = document.createElement('button');
       el.type = 'button';
       el.title = tool.name;
-      el.style.setProperty('--core', `#${tool.core.toString(16).padStart(6, '0')}`);
+      el.style.setProperty('--core', hex(tool.core));
       el.innerHTML = `
         <svg viewBox="0 0 48 60" aria-hidden="true">
           <clipPath id="ink-${id}"><path d="${icon.outline}z"/></clipPath>
           <g clip-path="url(#ink-${id})">
             <rect width="48" height="60" fill="#fff"/>
-            <g class="level"><rect y="16" width="48" height="60" fill="${icon.level}"/><path class="line" d="M0 19.5H48"/></g>
+            <g class="level"><rect y="16" width="48" height="60" fill="${icon.level ?? hex(tool.line)}"/><path class="line" d="M0 19.5H48"/></g>
           </g>
           <path class="glass" d="${icon.outline}"/>
-          <rect class="cap" x="14" y="4" width="20" height="10" rx="3"/>
+          ${icon.cap ? `<path class="cap" d="${icon.cap}"/>` : '<rect class="cap" x="14" y="4" width="20" height="10" rx="3"/>'}
         </svg>
         <span>${id === 'pencil' ? 'free' : ''}</span><kbd>${i + 1}</kbd>`;
       // Keep keyboard focus on the game.
@@ -88,11 +91,14 @@ export class InkHud {
     this.veil.remove();
   }
 
+  /** Shake a bottle, because its ink can't be used like that. */
+  refuse(id) {
+    shake(this.bottles.find((bottle) => bottle.id === id).el);
+  }
+
   /** Shake the button, because there isn't enough ink for every sketch. */
   refuseInkAll() {
-    this.inkAll.classList.remove('refused');
-    void this.inkAll.offsetWidth; // restarts the animation
-    this.inkAll.classList.add('refused');
+    shake(this.inkAll);
   }
 
   /** `sketched` is what inking every sketch would cost: { cost, enough }, or null without sketches. */
@@ -115,4 +121,10 @@ export class InkHud {
       el.classList.toggle('low', share < 0.2);
     }
   }
+}
+
+function shake(el) {
+  el.classList.remove('refused');
+  void el.offsetWidth; // restarts the animation
+  el.classList.add('refused');
 }

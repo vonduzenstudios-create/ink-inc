@@ -18,6 +18,10 @@ export const BRUSHES = {
  * Every kind of ink. Add an entry here and give levels a reserve for it.
  * density is in kg per square metre of drawn area; cost multiplies the ink used per metre,
  * and fillCost is the units used to fill a square one unit wide.
+ *
+ * An ink with fillOnly can't draw lines. It is poured into closed shapes drawn with another ink.
+ * lift is how many kg each filled square metre holds up. One unit of helium holds up 43 kg, and
+ * the player weighs 60, so a level's helium decides how much can ever fly there.
  */
 export const INKS = {
   black: {
@@ -25,6 +29,19 @@ export const INKS = {
     line: 0x141416,
     core: 0x8c93a6,
     density: 42,
+    friction: 0.8,
+    restitution: 0.1,
+    cost: 1,
+    fillCost: 2,
+  },
+  helium: {
+    name: 'Helium: hold inside a closed shape to fill it, and it floats up',
+    icon: 'balloon',
+    fillOnly: true,
+    line: 0xffa3c4,
+    core: 0xff6fa3,
+    density: 0.5,
+    lift: 30,
     friction: 0.8,
     restitution: 0.1,
     cost: 1,
