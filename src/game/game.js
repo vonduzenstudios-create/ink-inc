@@ -1,4 +1,5 @@
 import { buildLevel } from '../core/level.js';
+import { FIXED_DT } from '../core/loop.js';
 import { createPhysics } from '../core/physics.js';
 import { Drawing } from '../ink/drawing.js';
 import { PlayerInput } from '../player/input.js';
@@ -9,7 +10,7 @@ import { decode, encode } from '../replay/format.js';
 import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
-import { capacityOf } from '../scores/rules.js';
+import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
 import { Visuals } from '../visuals/index.js';
 import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
@@ -127,6 +128,7 @@ export class Game {
       this.onStopWatching = onClose;
       this.report.hide();
       this.header.show(this.index);
+      this.header.showTime(null);
       playback.open();
     });
   }
@@ -152,6 +154,7 @@ export class Game {
       if (this.hurtTime <= 0) this.#comeBack();
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
+    this.#tick();
     this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)]);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
@@ -192,9 +195,24 @@ export class Game {
     this.player.figure.mesh.visible = true;
     this.report.hide();
     this.scores?.leave();
+    this.clock = 0;
+    this.hasBegun = false;
     this.header.show(this.index);
+    this.header.showTime(0);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
+  }
+
+  /**
+   * The clock starts with the first move or ink, so looking at the level and planning in pencil
+   * are free. It counts steps, so it nearly stands still while the player draws.
+   */
+  #tick() {
+    if (this.state !== 'play' && this.state !== 'hurt') return;
+    this.hasBegun ||= this.drawing.reserves.share < 1;
+    if (!this.hasBegun) return;
+    this.clock++;
+    this.header.showTime(this.clock * FIXED_DT);
   }
 
   #check() {
@@ -229,7 +247,7 @@ export class Game {
     this.state = 'leaving';
     this.drawing.enabled = false;
     this.share = this.drawing.reserves.share;
-    this.recorder.markExit(this.share);
+    this.recorder.markExit(this.share, this.clock);
   }
 
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
@@ -243,18 +261,24 @@ export class Game {
     this.replay = run ? encode(run).catch(() => null) : Promise.resolve(null);
     const level = this.levels[this.index];
     const { id } = level;
-    const isRecord = this.progress.record(id, this.share);
+    // Counted like the server does. A run that is too long to save never gets there.
+    const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
+    const result = { used, seconds: this.clock * FIXED_DT };
+    const score = scoreOf(result, level);
+    const isRecord = this.progress.record(id, score.total);
     this.header.show(this.index);
     this.report.show({
-      ...gradeFor(this.share),
-      share: this.share,
+      ...gradeFor(score.total),
+      score,
+      share: shareLeft(used, level),
+      seconds: result.seconds,
       best: this.progress.best(id),
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
     });
     this.scores?.finish(this.report.part('scores'), {
       level,
-      used: Math.round((1 - this.share) * capacityOf(level) * 1000),
+      ...result,
       replay: this.replay,
     });
   }
@@ -262,7 +286,10 @@ export class Game {
   /** The real controls, until the player reaches the exit and walks in by themselves. */
   #readInput() {
     const input = this.input.read();
-    if (this.state === 'play') return input;
+    if (this.state === 'play') {
+      this.hasBegun ||= Boolean(input.x || input.up || input.down || input.jumpPressed);
+      return input;
+    }
     const off = this.state === 'leaving' ? this.level.exit.x - this.player.body.translation().x : 0;
     return {
       x: Math.abs(off) < 0.08 ? 0 : Math.sign(off),

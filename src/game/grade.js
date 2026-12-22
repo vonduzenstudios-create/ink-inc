@@ -1,13 +1,9 @@
-/** Grades by the least share of ink left, best first. */
+/** Grades by the least points, best first. A level gives up to 1000 for ink and 500 for time. */
 export const GRADES = [
-  { grade: 'S', from: 0.7, note: 'Outstanding!' },
-  { grade: 'A', from: 0.5, note: 'Very neat work.' },
-  { grade: 'B', from: 0.3, note: 'Good. Try using less ink.' },
+  { grade: 'S', from: 1000, note: 'Outstanding!' },
+  { grade: 'A', from: 700, note: 'Very neat work.' },
+  { grade: 'B', from: 400, note: 'Good. Try less ink or more speed.' },
   { grade: 'C', from: 0, note: 'Messy, but it works.' },
 ];
 
-export function gradeFor(share) {
-  // Rounded like the percentage on screen, so 70% is always an S.
-  const rounded = Math.round(share * 100) / 100;
-  return GRADES.find(({ from }) => rounded >= from);
-}
+export const gradeFor = (points) => GRADES.find(({ from }) => points >= from);

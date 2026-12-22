@@ -19,6 +19,10 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. It is in the test area, `?playground`.
 
+## Scores
+
+A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock starts with the first move or ink, and runs on game time, so it nearly stands still while the player draws. Pencil sketches made before that are free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
+
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
@@ -34,13 +38,13 @@ Pick the balloon and hold inside a closed shape to fill it with helium. The shap
 
 ## Top 100 boards
 
-Each level has a board of the runs that used the least ink, and every run on it can be watched. The boards need a server, because GitHub Pages can't store anything. It is a Cloudflare Worker with a D1 database, in `server/`. The game's side is in `src/scores/`, and `src/scores/rules.js` has the rules they share.
+Each level has a board of the runs with the best scores, and every run on it can be watched. The boards need a server, because GitHub Pages can't store anything. It is a Cloudflare Worker with a D1 database, in `server/`. The game's side is in `src/scores/`, and `src/scores/rules.js` has the rules they share.
 
 - **Try it on your own computer:** run `npm run scores` in one terminal and `VITE_SCORES_URL=http://localhost:8787 npm run dev` in another. Without that address the game has no boards.
 - **Publish it:** add the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token needs edit access to Workers Scripts and D1. After that, every push to `main` also updates the server, and the first one creates the database.
-- **Scores:** the server works out the ink used from the replay, not from a number the browser sends, and refuses replays that can't be real. It can't replay the physics, so a careful fake can still get in. Runs with more than about 4 minutes of activity are too big to post.
+- **Scores:** the server works out the ink and time used from the replay, not from a number the browser sends, and refuses replays that can't be real. It can't replay the physics, so a careful fake can still get in. Runs with more than about 4 minutes of activity are too big to post.
 - **Take someone off the boards:** in the Cloudflare dashboard, open the `ink-inc-scores` D1 database, then its console, and run `UPDATE players SET hidden = 1 WHERE name = 'Their name'`. Names aren't unique, so look with `SELECT * FROM players` first. Set it back to 0 to undo.
-- **Changing a level:** moving anything in it, or changing what brushes cost, starts an empty board. Changing how much ink it gives keeps the board. Old runs stay in the database.
+- **Changing a level:** moving anything in it, or changing what brushes cost, starts an empty board. Changing how much `ink` or `time` it gives keeps the board, and every run on it is scored again. Old runs stay in the database.
 
 ## Deployment
 

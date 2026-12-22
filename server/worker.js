@@ -1,7 +1,7 @@
 import { levels } from '../src/levels/index.js';
 import { decode } from '../src/replay/format.js';
 import { toBytes } from '../src/scores/bytes.js';
-import { BOARD_SIZE, boardOf, capacityOf, MAX_REPLAY } from '../src/scores/rules.js';
+import { BOARD_SIZE, boardOf, capacityOf, MAX_REPLAY, scoreSql } from '../src/scores/rules.js';
 import { checkRun, isOn } from './check.js';
 import { checkName } from './names.js';
 
@@ -88,21 +88,23 @@ function levelOf(board) {
   return level;
 }
 
-/** Used to rank runs: less ink first, then whoever got there first. */
-const BETTER = '(r.used < mine.used OR (r.used = mine.used AND (r.at < mine.at OR (r.at = mine.at AND r.id < mine.id))))';
+/** Ranks runs: more points first, then whoever got there first. */
+const better = (level) =>
+  `(${scoreSql('r', level)}, -r.at, mine.id) > (${scoreSql('mine', level)}, -mine.at, r.id)`;
 /** Runs that count. A player taken off the boards still sees their own, so they don't just start over. */
 const SHOWN = 'r.board = ?1 AND r.used <= ?2 AND (p.hidden = 0 OR p.key_hash = ?3)';
 
 async function readBoard(db, board, key) {
-  const most = capacityOf(levelOf(board)) * 1000;
+  const level = levelOf(board);
+  const most = capacityOf(level) * 1000;
   const keyHash = isKey(key) ? await sha256(key) : '';
   const [top, standing] = await db.batch([
     db.prepare(
       `SELECT r.id, p.name, r.used, r.seconds, p.key_hash = ?3 AS mine
        FROM runs r JOIN players p ON p.id = r.player
-       WHERE ${SHOWN} ORDER BY r.used, r.at, r.id LIMIT ${BOARD_SIZE}`,
+       WHERE ${SHOWN} ORDER BY ${scoreSql('r', level)} DESC, r.at, r.id LIMIT ${BOARD_SIZE}`,
     ).bind(board, most, keyHash),
-    standingQuery(db, board, most, keyHash),
+    standingQuery(db, level, keyHash),
   ]);
   return {
     runs: top.results.map((run) => ({ ...run, mine: Boolean(run.mine) })),
@@ -111,13 +113,13 @@ async function readBoard(db, board, key) {
 }
 
 /** The player's own run and its rank. */
-function standingQuery(db, board, most, keyHash) {
+function standingQuery(db, level, keyHash) {
   return db.prepare(
     `SELECT mine.id, mine.used, mine.seconds,
-       1 + (SELECT COUNT(*) FROM runs r JOIN players p ON p.id = r.player WHERE ${SHOWN} AND ${BETTER}) AS rank
+       1 + (SELECT COUNT(*) FROM runs r JOIN players p ON p.id = r.player WHERE ${SHOWN} AND ${better(level)}) AS rank
      FROM runs mine JOIN players me ON me.id = mine.player
      WHERE mine.board = ?1 AND mine.used <= ?2 AND me.key_hash = ?3`,
-  ).bind(board, most, keyHash);
+  ).bind(boardOf(level), capacityOf(level) * 1000, keyHash);
 }
 
 async function readRun(db, id) {
@@ -149,13 +151,13 @@ async function addRun(db, { board, name, key, replay }) {
        ON CONFLICT (board, player) DO UPDATE SET
          id = excluded.id, used = excluded.used, seconds = excluded.seconds, at = excluded.at,
          replay_hash = excluded.replay_hash, replay = excluded.replay
-       WHERE excluded.used < runs.used OR runs.used > ?9`,
+       WHERE ${scoreSql('excluded', level)} > ${scoreSql('runs', level)} OR runs.used > ?9`,
     ).bind(id, board, run.used, run.seconds, Date.now(), replayHash, replay, keyHash, most),
-    standingQuery(db, board, most, keyHash),
+    standingQuery(db, level, keyHash),
     db.prepare(
       `DELETE FROM runs WHERE id IN (
          SELECT r.id FROM runs r JOIN players p ON p.id = r.player
-         WHERE r.board = ?1 ORDER BY p.hidden, r.used, r.at, r.id LIMIT -1 OFFSET ${KEPT})`,
+         WHERE r.board = ?1 ORDER BY p.hidden, ${scoreSql('r', level)} DESC, r.at, r.id LIMIT -1 OFFSET ${KEPT})`,
     ).bind(board),
   ]);
   const you = results[2].results[0];

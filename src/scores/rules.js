@@ -8,12 +8,12 @@ export const NAME_LENGTH = 16;
 export const MAX_REPLAY = 64 * 1024;
 
 /** Parts of a level that don't change what a run on it is worth. */
-const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'bounds']);
+const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'time', 'bounds']);
 
 /**
  * The board that runs on a level go on. Moving anything in the level, or changing what ink
  * costs, starts a new board, because old runs can't be compared any more. Changing how much
- * ink the level gives does not: runs are ranked by ink used, so they keep their places.
+ * ink or time the level gives does not: every run on the board is scored again.
  */
 export function boardOf(level) {
   const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].fillCost]);
@@ -30,6 +30,37 @@ export const capacityOf = (level) => Object.values(level.ink).reduce((a, b) => a
 
 /** Share of a level's ink that is left after using this many thousandths of a unit. */
 export const shareLeft = (used, level) => 1 - used / 1000 / capacityOf(level);
+
+/** The most points for ink and for time. Ink is worth twice as much, as it is the heart of the game. */
+export const INK_POINTS = 1000;
+export const TIME_POINTS = 500;
+const TICKS = 60; // of the game's clock in a second
+
+/**
+ * What a run is worth: {ink, time, total} in points, from the share of the level's ink and of its
+ * time that is left. A run may take longer than the level's time, but gets no points for time then.
+ * @param used thousandths of a unit of ink
+ * @param seconds on the game's clock, which nearly stands still while the player draws
+ */
+export function scoreOf({ used, seconds }, level) {
+  // Whole numbers all the way, so that this and scoreSql never round differently.
+  const most = Math.round(capacityOf(level) * 1000);
+  const limit = level.time * TICKS;
+  const ink = Math.floor((INK_POINTS * Math.max(0, most - used)) / most);
+  const time = Math.floor((TIME_POINTS * Math.max(0, limit - Math.round(seconds * TICKS))) / limit);
+  return { ink, time, total: ink + time };
+}
+
+/** The same total for a row of the server's table of runs, as SQL. */
+export function scoreSql(row, level) {
+  const most = Math.round(capacityOf(level) * 1000);
+  const limit = level.time * TICKS;
+  const ticks = `CAST(ROUND(${row}.seconds * ${TICKS}) AS INTEGER)`;
+  return `(${INK_POINTS} * MAX(0, ${most} - ${row}.used) / ${most} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
+}
+
+/** Thousandths of a unit of ink that a replay's lines and pours took. */
+export const inkUsed = ({ lines, pours }) => [...lines, ...pours].reduce((sum, { spent }) => sum + spent, 0);
 
 /** A name with tidy spaces, or null if it can't be used. Rude words are left to the server. */
 export function tidyName(text) {
