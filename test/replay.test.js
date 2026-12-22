@@ -160,7 +160,6 @@ test('damaged and hostile replays are refused', async () => {
     { player: { ...run.player, pose: run.player.pose.map(() => 64) } },
     { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'fine', spent: 1 }] },
     { events: [[0, 99, 0, 0]] },
-    { blots: [{ at: -1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }] },
     { paints: [{ at: 5, until: 2, ink: 'glue', width: 50, points: [0, 0], spent: 1 }] },
     { cords: [{ from: 0, to: 3, ink: 'black', brush: 'rope', width: 7, x: [[1]], y: [[1]] }] },
   ];

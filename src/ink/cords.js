@@ -2,15 +2,14 @@ import { BODY } from '../player/tuning.js';
 import { toLocal, toWorld } from './axle.js';
 import { pushes } from './band.js';
 import { moveBy } from './bend.js';
-import { BlotArt } from './blotArt.js';
 import { Chain } from './chain.js';
-import { dist, pathLength, resample } from './geometry.js';
+import { containsPoint, dist, pathLength, resample } from './geometry.js';
 import { nearestOn, pieceAt } from './parts.js';
 import { cornersOf, press, spread, tighten } from './route.js';
 
 /*
  * Ropes and elastic: lines that aren't solid, but hang from what their ends are tied to. That is
- * a blot of ink on the page, a drawing, or something in the level. They hang, swing and drape by
+ * glue on the page (glue.js), a drawing, or something in the level. They hang, swing and drape by
  * themselves (chain.js). Elastic that is stretched between two ties is a trampoline (band.js).
  */
 
@@ -26,7 +25,6 @@ const PLAYER_BOOST = 1.35; // how much of the energy a stretched band gives back
 const PLAYER_BOUNCE = 0.65; // to one who doesn't,
 const THING_BOUNCE = 0.85; // and to anything else
 
-const BLOT_REACH = 0.35; // how near a blot a line must start or end to be tied to it
 const DRAWING_REACH = 0.12; // the same from the edge of a drawing
 const GROUND_REACH = 0.12; // and from the edge of something in the level
 const RETIE_REACH = 0.4; // how far a drawing may have moved when it was joined to another, or snapped
@@ -120,14 +118,13 @@ export class Cord {
 
 export class Cords {
   list = [];
-  blots = [];
   #physics;
-  #scene;
   #getStrokes;
   #getMovers;
   #getMotor;
   #getWeather;
-  #art = new Map(); // of blots
+  #glue;
+  #solids;
   #corners; // of the ground
 
   /**
@@ -136,23 +133,28 @@ export class Cords {
    * @param getMotor gives the player's motor, or null while they aren't there
    * @param getWeather gives the water and wind, or null
    * @param solids the ground of the level: [{ points }]
+   * @param glue the Glue that lines can be tied to
    */
-  constructor({ physics, scene, getStrokes, getMovers = () => [], getMotor = () => null, getWeather = () => null, solids = [] }) {
+  constructor({ physics, getStrokes, getMovers = () => [], getMotor = () => null, getWeather = () => null, solids = [], glue = null }) {
     this.#physics = physics;
-    this.#scene = scene;
     this.#getStrokes = getStrokes;
     this.#getMovers = getMovers;
     this.#getMotor = getMotor;
     this.#getWeather = getWeather;
+    this.#glue = glue;
+    this.#solids = solids;
     this.#corners = cornersOf(solids, CORNER_GAP);
   }
 
-  addBlot({ x, y }, art = null) {
-    const blot = { x, y };
-    if (!art) this.#scene.add((art = new BlotArt(blot)).group);
-    this.#art.set(blot, art);
-    this.blots.push(blot);
-    return blot;
+  /** The ground has changed. Lines that were tied to ground that is gone come loose. */
+  reshape(solids) {
+    this.#solids = solids;
+    this.#corners = cornersOf(solids, CORNER_GAP);
+    for (const cord of this.list) cord.ties = cord.ties.map((tie) => (tie?.ground && !this.#isOnGround(tie.at) ? null : tie));
+  }
+
+  #isOnGround(p) {
+    return this.#solids.some(({ points }) => containsPoint(points, p) || nearestOn({ points, closed: true }, p).d < SKIN * 5);
   }
 
   /** Make a finished line part of the world. */
@@ -169,9 +171,6 @@ export class Cords {
 
   clear() {
     for (const cord of [...this.list]) this.remove(cord);
-    for (const art of this.#art.values()) art.dispose();
-    this.#art.clear();
-    this.blots = [];
   }
 
   remove(cord) {
@@ -186,8 +185,8 @@ export class Cords {
    */
   tieAt(at, { width = 0.1, from = null, elastic = false } = {}) {
     const near = (p) => from && dist(p, from) < 0.3; // both ends in the same place
-    const blot = nearest(this.blots, (b) => dist(b, at));
-    if (blot && blot.d < BLOT_REACH && !near(blot.item)) return { at: { x: blot.item.x, y: blot.item.y } };
+    const stuck = this.#glue?.tieAt(at);
+    if (stuck && !near(stuck.at)) return stuck;
     const tie = this.#drawingAt(at, DRAWING_REACH + width / 2);
     if (tie) return near(this.placeOf(tie)) ? null : tie;
     return this.#groundAt(at, GROUND_REACH + width / 2, elastic ? null : from);
@@ -223,7 +222,7 @@ export class Cords {
     // A rope that is let down to the floor should hang free, not be nailed to it.
     if (from && from.y > at.y + 0.5 && (at.y - y) / (d || 1) > FLOOR) return null;
     const body = found.collider.parent();
-    return body && !body.isFixed() ? { body, local: toLocal(body, { x, y }) } : { at: { x, y } };
+    return body && !body.isFixed() ? { body, local: toLocal(body, { x, y }) } : { at: { x, y }, ground: this.#isOnGround({ x, y }) };
   }
 
   /** Where a tie is now. */
@@ -267,7 +266,10 @@ export class Cords {
 
   /** One fixed step, after the player's and before the physics engine's. */
   update(dt, killY) {
-    for (const { bend } of this.#getStrokes()) bend?.pulls.clear();
+    for (const stroke of this.#getStrokes()) {
+      stroke.bend?.pulls.clear();
+      stroke.pulls = [];
+    }
     if (!this.list.length) return;
     this.things = null;
     for (const cord of [...this.list]) {
@@ -288,7 +290,12 @@ export class Cords {
     const strokes = this.#getStrokes();
     cord.ties = cord.ties.map((tie) => {
       if (!tie) return null;
-      if (tie.stroke && (!strokes.includes(tie.stroke) || !tie.stroke.parts.includes(tie.part))) {
+      if (tie.glue) {
+        // More glue brushed over the end holds it too.
+        tie.glue = this.#glue.patches.filter((patch) => tie.glue.includes(patch) || patch.gapTo(tie.at) < 0);
+        if (!tie.glue.length) tie = this.#drawingAt(tie.at, DRAWING_REACH);
+      }
+      if (tie?.stroke && (!strokes.includes(tie.stroke) || !tie.stroke.parts.includes(tie.part))) {
         const stroke = strokes.find(({ parts }) => parts.includes(tie.part));
         tie = stroke ? { ...tie, stroke } : this.#drawingAt(tie.last, RETIE_REACH);
       }
@@ -323,8 +330,11 @@ export class Cords {
 
   /** Pull on what an end is tied to. */
   #pull({ stroke, part, i, body = stroke?.body, last }, impulse, dt) {
-    if (!body || body.isFixed()) return;
-    body.applyImpulseAtPoint(impulse, last, true);
+    if (!body) return;
+    // A drawing in glue doesn't move, but the glue has to hold this too.
+    if (stroke?.glue) stroke.pulls.push({ ...last, fx: impulse.x / dt, fy: impulse.y / dt });
+    else if (body.isFixed()) return;
+    else body.applyImpulseAtPoint(impulse, last, true);
     if (stroke?.bend) load(stroke.bend, stroke.bend.blockOf(part, pieceAt(part, i)), body, last, impulse, dt);
   }
 
@@ -348,7 +358,12 @@ export class Cords {
       flow,
       load: grip && { s: grip.s, mass: BODY.mass, push: grip.push },
     });
-    cord.ties.forEach((tie, k) => tie && this.#pull(tie, given[k], dt));
+    cord.ties.forEach((tie, k) => {
+      if (!tie) return;
+      this.#pull(tie, given[k], dt);
+      // Only what hangs on it counts, not how tight the line is.
+      this.#glue?.bear(tie, Math.abs(given[k].y) / dt);
+    });
     this.#keepOut(cord, from);
     if (grip) motor.follow(cord.pointAt(grip.s), dt);
   }
@@ -438,12 +453,32 @@ export class Cords {
     const pull = stiffness * Math.max(0, pathLength(path) - cord.length);
     this.#pull(cord.ties[0], scaled(u, pull * dt), dt);
     this.#pull(cord.ties[1], scaled(v, pull * dt), dt);
-    this.#throw(path, first, pull, dt);
+    this.#bear(cord, [u, v], pull, this.#throw(path, first, pull, dt));
     this.#shape(cord, path, pieces, dt);
   }
 
-  /** Push back what presses into a band. */
+  /**
+   * What glue at the ends of a band has to hold: the weight on the band, and whatever hangs from
+   * its other end. How tightly it is stretched doesn't count, or every band would tear itself off.
+   */
+  #bear(cord, ways, pull, thrown) {
+    const [a, b] = cord.ties.map(({ last }) => last);
+    const gap = dist(a, b) || 1;
+    cord.ties.forEach((tie, k) => {
+      if (!tie.glue) return;
+      const far = cord.ties[1 - k];
+      const hung = far.body?.isDynamic() || far.stroke?.body.isDynamic() ? pull * Math.abs(ways[k].y) : 0;
+      const carried = thrown.reduce((sum, { x, y, force }) => {
+        const along = Math.min(1, Math.max(0, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / gap ** 2));
+        return sum + force * (k ? along : 1 - along);
+      }, 0);
+      this.#glue.bear(tie, hung + carried);
+    });
+  }
+
+  /** Push back what presses into a band. Returns how hard and where: [{ x, y, force }]. */
   #throw(path, ways, pull, dt) {
+    const thrown = [];
     const total = new Map();
     path.forEach(({ thing, x, y }, k) => {
       if (!thing) return; // the ground doesn't give way
@@ -461,6 +496,7 @@ export class Cords {
       const force = Math.min(pull * share, (body.mass() * 25) / dt / places.length);
       for (const { way, x, y } of places) {
         const impulse = scaled(way, force * dt);
+        thrown.push({ x, y, force: force * Math.hypot(way.x, way.y) });
         if (motor) body.applyImpulse(impulse, true);
         else {
           body.applyImpulseAtPoint(impulse, { x, y }, true);
@@ -472,6 +508,7 @@ export class Cords {
       const size = Math.hypot(sum.x, sum.y);
       if (size > 1e-6) motor.onBand(scaled(sum, 1 / size));
     }
+    return thrown;
   }
 
   /** The side from which something presses into a band, or 0 if it doesn't. */
@@ -580,7 +617,6 @@ export class Cords {
       cord.shown = points;
       art.setShape({ points, closed: false });
     }
-    for (const art of this.#art.values()) art.dry(realDt);
   }
 }
 

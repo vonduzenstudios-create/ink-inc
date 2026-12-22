@@ -3,7 +3,6 @@ import { FRAME_RATE } from './format.js';
 const PEN_SPEED = 13; // metres per second
 const LINE_TIME = [0.35, 1.6]; // seconds, at least and at most
 const POUR_TIME = 0.8;
-const BLOT_TIME = 0.4;
 
 /**
  * When everything is shown. The game nearly stands still while the player draws, so on the
@@ -11,15 +10,14 @@ const BLOT_TIME = 0.4;
  * time to draw.
  */
 export class Timeline {
-  constructor({ frames, lines, pours, blots = [], paints = [] }) {
+  constructor({ frames, lines, pours, paints = [] }) {
     const stops = [
       ...lines.map((line) => ({ at: line.at, line, length: lineTime(line.points) })),
-      ...blots.map((blot) => ({ at: blot.at, blot, length: BLOT_TIME })),
       ...paints.map((paint) => ({ at: paint.at, paint, length: lineTime(paint.points) })),
       ...pours.map((pour) => ({ at: pour.at, pour, length: POUR_TIME })),
     ].sort((a, b) => a.at - b.at);
     let waited = 0;
-    /** The moments when the pen is at work: { at, start, length, line, pour, blot or paint }. */
+    /** The moments when the pen is at work: { at, start, length, line, pour or paint }. */
     this.stops = stops.map((stop) => {
       const start = stop.at / FRAME_RATE + waited;
       waited += stop.length;

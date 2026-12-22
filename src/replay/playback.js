@@ -4,7 +4,6 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
-import { BlotArt } from '../ink/blotArt.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
@@ -31,7 +30,6 @@ export class Playback {
   #bodies = new Map(); // artwork by number, made when it is first needed
   #lines = new Map();
   #cords = new Map();
-  #blots = new Map();
   #paints = new Map();
   #erased = 0; // how many strokes of correction fluid have erased the ground
   #frame = 0;
@@ -70,7 +68,7 @@ export class Playback {
   /** Share of the ink that is left at this moment. */
   get inkLeft() {
     const { stops } = this.timeline;
-    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.blot ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
+    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour ?? stop.paint).spent * this.timeline.progressOf(stop, this.time), 0);
     return Math.max(0, 1 - spent / this.capacity);
   }
 
@@ -106,7 +104,6 @@ export class Playback {
     this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i]?.art, tracks, frame));
     this.#showBodies(frame, dt, jumped);
     this.#showCords(frame);
-    this.#showBlots(jumped ? Infinity : dt);
     this.#showPaints(frame, jumped ? Infinity : dt);
     this.#showLines(frame, stop);
     this.#showPen(stop, progress);
@@ -121,7 +118,7 @@ export class Playback {
 
   dispose() {
     this.loop.targetTimeScale = 1;
-    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#blots.values(), ...this.#paints.values()]) art.dispose();
+    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values()]) art.dispose();
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
@@ -216,24 +213,6 @@ export class Playback {
     });
   }
 
-  #showBlots(dt) {
-    this.timeline.stops.forEach((stop, i) => {
-      if (!stop.blot) return;
-      let blot = this.#blots.get(i);
-      if (this.time < stop.start) {
-        blot?.dispose();
-        this.#blots.delete(i);
-        return;
-      }
-      if (!blot) {
-        this.#blots.set(i, (blot = new BlotArt({ x: stop.blot.x / 100, y: stop.blot.y / 100 })));
-        this.#root.add(blot.group);
-      }
-      blot.show(this.timeline.progressOf(stop, this.time));
-      blot.dry(dt);
-    });
-  }
-
   #showPaints(frame, dt) {
     this.timeline.stops.forEach((stop, i) => {
       if (!stop.paint) return;
@@ -301,10 +280,6 @@ export class Playback {
       const { points } = stop.paint;
       const i = Math.min(points.length / 2 - 1, Math.floor((progress * points.length) / 2)) * 2;
       this.pen.position.set(points[i] / 100, points[i + 1] / 100, 8);
-      return;
-    }
-    if (stop.blot) {
-      this.pen.position.set(stop.blot.x / 100, stop.blot.y / 100, 8);
       return;
     }
     const body = this.#bodies.get(stop.pour.body);

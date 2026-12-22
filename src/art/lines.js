@@ -94,10 +94,11 @@ export function lineMaterial(color, { shimmer = 0.022, vivid = false } = {}) {
 
 /**
  * A line of even width with round joins and ends. Points are {x, y}.
+ * sides is how many corners the round ends have.
  * Each vertex knows how far along the line it is, and its offset from the middle.
  * userData.path keeps the points, the distance along at each, and the full length.
  */
-export function lineGeometry(points, width, { closed = false } = {}) {
+export function lineGeometry(points, width, { closed = false, sides = DISC_SIDES } = {}) {
   const r = width / 2;
   const position = [];
   const alongs = [];
@@ -137,14 +138,14 @@ export function lineGeometry(points, width, { closed = false } = {}) {
     const ny = (b.x - a.x) / l;
     const o = position.length / 3;
     vertex(p, 0, 0, distances[i]);
-    for (let s = 0; s < DISC_SIDES; s++) {
-      const t = (s / DISC_SIDES) * Math.PI * 2;
+    for (let s = 0; s < sides; s++) {
+      const t = (s / sides) * Math.PI * 2;
       const x = Math.cos(t) * r;
       const y = Math.sin(t) * r;
       // Only the part across the line, to match the straight pieces the disc overlaps.
       const across = x * nx + y * ny;
       vertex(p, x, y, distances[i], across * nx, across * ny);
-      index.push(o, o + 1 + s, o + 1 + ((s + 1) % DISC_SIDES));
+      index.push(o, o + 1 + s, o + 1 + ((s + 1) % sides));
     }
   });
 

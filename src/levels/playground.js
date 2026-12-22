@@ -17,7 +17,7 @@ export const playground = {
   name: 'Playground',
   hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
-  ink: { black: 40, helium: 12, elastic: 20, whiteout: 14 },
+  ink: { black: 40, helium: 12, elastic: 20, glue: 16, whiteout: 14 },
   brushes: ['rope', 'fine', 'pen', 'marker'],
   bounds: { left: -16, right: 104, bottom: -8, top: 16 },
   solids: [

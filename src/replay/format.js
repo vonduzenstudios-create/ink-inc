@@ -37,7 +37,6 @@
  *              frame `at` until it becomes part of a body
  *   pours      [{ at, body, part, blots, ink, brush, spent }]  each time a shape was filled. body is -1
  *              if the shape was gone by then
- *   blots      [{ at, x, y, ink, brush, spent }]  blots that lines are tied to. Can be left out
  *   cords      [{ from, to, ink, brush, width, x, y }]  ropes and elastic, seen on frames from <= f < to.
  *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
@@ -48,7 +47,7 @@
  *
  * Lengths are whole centimetres, points are flat lists [x, y, x, y, ...], blots are [x, y, r, ...],
  * angles are in ANGLE steps, and `spent` is thousandths of a unit of ink. All the ink used in
- * a run is in lines, pours, blots and paints: refused and cancelled ones are not there.
+ * a run is in lines, pours and paints: refused and cancelled ones are not there.
  */
 
 export const VERSION = 1;
@@ -182,9 +181,6 @@ function readRun(run) {
       const part = body < 0 ? 0 : whole(pour.part, 0, bodies[body].parts.length - 1);
       return { at: frame(pour.at), body, part, blots: numbers(pour.blots, 24, 3), ...ink(pour), spent: whole(pour.spent, 0, MAX_VALUE) };
     })),
-    blots: inOrder(list(run.blots ?? [], 1000).map((blot) => ({
-      at: frame(blot.at), x: whole(blot.x), y: whole(blot.y), ...ink(blot), spent: whole(blot.spent, 0, MAX_VALUE),
-    }))),
     paints: inOrder(list(run.paints ?? [], 1000).map((paint) => ({
       at: frame(paint.at),
       until: whole(paint.until, paint.at, frames),

@@ -24,7 +24,6 @@ export class Recorder {
     this.#game = game;
     on('line', (line) => this.#onLine(line));
     on('pour', (pour) => this.#onPour(pour));
-    on('blot', (blot) => this.#onBlot(blot));
     on('paint', (paint) => this.#onPaint(paint));
     on('paintGone', (paint) => this.#onPaintGone(paint));
     on('snap', ({ x, y }) => this.#event('snap', cm(x), cm(y)));
@@ -45,7 +44,6 @@ export class Recorder {
       bodies: [],
       lines: [],
       pours: [],
-      blots: [],
       paints: [],
       cords: [],
       events: [],
@@ -205,13 +203,6 @@ export class Recorder {
       cord.outline(CORD_POINTS).forEach(({ x, y }, k) => row.push([saved.x[k], cm(x)], [saved.y[k], cm(y)]));
     }
     return news;
-  }
-
-  #onBlot({ x, y, ink }) {
-    if (!this.#run) return;
-    const { ink: id, brush } = saveInk(ink);
-    this.#run.blots.push({ at: this.#now, x: cm(x), y: cm(y), ink: id, brush, spent: this.#charge(ink) });
-    this.quiet = 0;
   }
 
   #onPaint(paint) {

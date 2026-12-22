@@ -45,6 +45,7 @@ export function drawnThing(stroke) {
       updateMass(stroke);
     },
     onLoad(loads) {
+      stroke.loads = loads;
       if (bend) bend.loads = loads;
     },
   };
