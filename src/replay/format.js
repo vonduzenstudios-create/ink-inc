@@ -352,10 +352,14 @@ function readLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
+  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'bowling'].includes(kind)), 'level');
+  check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
+  check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check((level.swings ?? []).every(({ length, seat = 0, r = 0 }) => length > 0 && length <= 100 && (r ? r >= 0.2 && r <= 20 : seat >= 0.5 && seat <= 50)), 'level');
   if (level.basket !== undefined) {
     place(level.basket);
     check(level.basket.w >= 0.2 && level.basket.w <= 100 && level.basket.h >= 0.2 && level.basket.h <= 100, 'level');

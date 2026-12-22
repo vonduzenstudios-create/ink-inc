@@ -1,0 +1,68 @@
+import { Mesh } from 'three';
+import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
+import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
+
+const SIDES = 48;
+const LINE = 0.13;
+
+/** What a ball can be, which src/replay/format.js knows too. The density is in kg per square metre, and water is 38. bounce is the share of its speed it keeps. */
+const KINDS = {
+  beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
+  rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
+  bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
+};
+
+const turn = (r, t) => ({ x: Math.cos(t) * r, y: Math.sin(t) * r });
+const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => turn(r, from + ((to - from) * i) / n));
+
+/** A ball to play with: { x, y, r, kind }, where the kind is one of KINDS. */
+export function makeBall({ x, y, r, kind = 'rubber' }, { RAPIER, world, physics }) {
+  const { density, bounce, friction, color, material, draw } = KINDS[kind];
+  const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));
+  world.createCollider(
+    RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y])))
+      .setDensity(density)
+      .setFriction(friction)
+      .setRestitution(bounce)
+      // Its own bounce counts, whatever it lands on.
+      .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
+    body,
+  );
+  const inner = r - LINE / 2;
+  const art = outlinedShape(outline.map((p) => ({ x: (p.x * inner) / r, y: (p.y * inner) / r })), color, { movable: true, line: LINE, inner: 0.045, gap: 0.12 });
+  draw(art, inner);
+  art.position.z = 1;
+  physics.track(body, art);
+  return { body, outline, art, material, home: { x, y } };
+}
+
+function add(art, geometry, color, z) {
+  const mesh = new Mesh(geometry, lineMaterial(color));
+  mesh.position.z = z;
+  art.add(mesh);
+}
+
+/** Coloured panels that meet in the middle. */
+function beachArt(art, r) {
+  const colors = [APPLE, null, 0x4f8fd8, null, GRASS, null];
+  colors.forEach((color, i) => {
+    const [from, to] = [(i * Math.PI) / 3, ((i + 1) * Math.PI) / 3];
+    if (color !== null) add(art, fillGeometry([{ x: 0, y: 0 }, ...arc(r - 0.05, from, to)]), color, 0.012);
+    add(art, lineGeometry([{ x: 0, y: 0 }, turn(r, from)], 0.05), INK, 0.016);
+  });
+  add(art, lineGeometry([{ x: 0, y: 0 }], r * 0.34), 0xffffff, 0.018);
+  add(art, lineGeometry(arc(r * 0.17, 0, Math.PI * 2), 0.045), INK, 0.019);
+}
+
+/** A stripe across, and the light on it. */
+function rubberArt(art, r) {
+  for (const side of [-1, 1]) add(art, lineGeometry(arc(r * 1.25, -0.62, 0.62).map((p) => ({ x: side * (p.x - r * 1.5), y: p.y })), 0.05), INK, 0.016);
+  add(art, lineGeometry(arc(r * 0.66, 1.9, 2.6, 6), 0.06), 0xffffff, 0.017);
+}
+
+/** Three holes for the fingers. */
+function bowlingArt(art, r) {
+  for (const [x, y] of [[-0.14, 0.42], [0.18, 0.46], [0.06, 0.16]]) add(art, lineGeometry([{ x: x * r, y: y * r }], r * 0.2), INK, 0.016);
+  add(art, lineGeometry(arc(r * 0.7, 2.2, 3, 6), 0.06), 0xffffff, 0.017);
+}

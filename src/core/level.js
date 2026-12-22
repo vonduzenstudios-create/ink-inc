@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { outlinedShape } from '../art/lines.js';
 import { makeApple } from './apple.js';
+import { makeBall } from './ball.js';
 import { Basket } from './basket.js';
 import { makeBlock } from './block.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Ground } from './ground.js';
+import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
 import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
+import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
@@ -57,6 +60,15 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
 
+  // Toys, which come after everything else that a level starts with.
+  const balls = (data.balls ?? []).map((spec) => makeBall(spec, { RAPIER, world, physics }));
+  const hanging = [
+    ...(data.swings ?? []).map((spec) => new Swing(spec, { RAPIER, world, physics })),
+    ...(data.pinwheels ?? []).map((spec) => new Pinwheel(spec, { RAPIER, world, physics })),
+  ];
+  for (const { art } of balls) root.add(art);
+  for (const { art, nail } of hanging) root.add(art, nail);
+
   const stains = (data.stains ?? []).map((spec) => new Stain(spec, { RAPIER, world }));
   for (const stain of stains) root.add(stain.group);
 
@@ -66,6 +78,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   if (exit) root.add(exit.group);
 
   movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank, material: 'plank' })));
+  movers.push(...balls, ...hanging.map(({ body, outline, art, vane, material = 'plank' }) => ({ body, outline, art, vane, material })));
 
   return {
     /** All of the level's artwork. */
@@ -93,16 +106,16 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
      * comes out. whereIs gives the place of something that can move.
      */
     checkApples(whereIs) {
-      if (basket) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
+      if (basket && exit) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
     },
     /** Put everything that can move back where it started. */
     reset() {
       ground.reset();
-      for (const mover of movable) {
+      for (const mover of [...movable, ...balls]) {
         if (mover.gone) burnUp(mover, false);
         physics.place(mover.body, mover.home);
       }
-      for (const seesaw of seesaws) seesaw.reset();
+      for (const thing of [...seesaws, ...hanging]) thing.reset();
       exit?.reset();
     },
     /** Remove the artwork. The bodies go away with the physics world. */
