@@ -15,6 +15,10 @@
  *   clock      the time from the first move, ink or plan to the exit, in steps of 1/60 of a real second,
  *              with the waits. At first it was game time, which nearly stood still while the
  *              player drew. Runs from before time counted have none
+ *   pace       [frame, clock, frame, clock, ...]  when frames were on the clock above, in its steps. From each of
+ *              these frames on there is one step for each frame, up to the last one before the next of them, and
+ *              whatever time is left goes by there. So it says where the player drew, planned or waited. Runs
+ *              from before players could race them have none: see pace.js for how that is made up for
  *   exit       the frame on which the player reached the exit
  *   player     a value for each frame of each of these:
  *                x, y            middle of the body, 80 above the feet
@@ -59,6 +63,8 @@
  *              moment, about once a second while water flows. Playback works out how it moves in
  *              between, and these keep it true. `pools` is how much water the level's
  *              pools held, in square centimetres. Can be left out
+ *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
+ *              if the player never tipped it
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
@@ -72,11 +78,13 @@ export const FRAME_RATE = 60;
 export const MAX_FRAMES = FRAME_RATE * 60 * 15;
 export const MAX_BYTES = 256 * 1024;
 export const ANGLE = 1 / 200; // radians
+export const TILT = 1 / 2000; // radians. Finer, because the whole view turns
 export const BEND_POINTS = 7;
 export const FOOT_REACH = 0.3; // metres
 export const CORD_POINTS = 9;
 export const CORD_STEP = 3;
 export const WATER_STEP = 60; // frames between two looks at all the drops
+export const MAX_PACE = 4000; // places in pace
 const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
@@ -88,6 +96,7 @@ export const BODY_TRACKS = ['x', 'y', 'angle'];
 const MAX_INFLATED = 3 * 1024 * 1024;
 const MAX_SAMPLES = 2e6; // in all tracks together, so that reading one stays quick
 const MAX_VALUE = 1e6;
+const MOST_TILT = 0.8; // radians
 
 /** The player's pose for one frame as a number: what they do, where they face, and how. */
 export const packPose = ({ state, facing, skidding, pushing, crouching }) =>
@@ -103,11 +112,12 @@ export const unpackPose = (pose) => ({
 
 /** Turn a run into bytes. Throws if it is too long. */
 export async function encode(run) {
-  const tracks = [run.player, ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
+  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
   const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
   const saved = {
     ...run,
     player: mapValues(run.player, pack),
+    ...(run.tilt && { tilt: pack(run.tilt) }),
     movers: run.movers.map((mover) => mapValues(mover, pack)),
     bodies: run.bodies.map(({ x, y, angle, bends, parts, ...rest }) => ({
       ...rest,
@@ -118,6 +128,7 @@ export async function encode(run) {
       parts: parts.map((part) => ({ ...part, points: packPoints(part.points), ...(part.rims && { rims: part.rims.map(packPoints) }) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+    ...(run.pace && { pace: packPoints(run.pace) }),
     water: (run.water ?? []).map((drops) => ({ ...drops, points: packPoints(drops.points) })),
     paints: (run.paints ?? []).map((paint) => ({ ...paint, points: packPoints(paint.points) })),
     cords: (run.cords ?? []).map((cord) => ({ ...cord, x: cord.x.map(pack), y: cord.y.map(pack) })),
@@ -194,8 +205,10 @@ function readRun(run) {
     frames,
     ticks: whole(run.ticks, frames, 1e9),
     ...(run.clock === undefined ? {} : { clock: whole(run.clock, 1, 1e9) }),
+    ...(run.pace === undefined ? {} : { pace: readPace(run.pace, frames) }),
     exit: frame(run.exit),
     player: checkPlayer(tracks(run.player, 'breath' in run.player ? [...PLAYER_TRACKS, 'breath'] : PLAYER_TRACKS, frames)),
+    ...(run.tilt === undefined ? {} : { tilt: checkTilt(track(run.tilt, frames)) }),
     movers: list(run.movers, 100).map((mover) => tracks(mover, BODY_TRACKS, frames)),
     bodies,
     lines: inOrder(list(run.lines, 2000).map((line) => ({
@@ -240,10 +253,21 @@ function readRun(run) {
   };
 }
 
+function readPace(saved, frames) {
+  const pace = readPoints(saved, 1);
+  check(pace.every((n, i) => n >= 0 && (i < 2 || (i % 2 ? n >= pace[i - 2] : n > pace[i - 2]))) && pace.at(-2) < frames, 'pace');
+  return pace;
+}
+
 function checkPlayer(player) {
   check(player.pose.every((pose) => pose >= 0 && pose < 128 && STATES[pose & 7]), 'pose');
   check(!player.breath || player.breath.every((share) => share >= 0 && share <= 100), 'breath');
   return player;
+}
+
+function checkTilt(tilt) {
+  check(tilt.every((value) => Math.abs(value * TILT) <= MOST_TILT), 'tilt');
+  return tilt;
 }
 
 /** Levels can gain new kinds of things, so this only checks that the values are sane. */
@@ -293,6 +317,9 @@ function readLevel(level) {
     const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));
     check(across('x', 'w') * across('y', 'h') <= 5000, 'level');
   }
+  const { tilt = false } = level;
+  const steepest = isObject(tilt) ? (tilt.max ?? 1) : 1; // in degrees
+  check((typeof tilt === 'boolean' || isObject(tilt)) && steepest > 0 && steepest <= 45, 'level');
   const { rain = 0 } = level;
   check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
   text(level.id);

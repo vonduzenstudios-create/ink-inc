@@ -20,6 +20,20 @@ export function on(type, listener) {
   return () => listeners.get(type).delete(listener);
 }
 
+let muted = false;
+
+/** Do something that must not be noticed anywhere, such as moving a ghost: nothing that it emits is heard. */
+export function quietly(work) {
+  const before = muted;
+  muted = true;
+  try {
+    return work();
+  } finally {
+    muted = before;
+  }
+}
+
 export function emit(type, detail) {
+  if (muted) return;
   for (const listener of listeners.get(type) ?? []) listener(detail);
 }

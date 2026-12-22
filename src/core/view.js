@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createDesk } from '../art/desk.js';
 import { PAPER } from '../art/palette.js';
 
 /** The three.js layer of what is printed on the page, which folds with it. Loose things are on layer 0. */
@@ -16,6 +17,7 @@ const SCROLL = Math.LN2 / 500; // five notches of a mouse wheel, 100 each, zoom 
 const PINCH = 6; // a pinch on a trackpad scrolls much less than a wheel
 const LINE = 33; // pixels in a line, for browsers that scroll by lines
 const EDGE_ROOM = 1.5; // metres kept between the followed point and the edge of the window
+const LIFTED = 0.25; // how much smaller a tipped page looks, as a share of the sine of its tilt
 const WALK_BACK = 5; // metres the followed point moves while the view mostly returns to it
 
 /**
@@ -34,6 +36,11 @@ export class View {
   #zoom = 1; // share of the usual height that shows now
   #zoomGoal = 1;
   #pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  #tilt = 0; // radians that the page is tipped, right side down
+  #shrink = 1; // how large it looks for that
+  #desk = createDesk();
+  // Some people get sick when everything on the screen turns. For them only gravity does.
+  #keepsLevel = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
   #aside = { x: 0, y: 0 }; // how far the view is from the followed point
   #target = null; // the followed point, as it was last
 
@@ -50,6 +57,7 @@ export class View {
     this.camera.position.z = 50;
     this.camera.layers.enable(PRINTED);
     this.camera.layers.enable(FIGURE);
+    this.scene.add(this.#desk.mesh);
 
     window.addEventListener('resize', () => this.resize());
     // The toolbar can grow, too. This comes after a frame was drawn, and a new size wipes it.
@@ -85,7 +93,27 @@ export class View {
       top: this.height / 2,
       bottom: -this.height / 2,
     });
+    this.camera.zoom = this.#shrink;
     this.camera.updateProjectionMatrix();
+    this.#desk.uniforms.extent.value.set(this.width / 2, this.height / 2);
+  }
+
+  /**
+   * Show the page tipped by some radians, right side down. It turns around the middle of the view and
+   * is cut off where the view of a level page ends, so nothing shows that didn't before.
+   */
+  tip(angle) {
+    const shown = this.#keepsLevel.matches ? 0 : angle;
+    if (shown === this.#tilt) return;
+    this.#tilt = shown;
+    this.#shrink = 1 / (1 + LIFTED * Math.abs(Math.sin(shown)));
+    this.camera.rotation.z = shown; // the page turns one way when the camera turns the other
+    this.camera.zoom = this.#shrink;
+    this.camera.updateProjectionMatrix();
+    const { mesh, uniforms } = this.#desk;
+    mesh.visible = shown !== 0;
+    uniforms.angle.value = shown;
+    uniforms.zoom.value = this.#shrink;
   }
 
   /**
@@ -118,24 +146,26 @@ export class View {
   /** Window pixels to world metres. */
   screenToWorld(clientX, clientY) {
     const { left, top, width, height } = this.#box;
-    return {
-      x: this.camera.position.x + ((clientX - left) / width - 0.5) * this.width,
-      y: this.camera.position.y - ((clientY - top) / height - 0.5) * this.height,
-    };
+    const x = (((clientX - left) / width - 0.5) * this.width) / this.#shrink;
+    const y = ((0.5 - (clientY - top) / height) * this.height) / this.#shrink;
+    const [cos, sin] = [Math.cos(this.#tilt), Math.sin(this.#tilt)];
+    return { x: this.camera.position.x + x * cos - y * sin, y: this.camera.position.y + x * sin + y * cos };
   }
 
   /** World metres to window pixels. */
   worldToScreen(x, y) {
     const { left, top, width, height } = this.#box;
+    const [dx, dy] = [(x - this.camera.position.x) * this.#shrink, (y - this.camera.position.y) * this.#shrink];
+    const [cos, sin] = [Math.cos(this.#tilt), Math.sin(this.#tilt)];
     return {
-      x: left + ((x - this.camera.position.x) / this.width + 0.5) * width,
-      y: top + (0.5 - (y - this.camera.position.y) / this.height) * height,
+      x: left + ((dx * cos + dy * sin) / this.width + 0.5) * width,
+      y: top + (0.5 - (dy * cos - dx * sin) / this.height) * height,
     };
   }
 
   /** How many pixels of the window one metre takes up. */
   get pixelsPerMetre() {
-    return this.#box.height / this.height;
+    return (this.#box.height / this.height) * this.#shrink;
   }
 
   render() {

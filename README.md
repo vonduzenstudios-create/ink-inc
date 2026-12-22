@@ -31,21 +31,21 @@ Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the las
 
 ## Pens
 
-Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
+Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It comes in Bold Strokes.
 
 ## Helium
 
-Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. It is in the test area, `?playground`.
+Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. Balloon Day introduces it.
 
 A loop around the player can be filled too, and carries them up if it lifts 60 kg more than it weighs. The label counts them in. Nothing outside can be pushed off from in there, so hopping doesn't make it climb any faster. They can't breathe helium: a ring around the head shows the breath they have left, which lasts 6 seconds in a full shape and longer the less helium is in it, such as 12 seconds in a half full one. In air it comes back within 2 seconds. The numbers are `BREATH` in `src/player/tuning.js`.
 
 ## Watercolor
 
-Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm kills the player, but a splash does no harm. It is in the test area, `?playground`, and a level gets it by listing `watercolor` in its `ink`.
+Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm kills the player, but a splash does no harm. Paint Water introduces it, and a level gets it by listing `watercolor` in its `ink`.
 
 ## Glue and the fine tip
 
-These are only in the test area so far, `?playground`. A level gets the fine-tip pen by listing `fineTip` in its `brushes`, and glue by listing it in its `ink`.
+Craft Time introduces glue and Recess the fine tip. A level gets the fine-tip pen by listing `fineTip` in its `brushes`, and glue by listing it in its `ink`.
 
 - **Glue:** brush it on the page, and whatever is drawn there sticks, even in mid-air. So does a drawing that glue is brushed over. Nothing collides with the glue itself. A dab costs 1 unit and holds 40 kg for good, and a line of glue costs 2 units and holds 80 kg per metre. Painting over it, or holding the button still, makes that same glue thicker for the same price, up to three coats: 120 kg for a dab. With more than it can hold, it turns red and tears, the sooner the heavier: a platform on one dab falls soon after the player lands on it, and one on a full dab carries them while they stay near its middle. Weight far out to the side counts for more. Glue feels less than half of the weight on a rope or trampoline, so one dab holds a swinging player. The numbers are at the top of `src/ink/glue.js` and in `src/ink/coats.js`.
 - **Fine tip:** a floppy line for a quarter of the pen's ink. What you draw decides what it is, and its colour shows which while you draw: brown is slack and violet is tight. It is tied to glue, drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Within half a metre of some glue it snaps over to that, and the ring gets a cross.
@@ -81,6 +81,14 @@ This is a prototype, on a page of its own: add `?fold` to the address. With the 
 
 The code is in `src/fold/`: `crease.js` is the geometry, `loose.js` is what lies on the page, `pageFold.js` is the tool, and `foldArt.js` draws it.
 
+## Tipping the page
+
+Hold Q or E, or a trigger on a gamepad, to tip the whole page to the left or right by up to 20°. Let go and it swings back. What is drawn on the page keeps its place on it, and gravity turns instead: crates slide, wheels roll, ponds slosh until they lie level again, ropes and balloons lean, buckets spill, and glue holds the weight from another side. A tipped page is also slippery for loose things. Wind keeps its way in the room, as far as the ground lets it. The player runs and jumps on the page exactly as always (`src/core/tilt.js`).
+
+A level gets it with `tilt: true`, or `tilt: { max: 12 }` for another limit in degrees, up to 45. The test area, `?playground`, has it with `optional: true`: it is off until a click on the sheet in the corner of the game turns it on.
+
+The desk under the page never moves, and the page turns no faster than 30° per second, so that it doesn't make anyone dizzy. In browsers that are set to reduce motion the view stays level, and only the sheet in the corner shows the tilt.
+
 ## Dying
 
 The player starts over after each death, while drawings and used ink stay. Any key press skips the rest of the animation.
@@ -97,6 +105,12 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
+## Racing a ghost
+
+"Race" under a replay, or the ghost beside a run in the top 100, puts that run on the page while you play: the player and all they drew, at 10% opacity. The ghost starts with your clock and starts over whenever you do. It keeps the pace that the run had on the clock, so it also goes on while you draw or plan. It touches nothing, makes no sound and isn't in your own replay. It stays until you press the × beside the clock or go to another level. Crates, erased walls and painted water of the other run are not shown.
+
+Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`). For older ones it is made up from the time they took in all, so they arrive on time, but may be early or late on the way.
+
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
@@ -109,9 +123,10 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
+- `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
 
 ## Top 100 boards
 

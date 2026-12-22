@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { emit } from '../core/events.js';
 import { InkStrokes } from '../player/inkStrokes.js';
@@ -43,7 +44,8 @@ export class Drops {
   #move(drop, dt) {
     const from = { x: drop.x, y: drop.y };
     drop.age += dt;
-    drop.vy -= GRAVITY * dt;
+    drop.vx += page.down.value.x * GRAVITY * dt;
+    drop.vy += page.down.value.y * GRAVITY * dt;
     const slow = Math.exp(-DRAG * dt);
     drop.vx *= slow;
     drop.vy *= slow;

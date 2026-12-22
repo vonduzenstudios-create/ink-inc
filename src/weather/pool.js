@@ -16,6 +16,7 @@ const GIVE = 0.008; // how much water a space takes that is already full, for ea
 const MOST_PRESSURE = 3; // metres of water over a ceiling
 const FALL = 0.3; // metres; water that comes down further over an edge falls instead of sloping down
 const BASIN = 0.5; // metres; water that differs more in height from one column to the next isn't one surface
+const NEARBY = 20; // columns to each side that count for how high the water stands somewhere on a tipped page
 const SWELL = [ // waves that wind raises: length in metres, and how much of the push they take
   { length: 5.3, share: 0.5, phase: 0 },
   { length: 3.1, share: 0.32, phase: 2 },
@@ -209,8 +210,21 @@ export class Pool {
     return this.surface.reduce((top, y, c) => (this.depth[c] >= FILM ? Math.max(top, y) : top), -Infinity);
   }
 
+  /**
+   * The page is tipped by some radians, right side down. All of the water then runs to that side,
+   * until its surface is level again in the room, which is a slope on the page.
+   */
+  lean(angle) {
+    if (angle) this.hasLeant = true;
+    this.pullDown = this.gravity * Math.cos(angle);
+    this.pullAside = this.gravity * Math.sin(angle);
+    this.slope = Math.tan(angle); // of water at rest
+  }
+
   reset() {
     this.clock = 0;
+    this.lean(0);
+    this.hasLeant = false;
     for (const list of [this.taken, this.filled, this.flow, this.wind, this.depth]) list.fill(0);
     this.calm.fill(-Infinity);
     for (const cell of this.#seeds()) {
@@ -275,10 +289,13 @@ export class Pool {
   /** How steeply the surface rises to the right. Floating things slide down it. */
   slopeAt(x, y) {
     const cell = this.spaceAt(x, y)?.cell;
-    if (cell === undefined || this.surface[cell] > this.cells[cell].ceiling) return 0;
+    if (cell === undefined || this.surface[cell] > this.cells[cell].ceiling) return this.slope;
     const a = this.surfaceIn(cell, x - this.step);
     const b = this.surfaceIn(cell, x + this.step);
-    return Math.min(STEEPEST, Math.max(-STEEPEST, (b - a) / (2 * this.step)));
+    // surfaceIn looks no further than the next column, so that is less than two steps away from a column's middle.
+    const off = (x - this.columnX(this.cells[cell].column)) / this.step;
+    const seen = (Math.min(1, off + 1) - Math.max(-1, off - 1)) / 2;
+    return this.slope + Math.min(STEEPEST, Math.max(-STEEPEST, (b - a) / (2 * this.step) - this.slope * seen));
   }
 
   /** Speed of the water to the right. */
@@ -502,12 +519,37 @@ export class Pool {
       else if (filled[c] < FILM) calm[c] = -Infinity;
       // Where something has pushed all water aside, it goes by what is next to it.
     }
+    if (this.hasLeant) this.#findCalmNearby();
     const passOn = ({ a, b, sill }) => {
       if (depth[a] < FILM && filled[a] >= FILM && calm[b] > sill) calm[a] = calm[b];
       if (depth[b] < FILM && filled[b] >= FILM && calm[a] > sill) calm[b] = calm[a];
     };
     for (const face of faces) passOn(face);
     for (let f = faces.length - 1; f >= 0; f--) passOn(faces[f]);
+  }
+
+  /**
+   * Water that runs from one side of the page to the other has no one height, so go by what is near.
+   * What is as far to both sides counts, or a slope would come out too high or too low at its ends.
+   */
+  #findCalmNearby() {
+    const { cells, faces, surface, depth, calm } = this;
+    const isNext = (from, to) => to >= 0 && depth[to] >= FILM && Math.abs(surface[to] - surface[from]) <= BASIN;
+    const heights = calm.slice();
+    for (let c = 0; c < cells.length; c++) {
+      if (depth[c] < FILM) continue;
+      let [left, right, sum, count] = [c, c, surface[c], 1];
+      for (let k = 0; k < NEARBY; k++) {
+        const a = cells[left].left < 0 ? -1 : faces[cells[left].left].a;
+        const b = cells[right].right < 0 ? -1 : faces[cells[right].right].b;
+        if (!isNext(left, a) || !isNext(right, b)) break;
+        sum += surface[a] + surface[b];
+        count += 2;
+        [left, right] = [a, b];
+      }
+      heights[c] = sum / count;
+    }
+    calm.set(heights);
   }
 
   /** Spread out the steps between columns. */
@@ -526,7 +568,7 @@ export class Pool {
   }
 
   #flow(dt) {
-    const { cells, faces, depth, flow, wasFlow, out, step, gravity } = this;
+    const { cells, faces, depth, flow, wasFlow, out, step, pullDown, pullAside } = this;
     const heads = (this.heads ??= new Float64Array(0)).length === cells.length ? this.heads : (this.heads = new Float64Array(cells.length));
     this.clock += dt;
     for (let c = 0; c < cells.length; c++) heads[c] = this.#headOf(c);
@@ -542,7 +584,7 @@ export class Pool {
         continue;
       }
       const isUnder = head > top;
-      let pull = (gravity * (heads[a] - heads[b])) / step;
+      let pull = (pullDown * (heads[a] - heads[b])) / step + pullAside;
       if (!isUnder && depth[a] > FILM && depth[b] > FILM) pull += this.#swell(cells[b].column);
       const last = this.#flowNext(cells[a], cells[a].left, wasFlow[f]);
       const next = this.#flowNext(cells[b], cells[b].right, wasFlow[f]);

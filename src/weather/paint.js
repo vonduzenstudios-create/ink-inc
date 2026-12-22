@@ -83,6 +83,7 @@ export class Paint {
 
   constructor(solids, gravity = 20, bottom = -Infinity) {
     this.gravity = gravity;
+    this.lean(0);
     this.bottom = bottom;
     this.setGround(solids);
   }
@@ -92,6 +93,15 @@ export class Paint {
     this.solids = solids;
     this.#calm = 0;
     this.ground = new Shell(solids.map(({ points }) => ({ points, closed: true, width: 0 })), true);
+  }
+
+  /** The page is tipped by some radians, right side down. */
+  lean(angle) {
+    if (angle === this.angle) return;
+    this.angle = angle;
+    this.pullX = this.gravity * Math.sin(angle);
+    this.pullY = this.gravity * Math.cos(angle);
+    this.#calm = 0;
   }
 
   /** Square metres of water. */
@@ -207,7 +217,7 @@ export class Paint {
   update(dt, objects) {
     const disturbed = this.#meet(objects) || this.#known !== this.count;
     this.#known = this.count;
-    const { count, x, y, vx, vy, gravity } = this;
+    const { count, x, y, vx, vy, pullX, pullY } = this;
     this.beforeX.set(x.subarray(0, count));
     this.beforeY.set(y.subarray(0, count));
     // Water that has come to rest takes no work until something moves.
@@ -218,7 +228,8 @@ export class Paint {
       for (let i = 0; i < count; i++) {
         this.#fromX[i] = x[i];
         this.#fromY[i] = y[i];
-        vy[i] -= gravity * h;
+        vx[i] += pullX * h;
+        vy[i] -= pullY * h;
         x[i] += vx[i] * h;
         y[i] += vy[i] * h;
       }

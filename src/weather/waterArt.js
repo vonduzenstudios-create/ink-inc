@@ -253,19 +253,21 @@ class InsideArt {
     const { art, pose } = object;
     const at = art ? art.position : pose;
     this.group.position.set(at.x, at.y, DEPTH);
-    this.group.rotation.z = art ? art.rotation.z : pose.angle;
+    const angle = art ? art.rotation.z : pose.angle;
+    this.group.rotation.z = angle;
     if (this.#revision !== silhouette.revision) this.#rebuild(silhouette);
     for (const { hollow, material, mesh, above } of this.#meshes) {
       above.visible = !isFull(hollow);
       const deep = silhouette.levelIn(hollow) - hollow.heights[0];
       mesh.visible = hollow.water > 0.01 && deep > PUDDLE;
       material.uniforms.line.value = Math.min(0.08, deep * 0.3);
-      material.uniforms.level.value = at.y + silhouette.levelIn(hollow);
+      material.uniforms.level.value = silhouette.levelIn(hollow);
+      material.uniforms.origin.value.set(at.x, at.y);
       // Once it is under water itself, it has no surface of its own.
-      const x = at.x + hollow.lip.x * silhouette.cos - hollow.lip.y * silhouette.sin;
-      const pool = weather.poolAt(x, at.y + hollow.spill);
+      const { x, y } = lipOf(hollow, silhouette, at, angle);
+      const pool = weather.poolAt(x, y);
       material.uniforms.edge.value = pool && isFull(hollow) ? 0 : 1;
-      material.uniforms.sunk.value = pool ? pool.surfaceAt(x, at.y + hollow.spill, alpha) - material.uniforms.level.value : 0;
+      material.uniforms.sunk.value = pool ? pool.surfaceAt(x, y, alpha) - y + hollow.spill - silhouette.levelIn(hollow) : 0;
     }
   }
 
@@ -278,7 +280,7 @@ class InsideArt {
     for (const hollow of silhouette.hollows) {
       const material = new THREE.ShaderMaterial({
         ...multiply,
-        uniforms: { ...washUniforms(), level: { value: 0 }, edge: { value: 1 }, line: { value: 0 }, sunk: { value: 0 } },
+        uniforms: { ...washUniforms(), origin: { value: new THREE.Vector2() }, down: page.down, level: { value: 0 }, edge: { value: 1 }, line: { value: 0 }, sunk: { value: 0 } },
         vertexShader: /* glsl */ `
           varying vec2 at;
           void main() {
@@ -287,6 +289,8 @@ class InsideArt {
             gl_Position = projectionMatrix * viewMatrix * p;
           }`,
         fragmentShader: /* glsl */ `
+          uniform vec2 origin;
+          uniform vec2 down;
           uniform float level;
           uniform float edge;
           uniform float line;
@@ -296,7 +300,7 @@ class InsideArt {
           ${WASH_GLSL}
           void main() {
             float beat = mod(floor(time * 7.0), 64.0);
-            float under = level + 0.25 * line * sin(at.x * 5.0 + beat * 2.4) - at.y;
+            float under = level + 0.25 * line * sin(at.x * 5.0 + beat * 2.4) + dot(at - origin, down);
             if (under < 0.0) discard;
             vec3 c = wash(at, under + max(sunk, 0.0) * (1.0 - edge), 0.0);
             if (edge > 0.5 && under < line) c = vec3(0.08);
@@ -346,6 +350,15 @@ class InsideArt {
     this.dryMaterial.dispose();
     this.group.removeFromParent();
   }
+}
+
+/** Where the edge is that water runs over into a hollow, for an object at (x, y). */
+function lipOf({ lip, spill }, silhouette, { x, y }, angle) {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const { x: dx, y: dy } = page.down.value;
+  // It is a little off from the cell that it was found in, straight up.
+  const more = spill - (lip.x * silhouette.sin + lip.y * silhouette.cos);
+  return { x: x + lip.x * cos - lip.y * sin - dx * more, y: y + lip.x * sin + lip.y * cos - dy * more };
 }
 
 /** A flat geometry that covers some cells of a silhouette, with one strip for each run in a row. */
@@ -403,24 +416,27 @@ class StreamArt {
     });
   }
 
-  /** streams are [{ x, y, side, rate, isIn, isWall }]: isIn(y) tells if it has reached the water inside. */
+  /** streams are [{ x, y, side, rate, isIn, isWall }]: isIn(x, y) tells if it has reached the water inside. */
   update(streams) {
     const paths = streams.slice(0, MOST_STREAMS).map(({ x, y, side, rate, isIn, isWall }) => {
       const path = [{ x, y }];
-      let along = x;
+      const { x: dx, y: dy } = page.down.value;
+      let along = 0;
       for (let i = 1; i < STREAM_POINTS; i++) {
         const t = i * STREAM_STEP;
-        const down = y - (this.gravity * t * t) / 2;
+        const fallen = (this.gravity * t * t) / 2;
+        const at = () => ({ x: x - along * dy + fallen * dx, y: y + along * dx + fallen * dy });
         along += side * STREAM_SPEED * STREAM_STEP;
         // It runs down along a slanting hull.
         let pushed = 0;
-        while (i > 1 && pushed < 8 && isWall(along, down)) {
+        while (i > 1 && pushed < 8 && isWall(at().x, at().y)) {
           along += side * CELL;
           pushed++;
         }
         if (pushed === 8) break;
-        path.push({ x: along, y: down });
-        if (isIn(down)) break;
+        const p = at();
+        path.push(p);
+        if (isIn(p.x, p.y)) break;
       }
       return { path, width: Math.min(0.26, 0.05 + rate * 0.12) };
     });
@@ -478,18 +494,20 @@ export class WaterArt {
     const lips = [];
     for (const { silhouette, object } of this.weather.shapes) {
       const { x, y } = object.art?.position ?? object.pose;
+      const angle = object.art?.rotation.z ?? object.pose.angle;
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const { x: dx, y: dy } = page.down.value;
       for (const [i, hollow] of silhouette.hollows.entries()) {
         if (isFull(hollow)) continue;
-        const { sin, cos } = silhouette;
-        const isIn = (wy) => wy - y < silhouette.levelIn(hollow);
+        const heightOf = (wx, wy) => (x - wx) * dx + (y - wy) * dy;
+        const isIn = (wx, wy) => heightOf(wx, wy) < silhouette.levelIn(hollow);
         const isWall = (wx, wy) => {
           const [rx, ry] = [wx - x, wy - y];
           const cell = silhouette.cellAt(rx * cos + ry * sin, ry * cos - rx * sin);
-          return ry < hollow.spill - CELL && silhouette.hollowOf[cell] !== i;
+          return heightOf(wx, wy) < hollow.spill - CELL && silhouette.hollowOf[cell] !== i;
         };
         lips.push({
-          x: x + hollow.lip.x * cos - hollow.lip.y * sin,
-          y: y + hollow.spill,
+          ...lipOf(hollow, silhouette, { x, y }, angle),
           side: hollow.isRight ? -1 : 1,
           rate: hollow.pouring,
           width: hollow.to - hollow.from,
@@ -505,7 +523,7 @@ export class WaterArt {
   #falls() {
     return this.weather.pools.flatMap((pool) => pool.falls().map((fall) => ({
       ...fall,
-      isIn: (y) => y < fall.to,
+      isIn: (x, y) => y < fall.to,
       isWall: (x, y) => !pool.holds(x, y),
     })));
   }

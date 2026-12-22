@@ -52,6 +52,12 @@ export function createPhysics({ gravity = -20 } = {}) {
       t.next = { ...t.next, x: t.next.x + x, y: t.next.y + y };
     },
 
+    /** Turn gravity for a page that is tipped by some radians, and wake everything that feels it. */
+    tilt(angle) {
+      world.gravity = { x: -gravity * Math.sin(angle), y: gravity * Math.cos(angle) };
+      world.forEachRigidBody((body) => body.isDynamic() && body.wakeUp());
+    },
+
     step(dt) {
       world.timestep = dt;
       world.step();
