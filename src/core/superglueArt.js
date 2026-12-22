@@ -3,12 +3,12 @@ import { distToSegment, resample } from '../ink/geometry.js';
 import { GlueArt } from '../ink/glueArt.js';
 import { ringsOf } from './clip.js';
 
-const BEAD = 0.14; // metres, half as wide as the glue is. The wall covers the inner half
-const BEHIND = -0.3; // behind the wall, and in front of the clouds
+const BEAD = 0.17; // metres, half as wide as the glue is
+const OVER = 0.05; // just in front of the wall, so that its ink shows through
 const STEP = 0.05;
-const SHORTEST = 0.15; // metres of edge that still show glue
+const ENDS = Math.round(BEAD / STEP); // steps to stop short of a cut, because a bead has round ends
 
-/** The glue that holds a floating wall on the page, squeezed out from behind its edges. */
+/** The glue that holds a floating wall on the page, squeezed out around its edges. */
 export class SuperglueArt {
   group = new THREE.Group();
   #points;
@@ -17,7 +17,7 @@ export class SuperglueArt {
   /** @param points the outline of the whole wall */
   constructor(points) {
     this.#points = points;
-    this.group.position.z = BEHIND;
+    this.group.position.z = OVER;
     this.reset();
   }
 
@@ -58,6 +58,7 @@ export class SuperglueArt {
       if (isEdge[i]) parts.at(-1).push(places[i]);
       else if (parts.at(-1).length) parts.push([]);
     }
-    return parts.filter((part) => part.length * STEP > SHORTEST);
+    // A very short stretch still gets a dab.
+    return parts.filter((part) => part.length > 1).map((part) => (part.length > ENDS * 2 ? part.slice(ENDS, -ENDS) : [part[part.length >> 1]]));
   }
 }
