@@ -20,6 +20,7 @@ export const playground = {
   spawn: { x: 2, y: 1 },
   ink: { black: 40, helium: 12, glue: 16, whiteout: 14, watercolor: 12, magnet: 16 },
   brushes: ['fineTip', 'pen', 'marker'],
+  tilt: { optional: true }, // off until the switch in the corner turns it on
   bounds: { left: -16, right: 146, bottom: -8, top: 16 },
   solids: [
     {

@@ -46,7 +46,9 @@ export class Faint {
   cover({ camera, width, height }) {
     this.mesh.position.x = camera.position.x;
     this.mesh.position.y = camera.position.y;
-    this.mesh.scale.set(width, height, 1);
+    // The camera turns, and sees a little more, while the page is tipped.
+    this.mesh.rotation.z = camera.rotation.z;
+    this.mesh.scale.set(width / camera.zoom, height / camera.zoom, 1);
   }
 
   #draw(renderer, camera) {

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
+import { page } from '../art/page.js';
 
 const LIFE = 0.7; // seconds
-const GRAVITY = -20;
+const GRAVITY = 20;
 
 /** Short strokes that fly off and shrink away: splinters and eraser crumbs. */
 export class Bits {
@@ -39,7 +40,8 @@ export class Bits {
         bit.mesh.removeFromParent();
         return false;
       }
-      bit.vy += GRAVITY * dt;
+      bit.vx += page.down.value.x * GRAVITY * dt;
+      bit.vy += page.down.value.y * GRAVITY * dt;
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.rotation.z += bit.spin * dt;

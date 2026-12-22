@@ -143,8 +143,8 @@ export class Magnets {
       for (const magnet of near) stickTo(steel.points, push, magnet);
       pushes.push(push);
     }
-    const gravity = Math.abs(this.#physics.world.gravity.y);
-    for (const push of pushes) push.apply(gravity, this.#felt);
+    const { x, y } = this.#physics.world.gravity;
+    for (const push of pushes) push.apply(Math.hypot(x, y), this.#felt);
     this.#wakeOthers(new Set(pushes.map(({ body }) => body?.handle)));
   }
 

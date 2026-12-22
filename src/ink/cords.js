@@ -438,7 +438,7 @@ export class Cords {
   #endOf(tie) {
     const { x, y } = tie.last;
     const body = tie.stroke?.body ?? tie.body;
-    if (!body || body.isFixed()) return { x, y, vx: 0, vy: 0, gravity: 0, give: () => 0 };
+    if (!body || body.isFixed()) return { x, y, vx: 0, vy: 0, gravity: { x: 0, y: 0 }, give: () => 0 };
     const v = body.linvel();
     const c = body.worldCom();
     const spin = body.angvel();
@@ -455,7 +455,7 @@ export class Cords {
   }
 
   get #gravity() {
-    return Math.abs(this.#physics.world.gravity.y);
+    return this.#physics.world.gravity;
   }
 
   /** Pull on what an end is tied to. */
@@ -492,7 +492,8 @@ export class Cords {
       if (!tie) return;
       this.#pull(tie, given[k], dt);
       // Only what hangs on it counts, not how tight the line is.
-      this.#glue?.bear(tie, Math.abs(given[k].y) / dt);
+      const { x: gx, y: gy } = this.#gravity;
+      this.#glue?.bear(tie, Math.abs(given[k].x * gx + given[k].y * gy) / Math.hypot(gx, gy) / dt);
     });
     this.#keepOut(cord, from);
     if (grip) motor.follow(cord.pointAt(grip.s), dt);

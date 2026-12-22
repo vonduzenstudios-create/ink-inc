@@ -21,10 +21,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
 
   const movable = [];
-  for (const { x, y, size, color, steel = false } of data.crates ?? []) {
+  for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(steel ? STEEL_DENSITY : CRATE_DENSITY).setFriction(0.6), body);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(density).setFriction(0.6), body);
     const e = h - 0.07;
     const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([px, py]) => ({ x: px, y: py }));
     const art = outlinedShape(corners, color, { movable: true, line: 0.14, inner: 0.05, gap: 0.15 });
