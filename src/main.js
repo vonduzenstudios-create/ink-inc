@@ -5,6 +5,7 @@ import { createPhysics } from './core/physics.js';
 import { View } from './core/view.js';
 import { Drawing } from './ink/drawing.js';
 import { playground } from './levels/playground.js';
+import { Player } from './player/player.js';
 
 const physics = await createPhysics();
 const { RAPIER, world } = physics;
@@ -17,8 +18,13 @@ const level = buildLevel(playground, { RAPIER, world, physics, scene: view.scene
 //   reset()                put everything back for a fresh try at the level
 const systems = [];
 
+const player = new Player({
+  RAPIER, world, scene: view.scene, spawn: level.spawn, bottom: level.bounds.bottom - 3,
+});
+systems.push(player);
+
 // What the camera follows: anything with x and y.
-const cameraTarget = () => level.spawn;
+const cameraTarget = () => player.position;
 
 const loop = new Loop({
   fixedUpdate(dt) {
@@ -35,7 +41,10 @@ const loop = new Loop({
   },
 });
 
-const drawing = new Drawing({ physics, view, loop, ink: level.ink, killY: level.bounds.bottom - 10 });
+const drawing = new Drawing({
+  physics, view, loop, ink: level.ink, killY: level.bounds.bottom - 10,
+  getPlayerCollider: () => player.collider,
+});
 systems.push(drawing);
 
 function restart() {
@@ -51,4 +60,4 @@ view.snap(cameraTarget(), level.bounds);
 view.renderer.setAnimationLoop((now) => loop.frame(now));
 
 // For the browser console and automated checks.
-if (import.meta.env.DEV) window.game = { physics, view, level, loop, systems, drawing, restart };
+if (import.meta.env.DEV) window.game = { physics, view, level, loop, systems, player, drawing, restart };
