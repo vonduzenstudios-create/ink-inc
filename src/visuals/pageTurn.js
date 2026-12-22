@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PAPER } from '../art/palette.js';
+import { emit } from '../core/events.js';
 
 const SECONDS = 1.05;
 const RADIUS = 0.16; // of the curl, where the page is 1 high
@@ -99,6 +100,7 @@ export class PageTurn {
   /** Take a picture of what is on screen and start peeling it off. Resolves once it is gone. */
   start() {
     this.#end();
+    emit('page');
     const { renderer } = this.#view;
     this.#view.render();
     const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2());

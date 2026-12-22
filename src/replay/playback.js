@@ -5,6 +5,7 @@ import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
 import { FireArt } from '../fire/fireArt.js';
+import { INKS } from '../ink/inks.js';
 import { wear } from '../looks/worn.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
@@ -92,19 +93,43 @@ export class Playback {
 
   /** How far the page is tipped at this moment, in radians. */
   get tilt() {
-    return this.#tiltAt(this.timeline.locate(this.time).frame);
+    return this.tiltAt(this.timeline.locate(this.time).frame);
   }
 
-  #tiltAt(frame) {
+  /** The same at a frame. */
+  tiltAt = (frame) => {
     const { tilt } = this.run;
     if (!tilt) return 0;
     const i = Math.min(Math.floor(frame), tilt.length - 1);
     const next = Math.min(i + 1, tilt.length - 1);
     return (tilt[i] + (tilt[next] - tilt[i]) * (frame - i)) * TILT;
-  }
+  };
 
   get ended() {
     return this.time >= this.duration;
+  }
+
+  /** The frame that is shown. It can lie between two. */
+  get frame() {
+    return this.#frame;
+  }
+
+  /** True while time goes on in it. */
+  get isRunning() {
+    return this.playing && !this.ended;
+  }
+
+  /** What the pen is doing, like Drawing.atWork. */
+  get atWork() {
+    const { stop } = this.isRunning ? this.timeline.locate(this.time) : {};
+    if (!stop) return null;
+    const pourer = stop.pour && (INKS[stop.pour.ink]?.fillOnly ? stop.pour.ink : 'bucket');
+    return { tool: stop.line?.brush ?? stop.paint?.ink ?? pourer, at: this.pen.position };
+  }
+
+  /** How near the weakest glue is to tearing, from 0 to 1. */
+  get strain() {
+    return this.ink.strain;
   }
 
   toggle() {
@@ -217,7 +242,7 @@ export class Playback {
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
         const now = things.map((thing) => this.#onItsWay(thing, i / count));
-        this.weather.lean(this.#tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
+        this.weather.lean(this.tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
         this.weather.update(1 / FRAME_RATE, now);
         if (this.water) this.weather.flow(1 / FRAME_RATE, now);
       }
@@ -235,7 +260,7 @@ export class Playback {
     if (!pools.length || !tilt?.slice(first, Math.floor(frame) + 1).some(Boolean)) return;
     for (const pool of pools) {
       for (let i = first; i <= frame; i++) {
-        pool.lean(this.#tiltAt(i));
+        pool.lean(this.tiltAt(i));
         pool.settle();
         pool.update(1 / FRAME_RATE);
       }

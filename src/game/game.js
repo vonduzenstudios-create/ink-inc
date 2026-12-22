@@ -1,7 +1,7 @@
 import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
-import { on } from '../core/events.js';
+import { emit, on } from '../core/events.js';
 import { Crush } from '../deaths/crush.js';
 import { PageFold } from '../fold/pageFold.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
@@ -24,6 +24,7 @@ import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
+import { Sound } from '../sound/index.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
@@ -82,6 +83,7 @@ export class Game {
     });
     this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
+    this.sound = new Sound(this);
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -155,6 +157,7 @@ export class Game {
       this.stopWatching();
       return;
     }
+    emit('restart');
     this.fold?.reset();
     this.level.reset();
     this.player.body.setEnabled(true);
@@ -172,7 +175,9 @@ export class Game {
 
   /** Take back the last sketch, in plan mode. */
   undo() {
-    if (this.#canUndo) this.drawing.undo();
+    if (!this.#canUndo) return;
+    this.drawing.undo();
+    emit('undo');
   }
 
   get #canUndo() {
@@ -208,6 +213,7 @@ export class Game {
       this.report.hide();
       this.bar.show(this.index);
       this.bar.showTime(null);
+      this.sound.reset();
       playback.open();
     });
   }
@@ -294,6 +300,7 @@ export class Game {
     }
     this.fire?.update(dt, this.hasBegun, this.player.motor.box.y - this.player.motor.box.halfHeight);
     this.visuals.fixedUpdate();
+    this.sound.fixedUpdate(dt);
     if (this.state === 'play') this.#check(dt);
     this.recorder.frame();
   }
@@ -325,6 +332,7 @@ export class Game {
       showTilt(this.view, this.watching.tilt);
       this.bar.showUndo(false);
       this.visuals.render(alpha, realDt);
+      this.sound.render(realDt);
       return;
     }
     this.fold?.update(realDt);
@@ -346,6 +354,7 @@ export class Game {
     // Once the player is through the door, their clock stands still, but the ghost runs on.
     const isRunning = this.state === 'play' || this.state === 'hurt';
     this.race?.render(isRunning ? this.clock : this.race.time + realDt, realDt);
+    this.sound.render(realDt);
   }
 
   /** Part of the ground was erased, or all of it is back. */
@@ -393,6 +402,7 @@ export class Game {
     this.bar.showTime(0);
     this.race?.restart();
     this.raceSign.show(this.race);
+    this.sound.reset();
     // Replays can't show a folded page.
     if (this.fold) this.recorder.stop();
     else this.recorder.start(this.levels[this.index]);
@@ -507,6 +517,7 @@ export class Game {
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
     const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
+    emit('finish');
     const isRecord = this.progress.record(id, score.total);
     this.bar.show(this.index);
     this.report.show({

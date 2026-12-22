@@ -1,4 +1,5 @@
 import './hud.css';
+import { emit } from '../core/events.js';
 import { BRUSHES, BUCKET, ERASER, INKS, PENCIL } from './inks.js';
 import { isPen, isPlanner, keyOf } from './mouseTools.js';
 
@@ -116,16 +117,19 @@ export class InkHud {
 
   /** Shake a tool, because it can't be used like that. */
   refuse(id) {
+    emit('refuse', { tool: id });
     shake(this.#find(id));
   }
 
   /** Shake it, because there isn't enough ink for every sketch. */
   refuseInkAll() {
+    emit('refuse', { tool: null });
     shake(this.inkAll);
   }
 
   /** Tell which tool a mouse button was just given. */
   tellTool(id, button) {
+    emit('pick', { tool: id });
     this.#tell(`${button === 'left' ? 'Left' : 'Right'} button. ${infoOf(id).name}`);
   }
 

@@ -1,0 +1,64 @@
+.sound {
+  position: relative;
+}
+
+.pages .sound .speaker {
+  border-color: transparent;
+  background: none;
+}
+
+.sound .cross,
+.sound.muted .waves {
+  display: none;
+}
+
+.sound.muted .cross {
+  display: inline;
+}
+
+.sound .sheet {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 3px solid #141416;
+  border-radius: 14px 9px 16px 8px / 9px 15px 8px 14px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sound .sheet[hidden] {
+  display: none;
+}
+
+.sound label {
+  display: grid;
+  grid-template-columns: 62px 130px;
+  align-items: center;
+}
+
+.sound .mute {
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+}
+
+.sound kbd {
+  color: #565b69;
+  font: inherit;
+  font-weight: 400;
+}
+
+.sound input {
+  margin: 0;
+  accent-color: #141416;
+  cursor: pointer;
+}
+
+.sound input:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 2px;
+}

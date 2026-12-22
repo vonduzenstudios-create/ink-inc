@@ -1,4 +1,5 @@
 import { INK } from '../art/palette.js';
+import { emit } from '../core/events.js';
 import { FilingsArt } from '../ink/filingsArt.js';
 import { FRAME_RATE } from './format.js';
 import { GlueTrack } from './glueTrack.js';
@@ -51,6 +52,11 @@ export class InkTrack {
     return [...this.#bodies.values()].filter(({ group }) => group.visible).map(({ thing }) => thing);
   }
 
+  /** How near the weakest glue is to tearing, from 0 to 1. */
+  get strain() {
+    return this.#glue.strain;
+  }
+
   /** The line that the pen is drawing. */
   lineOf(stop) {
     return this.#lines.get(this.#timeline.stops.indexOf(stop));
@@ -96,6 +102,7 @@ export class InkTrack {
     const { to } = body.saved;
     if (to >= this.#run.frames || this.#run.bodies.some(({ from }) => from === to)) return;
     if (this.#run.paints.some(({ ink, at }) => ink === 'whiteout' && at === to - 1)) return;
+    emit('dissolve', { x: body.group.position.x, y: body.group.position.y });
     for (const at of body.outline) this.#bits.spray(at, INK, 1, 1.5);
   }
 

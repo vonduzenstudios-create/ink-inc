@@ -149,7 +149,7 @@ export class Ground {
     const { RAPIER, world } = this.#physics;
     const { fixed, dynamic } = RAPIER.RigidBodyDesc;
     const body = world.createRigidBody((falls ? dynamic() : fixed()).setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
-    const loose = { mover: { body, steel }, color, falls };
+    const loose = { mover: { body, steel, material: steel ? 'steel' : 'stone' }, color, falls };
     this.#shape(loose, piece);
     this.#loose.push(loose);
     this.#movers.push(loose.mover);
