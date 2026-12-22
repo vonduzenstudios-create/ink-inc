@@ -14,6 +14,11 @@ if (!account && !token) {
 }
 if (!account || !token) throw new Error('Set both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
 
+// GitHub hides the token in logs, so say what can be said about a wrong one.
+if (!/^cf[ua]t_[\w-]+$/.test(token)) {
+  console.log('::warning::CLOUDFLARE_API_TOKEN does not look like an API token. New ones start with cfut_ or cfat_.');
+}
+
 const config = JSON.parse(readFileSync(new URL('wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 const [database] = config.d1_databases;
 
