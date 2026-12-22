@@ -51,7 +51,7 @@ Craft Time introduces glue and Recess the fine tip. A level gets the fine-tip pe
 - **Fine tip:** a floppy line for half of the pen's ink. What you draw decides what it is, and its colour shows which while you draw: brown is slack and violet is tight. It is tied to glue, drawings, balloons, apples, crates and the ground if it starts or ends there. It snaps to things that are close by, and a green ring with a cross shows where, with a click. Start or end a line at the loose end of another to make that one longer.
 - **Slack, a rope:** draw from some glue and let go, and it falls into a hanging rope. Draw it with a sag between two dabs to make one to cross. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
 - **Weights and pulleys:** a shape drawn over a slack rope, or right at its loose end, hangs from it by its real weight. A rope that is tied at both ends slides over the corners of the ground, so the heavier side sinks and lifts the other. While one end is loose, the rope stays where it was drawn. `src/ink/pulley.js` works out how it slides.
-- **Tight, a trampoline:** draw it straight between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it. From below it is a rope, to hang from, cross and leap on top of. A steep one can be climbed.
+- **Tight, a trampoline:** draw it straight between two places that stay put, or two places on the same thing, and land on it. Tied to something that can move, it is a rope however straight it is, and pulls on nothing by itself. Hold Jump to be thrown higher each time, up to about 6 m above it. From below it is a rope, to hang from, cross and leap on top of. A steep one can be climbed.
 
 ## Correction fluid
 

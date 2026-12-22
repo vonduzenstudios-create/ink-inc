@@ -234,17 +234,39 @@ test('elastic never cuts through a ledge while the player bounces beside it', ()
   assert.ok(top > 7 && top < 13, `bounced to ${top}`);
 });
 
-test('elastic that hangs over a corner pulls up what is tied to it', () => {
-  const sim = setup({ solids: [LEDGE] });
-  const circle = Array.from({ length: 61 }, (_, i) => ({ x: 0.7 + 0.4 * Math.cos(i * 0.10472), y: 0.5 + 0.4 * Math.sin(i * 0.10472) }));
-  const { body } = sim.draw(circle);
-  sim.glue.make([{ x: -2, y: 4.5 }], PLENTY);
-  const points = [{ x: -2, y: 4.5 }, { x: 0.2, y: 4.2 }, { x: 0.7, y: 0.9 }];
-  // Drawn tight over the corner.
-  const cord = sim.cords.add({ points, ink: CORD, art, ties: [sim.cords.tieAt(points[0]), sim.cords.tieAt(points[2])] });
-  assert.ok(cord.ties[1].stroke);
-  sim.run(3, {}, () => cord.path && assert.ok(!cuts(cord.path)));
-  assert.ok(body.translation().y > 0.6, `hangs at ${body.translation().y}`);
+test('a straight line does not pull at something loose, but one drawing can carry a trampoline', () => {
+  const sim = setup();
+  sim.glue.make([{ x: 6, y: 5 }], PLENTY);
+  const { body } = sim.draw(Array.from({ length: 61 }, (_, i) => ({ x: 0.5 * Math.cos(i * 0.10472), y: 0.6 + 0.5 * Math.sin(i * 0.10472) })));
+  sim.run(0.5);
+  const from = body.translation().x;
+  const points = [{ x: 0, y: 1.1 }, { x: 6, y: 5 }];
+  const cord = sim.cords.add({ points, ink: CORD, art, ties: points.map((p) => sim.cords.tieAt(p, CORD)) });
+  assert.ok(cord.span && !cord.tight);
+  let fastest = 0;
+  sim.run(3, {}, () => (fastest = Math.max(fastest, Math.hypot(body.linvel().x, body.linvel().y))));
+  assert.ok(Math.abs(body.translation().x - from) < 0.6 && fastest < 1, `moved ${body.translation().x - from} m at ${fastest} m/s`);
+
+  const frame = sim.draw([{ x: -8, y: 3 }, { x: -8, y: 1 }, { x: -4, y: 1 }, { x: -4, y: 3 }]);
+  const across = [{ x: -8, y: 3 }, { x: -4, y: 3 }];
+  const band = sim.cords.add({ points: across, ink: CORD, art, ties: across.map((p) => sim.cords.tieAt(p, CORD)) });
+  assert.ok(band.tight && band.ties.every(({ stroke }) => stroke === frame));
+});
+
+test('a trampoline goes slack once what it is tied to comes loose', () => {
+  const sim = setup();
+  const patch = sim.glue.make([{ x: 0, y: 6 }], PLENTY);
+  sim.glue.make([{ x: 5, y: 6 }], PLENTY);
+  const bar = sim.draw([{ x: 0, y: 6 }, { x: 0, y: 4 }]);
+  const points = [{ x: 0, y: 4.2 }, { x: 5, y: 6 }];
+  const band = sim.cords.add({ points, ink: CORD, art, ties: points.map((p) => sim.cords.tieAt(p, CORD)) });
+  assert.ok(band.tight && band.ties[0].stroke === bar);
+  sim.glue.melt([patch]);
+  sim.run(0.5);
+  const [rope] = sim.cords.list;
+  assert.ok(sim.cords.list.length === 1 && !rope.tight && rope.span && band.gone);
+  sim.run(2);
+  assert.ok(Math.hypot(bar.body.linvel().x, bar.body.linvel().y) < 6);
 });
 
 /** A 3 m plank with its middle in glue. Gives the seconds until it falls with the player on it, or Infinity. */
@@ -576,9 +598,10 @@ test('over a post, the heavier side of a rope sinks and lifts the other, and the
   assert.ok(fastest < 7, `flung up at ${fastest} m/s`);
   assert.ok(stretch(cord) < 1.03, `stretched to ${stretch(cord)}`);
   assert.ok(!cord.points.some(({ x, y }) => x > 4.02 && x < 5.98 && y < 7.95), 'cuts the post');
-  let most = 0;
-  sim.run(2, {}, () => (most = Math.max(most, Math.abs(a.body.linvel().y))));
-  assert.ok(most < 0.4, `shakes at ${most} m/s`);
+  const heights = [];
+  sim.run(2, {}, () => heights.push(a.body.translation().y));
+  const jumps = heights.slice(1).map((y, i) => Math.abs(y - heights[i]));
+  assert.ok(Math.max(...jumps) < 0.01 && Math.max(...heights) - Math.min(...heights) < 0.15, `shakes by ${Math.max(...jumps)} m, between ${Math.min(...heights)} and ${Math.max(...heights)}`);
   // Without the rope it falls.
   sim.cords.clear();
   sim.run(2);
