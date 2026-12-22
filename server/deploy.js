@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { levels } from '../src/levels/index.js';
+import { boardOf } from '../src/scores/rules.js';
 
 /**
  * Publishes the score server, and creates what it needs the first time. Needs
@@ -63,3 +66,16 @@ wrangler('deploy');
 const url = `https://${config.name}.${subdomain}.workers.dev`;
 console.log(`The score server is at ${url}`);
 if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `url=${url}\n`);
+
+// A new address can take a minute to work, so give it a few tries.
+for (const level of levels) {
+  let answer;
+  for (let tries = 0; tries < 8; tries++) {
+    if (tries) await wait(10_000);
+    answer = await fetch(`${url}/boards/${boardOf(level)}`)
+      .then(async (r) => (r.ok ? `${(await r.json()).runs.length} runs` : `error ${r.status}`))
+      .catch((error) => `no answer (${error.message})`);
+    if (answer.endsWith('runs')) break;
+  }
+  console.log(`${answer.endsWith('runs') ? '' : '::warning::'}Board for ${level.name}: ${answer}`);
+}
