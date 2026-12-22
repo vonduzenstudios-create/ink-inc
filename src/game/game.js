@@ -559,8 +559,6 @@ export class Game {
     this.player.dispose();
     this.weatherArt?.dispose();
     this.fireArt?.dispose();
-  }
-
     this.fold?.dispose();
     this.level.dispose();
     this.physics.dispose();
