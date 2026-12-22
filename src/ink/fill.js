@@ -1,5 +1,4 @@
 import { combineMass, containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
-import { LINE_WIDTH } from './inks.js';
 
 const CELLS = 500; // how finely the inside is divided up
 export const MAX_BLOTS = 8;
@@ -12,10 +11,11 @@ export class Fill {
   /** Round patches of ink, {x, y, r}. A place is inked if any of them covers it. */
   blots = [];
 
-  /** @param points the closed outline, around the body's centre */
-  constructor(points) {
-    this.rim = lineMass(points, LINE_WIDTH, true);
-    const rimInside = (pathLength([...points, points[0]]) * LINE_WIDTH) / 2;
+  /** @param points the closed outline, around the body's centre
+   *  @param width how thick the outline is */
+  constructor(points, width) {
+    this.rim = lineMass(points, width, true);
+    const rimInside = (pathLength([...points, points[0]]) * width) / 2;
     this.area = Math.max(0, signedArea(points) - rimInside);
     this.empty = gridInside(points);
     this.inked = [];

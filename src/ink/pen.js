@@ -1,7 +1,5 @@
 import { dist } from './geometry.js';
-import { LINE_WIDTH } from './inks.js';
 
-const RADIUS = LINE_WIDTH / 2;
 const GAP = 0.01;
 const NO_FILTER = [undefined, undefined, undefined, undefined];
 
@@ -10,10 +8,11 @@ const NO_FILTER = [undefined, undefined, undefined, undefined];
  * them. `blocks` is a function that says whether a collider is in the way.
  */
 export class Pen {
-  constructor({ RAPIER, world }) {
+  /** @param width how wide a line it draws */
+  constructor({ RAPIER, world }, width) {
     this.world = world;
-    this.ball = new RAPIER.Ball(RADIUS + GAP);
-    this.core = new RAPIER.Ball(RADIUS * 0.7);
+    this.ball = new RAPIER.Ball(width / 2 + GAP);
+    this.core = new RAPIER.Ball((width / 2) * 0.7);
   }
 
   /** True if a line could already lie here. A little more forgiving than drawing is. */

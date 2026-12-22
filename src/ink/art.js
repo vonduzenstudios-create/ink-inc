@@ -3,12 +3,11 @@ import { blobGeometry } from '../art/blob.js';
 import { fillGeometry, lineGeometry, lineMaterial } from '../art/lines.js';
 import { MAX_BLOTS } from './fill.js';
 import { hatch } from './geometry.js';
-import { LINE_WIDTH } from './inks.js';
 
-const CORE_WIDTH = 0.055;
+const CORE_SHARE = 0.3; // width of the coloured core, compared to the line
 const DRY_SECONDS = 2.6;
-const POOL_START = 0.1; // radius of the blot where the pen first pauses
-const POOL_FULL = 0.2;
+const POOL_START = 0.55; // radius of the blot where the pen first pauses, compared to the line's width
+const POOL_FULL = 1.1;
 const STRAINED = new THREE.Color(0xe0392b);
 
 /** Flat colour that only shows inside a set of round, slightly ragged blots. */
@@ -68,8 +67,8 @@ export class StrokeArt {
       const shading = blotMaterial(this.ink.core, this.#blots);
       for (const line of hatch(points, 0.26)) this.#add(lineGeometry(line, 0.03), shading, 0.01);
     }
-    this.#add(lineGeometry(points, LINE_WIDTH, { closed }), this.lineMaterial, 0.02);
-    this.#add(lineGeometry(points, CORE_WIDTH, { closed }), this.coreMaterial, 0.03);
+    this.#add(lineGeometry(points, this.ink.width, { closed }), this.lineMaterial, 0.02);
+    this.#add(lineGeometry(points, this.ink.width * CORE_SHARE, { closed }), this.coreMaterial, 0.03);
   }
 
   /** Draw an axle at a point on the line, and bring the line in front of its wheels. */
@@ -77,7 +76,7 @@ export class StrokeArt {
     const dot = [at];
     this.group.position.z = 2.1;
     this.#hubs.push(
-      this.#add(lineGeometry(dot, 0.34), this.lineMaterial, 0.04),
+      this.#add(lineGeometry(dot, this.ink.width + 0.16), this.lineMaterial, 0.04),
       this.#add(lineGeometry(dot, 0.14), this.coreMaterial, 0.05),
     );
   }
@@ -91,11 +90,11 @@ export class StrokeArt {
     let pool = this.#pools.at(-1);
     if (pool?.x !== at.x || pool?.y !== at.y) {
       const mesh = this.#add(blobGeometry([{ x: 0, y: 0, r: 1 }], 0.09), this.lineMaterial, 0.025);
-      pool = { mesh, x: at.x, y: at.y, r: POOL_START, share: 0 };
+      pool = { mesh, x: at.x, y: at.y, r: POOL_START * this.ink.width, share: 0 };
       this.#pools.push(pool);
       mesh.position.set(at.x, at.y, 0.025);
     }
-    pool.r += (POOL_FULL - pool.r) * (1 - Math.exp(-dt * 1.6));
+    pool.r += (POOL_FULL * this.ink.width - pool.r) * (1 - Math.exp(-dt * 1.6));
     pool.mesh.scale.set(pool.r, pool.r, 1);
   }
 
@@ -121,7 +120,7 @@ export class StrokeArt {
     return t < 1;
   }
 
-  /** Redden the core of a bendy line as it gets close to snapping. */
+  /** Redden the core of a line as it gets close to snapping. */
   showStrain(strain) {
     const t = Math.min(1, Math.max(0, strain * 1.4 - 0.4));
     this.coreMaterial.uniforms.color.value.lerpColors(this.dryColor, STRAINED, t);

@@ -1,5 +1,5 @@
 import './hud.css';
-import { INKS, PENCIL } from './inks.js';
+import { BRUSHES, INKS, PENCIL } from './inks.js';
 
 // Outlines of what each reserve looks like. The inside empties from top to bottom.
 const ICONS = {
@@ -10,9 +10,9 @@ const ICONS = {
   pencil: { outline: 'M14 14v28l10 14 10-14V14', level: '#f0b93a' },
 };
 
-/** One ink bottle per reserve and a pencil, in the corner of the screen. */
+/** One ink bottle per reserve, a pencil and the brushes, in the corner of the screen. */
 export class InkHud {
-  constructor(reserves, onSelect) {
+  constructor(reserves, { onSelect, onBrush }) {
     this.reserves = reserves;
     this.root = document.createElement('div');
     this.root.className = 'ink-hud';
@@ -43,6 +43,28 @@ export class InkHud {
       return { id, el, level: el.querySelector('.level'), label: el.querySelector('span') };
     });
 
+    const row = document.createElement('div');
+    row.className = 'ink-brushes';
+    this.brushes = Object.entries(BRUSHES).map(([id, { name, width, cost }]) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.title = `${name} (Q and E to change)`;
+      el.innerHTML = `
+        <svg viewBox="0 0 40 24" aria-hidden="true">
+          <path d="M9 15C15 5 23 19 31 9" stroke-width="${(width * 40).toFixed(1)}"/>
+        </svg>
+        <span>${cost === 0.5 ? '½' : cost}×</span>`;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        onBrush(id);
+      });
+      row.append(el);
+      return { id, el };
+    });
+    row.insertAdjacentHTML('afterbegin', '<kbd>Q</kbd>');
+    row.insertAdjacentHTML('beforeend', '<kbd>E</kbd>');
+    this.root.append(row);
+
     this.veil = document.createElement('div');
     this.veil.className = 'ink-veil';
     document.body.append(this.veil, this.root);
@@ -53,8 +75,9 @@ export class InkHud {
     this.veil.remove();
   }
 
-  update(selected, drawing) {
+  update({ selected, brush, drawing }) {
     this.veil.classList.toggle('on', drawing);
+    for (const { id, el } of this.brushes) el.classList.toggle('selected', id === brush);
     for (const { id, el, level, label } of this.bottles) {
       el.classList.toggle('selected', id === selected);
       if (id === 'pencil') continue;

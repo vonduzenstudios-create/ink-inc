@@ -1,7 +1,7 @@
 /**
  * Things that happen in the game that something else may want to show, such as:
  *   land  {x, y, speed}   the player touches down
- *   snap  {x, y, color}   a bendy line breaks
+ *   snap  {x, y, color}   a line breaks
  */
 const listeners = new Map();
 
