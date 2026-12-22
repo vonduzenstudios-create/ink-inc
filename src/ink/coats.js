@@ -6,7 +6,7 @@ import { nearestOn } from './parts.js';
  * brush still on it, makes that same glue thicker, up to MOST_COATS.
  * This has no three.js or physics, so that replays can lay the same coats.
  */
-export const MOST_COATS = 6;
+export const MOST_COATS = 3;
 export const COAT_STEP = 0.05; // metres between the points of a bead
 
 const ON_TOP = 0.3; // share of the width of the brush. Closer than this to the middle of a bead it goes over that

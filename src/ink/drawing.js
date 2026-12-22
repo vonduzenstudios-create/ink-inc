@@ -20,6 +20,7 @@ import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
 import { BODY } from '../player/tuning.js';
 import { createBody, loopOf, makePart, movePart, shapeStroke, updateMass } from './stroke.js';
+import { startOf } from './whiteout.js';
 
 const DRAWING_TIME_SCALE = 0.04;
 const MIN_STEP = 0.03; // metres the pen moves before the line grows
@@ -439,8 +440,8 @@ export class Drawing {
       this.#beginLimp(at);
       return;
     }
-    const { old, anchor, tip } = this.#startAt(at);
-    const line = { ink, points: [], base: old?.path ?? [], start: anchor?.stroke, held: new Map(), changed: true, joins: false };
+    const { old, anchor, tip, tie } = this.#startAt(at);
+    const line = { ink, points: [], base: old?.path ?? [], start: anchor?.stroke, held: new Map(), changed: true, joins: false, tie };
     // The line it continues usually rests on something, so lift the pen clear of that first.
     const start = this.#pens[ink.brush].findStart(tip ?? at, this.#blocks);
     if (!start) return;
@@ -461,11 +462,14 @@ export class Drawing {
 
   /**
    * What a line that isn't limp would start from: `old` for a sketch that it continues, or `anchor`
-   * for a drawing that it joins, or else the middle of a wheel. `tip` is the exact place.
+   * for a drawing that it joins, or else the middle of a wheel. `tip` is the exact place. A sketch
+   * of a limp line has a `tie` if it starts on glue or snaps to it.
    */
   #startAt(at) {
     const old = this.#selected === 'pencil' ? this.#sketchEnd(at) : null;
     if (old) return { old, tip: old.path.at(-1) };
+    const tie = this.#selected === 'pencil' && this.#ink.limp ? this.cords.tieAt(at, { ...this.#ink, snap: true }) : null;
+    if (tie?.glue) return { tie };
     const anchor = this.#anchorAt(at);
     const hub = this.#hubAt(at);
     // A line that already ends in the middle of the wheel comes first, but not the wheel's own rim.
@@ -510,22 +514,36 @@ export class Drawing {
   /** Start a limp line, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
   #beginLimp(at) {
     const ink = this.#ink;
-    const tie = this.cords.tieAt(at, ink);
-    const start = this.#pens[ink.brush].findStart(tie ? this.cords.placeOf(tie) : at, this.#blocks);
+    const tie = this.cords.tieAt(at, { ...ink, snap: true });
+    const start = this.#pens[ink.brush].findStart(tie && !tie.snapped ? this.cords.placeOf(tie) : at, this.#blocks);
     if (!start) return;
     const art = this.#wetArt(ink);
     this.#line = { ink, art, points: [start], base: [], held: new Map(), changed: true, joins: false, tie };
   }
 
   /** What the end of a limp line would be tied to if it were let go here. */
-  #endTie({ ink, points }) {
-    return this.cords.tieAt(points.at(-1), { width: ink.width, from: points[0] });
+  #endTie(line) {
+    const from = line.tie ? this.cords.placeOf(line.tie) : this.#path(line)[0];
+    return this.cords.tieAt(line.points.at(-1), { width: line.ink.width, from, snap: true });
+  }
+
+  /** Move the ends of a limp line over to the glue they snap to, for as much ink as that takes. */
+  #snapEnds(line) {
+    const points = this.cords.snapped(line.points, [line.tie, this.#endTie(line)]);
+    if (points === line.points) return;
+    const more = pathLength(points) - pathLength(line.points);
+    const afford = line.sketch ? Infinity : this.reserves.metresLeft(line.ink);
+    line.points = more > afford ? startOf(points, pathLength(line.points) + afford) : points;
+    if (line.sketch) return;
+    if (more < 0) this.reserves.refund(line.ink, -more);
+    else this.reserves.spend(line.ink, Math.min(more, afford));
   }
 
   /** Let go of a limp line, tied to what is at its ends now. */
   #hang(line) {
     const { points, ink, art } = line;
-    const ties = [line.tie ?? this.cords.tieAt(points[0], ink), this.#endTie(line)];
+    const from = line.tie ? this.cords.placeOf(line.tie) : points[0];
+    const ties = [line.tie ?? this.cords.tieAt(points[0], ink), this.cords.tieAt(points.at(-1), { width: ink.width, from })];
     this.cords.add({ points, ink, art, ties });
   }
 
@@ -648,9 +666,13 @@ export class Drawing {
     line.changed = false;
     const path = this.#path(line);
     if (line.sketch) line.sketch.set(path, { points: path, closed: false });
-    else line.art.setShape({ points: line.points, closed: false });
-    // The colour tells what it is going to be.
-    if (line.art && line.ink.limp) line.art.tint(this.cords.coreOf(line.points, [line.tie, this.#endTie(line)]));
+    else if (line.ink.limp) {
+      // It is shown the way it will be tied, and its colour tells what it is going to be.
+      const ties = [line.tie, this.#endTie(line)];
+      const points = this.cords.snapped(line.points, ties);
+      line.art.setShape({ points, closed: false });
+      line.art.tint(this.cords.coreOf(points, ties));
+    } else line.art.setShape({ points: line.points, closed: false });
     line.joins = !line.art?.ink.limp && path.length > 2 && loopOf(path) !== null;
     line.stack = line.art && !line.joins && !line.ink.limp ? this.#stackUnder(line) : 1;
   }
@@ -675,29 +697,31 @@ export class Drawing {
     this.stackLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
 
-  /** Circles the start of a line that would close if let go, or the spot a new line would join. A cross in it marks the middle of a wheel. */
+  /** Circles the start of a line that would close if let go, or the spot a new line would join. A cross in it marks the middle of a wheel, or glue that the line snaps to. */
   #showRing() {
     let at = null;
     let hub = null;
     const draws = !this.#fills && !this.#tool;
-    const limp = this.#selected !== 'pencil' && draws && this.#ink.limp;
+    let tie = null;
+    const limp = draws && this.#ink.limp;
+    const pencil = this.#selected === 'pencil';
     if (this.#line?.joins) [at] = this.#path(this.#line);
-    else if (this.#line?.art && limp) {
-      const tie = pathLength(this.#line.points) > MIN_LENGTH && this.#endTie(this.#line);
-      if (tie) at = this.cords.placeOf(tie);
-    }
     else if (this.#line) {
-      hub = this.#endHub(this.#line);
+      if (limp && pathLength(this.#line.points) > MIN_LENGTH) tie = this.#endTie(this.#line);
+      if (pencil && !tie?.glue) {
+        tie = null;
+        hub = this.#endHub(this.#line);
+      } else if (!limp) hub = this.#endHub(this.#line);
       at = hub?.at;
     }
     else if (!this.drawing && this.enabled && this.#hover && draws) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
-      const tie = limp && this.cords.tieAt(cursor, this.#ink);
-      if (tie) at = this.cords.placeOf(tie);
-      else if (!limp) ({ hub, tip: at } = this.#startAt(cursor));
+      if (limp && !pencil) tie = this.cords.tieAt(cursor, { ...this.#ink, snap: true });
+      else ({ hub, tip: at, tie } = this.#startAt(cursor));
     }
+    if (tie) at = this.cords.placeOf(tie);
     this.joinRing.visible = Boolean(at);
-    this.joinRing.userData.cross.visible = Boolean(hub);
+    this.joinRing.userData.cross.visible = Boolean(hub || tie?.snapped);
     if (at) this.joinRing.position.set(at.x, at.y, 3);
   }
 
@@ -948,6 +972,7 @@ export class Drawing {
     const length = pathLength(line.points);
     if (line.sketch) {
       // Too short to be meant: put back the sketch it continued, if any.
+      if (line.ink.limp && length >= MIN_LENGTH) this.#snapEnds(line);
       const path = length < MIN_LENGTH ? line.base : this.#path(line);
       if (path.length) {
         line.sketch.set(path, shapeStroke(path));
@@ -964,6 +989,7 @@ export class Drawing {
       return;
     }
     if (line.ink.limp) {
+      this.#snapEnds(line);
       emit('line', line);
       this.#hang(line);
       return;

@@ -26,8 +26,9 @@ const RECOVERS = 4; // seconds in which a patch that nearly tore is as good as n
 const LOAD_SMOOTHING = 0.2; // seconds, so that a bump counts for less than a weight that stays
 const GRIP = 0.4; // metres. A narrow patch resists being turned as if it held on this far from its middle
 const HOLD_WAIT = 0.3; // seconds the brush has to rest before it goes on laying glue
-const HOLD_COATS = 2; // coats it then lays in a second
-const TIE_REACH = 0.1; // how far outside a patch a line may end and still be tied to it
+const HOLD_COATS = 1; // coats it then lays in a second
+const TIE_REACH = 0.1; // how far outside a patch a line may end and still be tied to it,
+const SNAP_REACH = 0.5; // or be pulled over to it
 
 /** A bead of glue: { points, coats, ink, units }. It is on the page, not in the world. */
 class Patch extends Coats {
@@ -276,6 +277,22 @@ export class Glue {
     const t = (best.ink.width / 2) * 0.9 / d;
     const inside = { x: at.x + (p.x - at.x) * t, y: at.y + (p.y - at.y) * t };
     return { at: inside, glue: glue.filter((patch) => patch.gapTo(inside) < 0.01) };
+  }
+
+  /**
+   * The nearest glue that a line that ends at a point can snap to: { at, glue, snapped }, or null.
+   * @param from where the line started. Its end isn't pulled back to that glue.
+   */
+  snapAt(p, from = null) {
+    let best = null;
+    let least = SNAP_REACH;
+    for (const patch of this.patches) {
+      const gap = patch.gapTo(p);
+      if (gap < least && !(from && patch.gapTo(from) < 0.01)) [least, best] = [gap, patch];
+    }
+    if (!best) return null;
+    const { x, y } = best.nearest(p).at;
+    return { at: { x, y }, glue: this.patches.filter((patch) => patch.gapTo({ x, y }) < 0.01), snapped: true };
   }
 
   /** Hang this many newtons on the glue that a line is tied to, for this step. */

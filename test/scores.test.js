@@ -252,9 +252,9 @@ test('scores and times are easy to read', () => {
 test('glue counts as ink, and only in a level that has some', () => {
   const on = { ...level, ink: { ...level.ink, glue: 6 } };
   const run = makeRun(3000, { on });
-  run.paints = [{ at: 1, until: 9, ink: 'glue', width: 56, points: [0, 0, 100, 0], spent: 1500 }, { at: 2, until: 9, ink: 'glue', width: 56, points: [50, 0], spent: 1500, over: true }];
-  run.share = shareLeft(6000, on);
-  assert.equal(checkRun(run, on).used, 6000);
+  run.paints = [{ at: 1, until: 9, ink: 'glue', width: 56, points: [0, 0, 100, 0], spent: 3000 }, { at: 2, until: 9, ink: 'glue', width: 56, points: [50, 0], spent: 1000, over: true }];
+  run.share = shareLeft(7000, on);
+  assert.equal(checkRun(run, on).used, 7000);
   const [patch, more] = run.paints;
   assert.throws(() => checkRun({ ...run, paints: [patch, { ...more, points: [300, 0] }] }, on), /more glue/);
   assert.throws(() => checkRun(run, level), /paint/);

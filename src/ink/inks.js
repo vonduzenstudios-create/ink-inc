@@ -76,8 +76,8 @@ export const INKS = {
     width: 0.56,
     line: 0xe3edf1,
     core: 0xa3b8c4,
-    dab: 0.5,
-    cost: 1.7,
+    dab: 1,
+    cost: 3.4,
   },
   whiteout: {
     name: 'Correction fluid: brush it over walls, ground and your own drawings to erase them. Shaded ground is permanent',

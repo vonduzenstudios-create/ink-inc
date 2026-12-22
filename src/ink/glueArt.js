@@ -5,7 +5,7 @@ import { COAT_STEP, MOST_COATS } from './coats.js';
 import { distToSegment } from './geometry.js';
 
 const SHADOW = 0.09; // metres around the glue that its shadow can reach
-const PLAIN = 3; // coats, if it isn't told how many there are
+const PLAIN = 1 + 0.4 * (MOST_COATS - 1); // coats, if it isn't told how many there are
 const GROWS = 0.36; // how much wider it gets from one coat to the most, as a share of the brush
 const THICKEST = 1.216; // times the width of the brush, with the most coats. With PLAIN ones it is as wide as the brush
 const FLOW = 0.12; // metres that thicker glue spreads along a bead
