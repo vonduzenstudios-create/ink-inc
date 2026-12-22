@@ -1,11 +1,10 @@
-import { distToSegment, resample } from '../ink/geometry.js';
 import {
-  areaFrom, boundsOf, boxArea, boxesMeet, brushArea, grow, holdsPoint, intersect, piecesOf, ringsOf, sizeOf, subtract, tidy, unite,
+  areaFrom, boundsOf, boxArea, boxesMeet, brushArea, grow, holdsPoint, intersect, piecesOf, sizeOf, subtract, tidy, unite,
 } from './clip.js';
 
 const THIN = 0.14; // metres; what is left of the ground has to be thicker than this somewhere
 const CRUMB = 0.12; // square metres; anything smaller that comes loose is gone
-const CUT_OUT = 0.5; // share of a piece's outline that is a cut, above which it comes loose
+const TOUCH = 0.03; // metres between two solids that still hold on to each other
 const START_ROOM = 0.9; // metres to each side of the start that stay, so nobody starts over a hole
 const START_DEPTH = 2; // and how far down
 const DOOR_ROOM = 1;
@@ -15,16 +14,16 @@ const MARGIN = 100; // metres around the page
  * The shape of a level's walls and floors, and what is left of them as parts are erased. It has
  * no physics or artwork, so the score server can use it too.
  *
- * A piece that was cut out, which means that most of its outline is a cut, comes loose. Other
- * pieces stay on the page. In two dimensions every way through a wall parts it from top to
- * bottom, and the way would close again if the rest of the wall came down.
+ * A piece comes loose once nothing holds it: it isn't connected to ground that can't be erased,
+ * such as the edge of the page, not even through other solids that it touches. A solid that a level
+ * lets float in the air hangs on by the biggest piece that is left of it.
  *
  * Some parts can't be erased: solids with `permanent: true`, the boxes in the level's `permanent`
  * list ({ x, y, w, h }), everything outside its bounds, and what the start, the exit, seesaws and
  * thorns stand on.
  */
 export class Terrain {
-  /** One for each of the level's solids: { points, color, permanent, whole, box, pieces }. */
+  /** One for each of the level's solids: { points, color, permanent, whole, box, pieces, floats }. */
   parts;
   /** The ground that has to be marked as permanent: [{ area, color }]. */
   permanent = [];
@@ -33,7 +32,7 @@ export class Terrain {
   constructor(level) {
     this.parts = level.solids.map(({ points, color, permanent = false }) => {
       const whole = areaFrom(points);
-      return { points, color, permanent, whole, box: boundsOf(whole), pieces: [whole] };
+      return { points, color, permanent, whole, box: boundsOf(whole), pieces: [whole], floats: false };
     });
     if (!level.ink.whiteout) return;
     const marked = [...(level.permanent ?? []), ...neededBoxes(level)].reduce((area, box) => unite(area, boxArea(box)), []);
@@ -42,6 +41,8 @@ export class Terrain {
       const area = permanent ? whole : intersect(whole, marked);
       return area.length ? [{ area, color }] : [];
     });
+    const held = this.#held();
+    for (const part of this.parts) part.floats = !held.has(part.whole);
   }
 
   /** How many square metres a brush of this width would erase on its way along these points. */
@@ -62,18 +63,45 @@ export class Terrain {
 
   /**
    * Erase what a brush of this width covers on its way along these points. Tells what changed, as
-   * [{ part, gone, loose }]: the area that a part lost, and the pieces of it that came loose.
+   * [{ part, gone, loose }]: the area that a part lost, and the pieces of it that came loose. That
+   * can be a part that the brush never touched, if what it stood on is gone.
    */
   erase(points, width) {
-    return this.#under(brushArea(points, width)).map(({ part, erased }) => {
-      const before = part.pieces.flat();
-      const pieces = piecesOf(tidy(subtract(before, erased))).filter((piece) => grow(piece, -THIN / 2).length);
-      const most = Math.max(...pieces.map(sizeOf));
-      const isLoose = (piece) => sizeOf(piece) < most && !intersect(piece, this.#kept).length && cutShare(piece, part.points) > CUT_OUT;
-      const loose = pieces.filter(isLoose);
-      part.pieces = pieces.filter((piece) => !loose.includes(piece));
-      return { part, gone: subtract(before, part.pieces.flat()), loose: loose.filter((piece) => sizeOf(piece) > CRUMB) };
+    const under = this.#under(brushArea(points, width));
+    if (!under.length) return [];
+    const before = new Map(this.parts.map((part) => [part, part.pieces]));
+    for (const { part, erased } of under) {
+      part.pieces = piecesOf(tidy(subtract(part.pieces.flat(), erased))).filter((piece) => grow(piece, -THIN / 2).length);
+    }
+    const held = this.#held();
+    return this.parts.flatMap((part) => {
+      const loose = part.pieces.filter((piece) => !held.has(piece));
+      if (loose.length) part.pieces = part.pieces.filter((piece) => held.has(piece));
+      if (part.pieces === before.get(part)) return [];
+      const gone = subtract(before.get(part).flat(), part.pieces.flat());
+      return [{ part, gone, loose: loose.filter((piece) => sizeOf(piece) > CRUMB) }];
     });
+  }
+
+  /** The pieces that are held in place, by themselves or by others that they touch. */
+  #held() {
+    const all = this.parts.flatMap((part) => part.pieces.map((piece) => ({ part, piece, box: boundsOf(piece) })));
+    const biggest = (pieces) => pieces.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a));
+    const holds = ({ part, piece }) =>
+      part.permanent || (part.floats && piece === biggest(part.pieces)) || intersect(piece, this.#kept).length > 0;
+    const found = all.filter(holds);
+    const held = new Set(found.map(({ piece }) => piece));
+    // The list grows while it is gone through.
+    for (const { part, piece, box } of found) {
+      const reach = grow(piece, TOUCH);
+      for (const other of all) {
+        if (other.part === part || held.has(other.piece) || !boxesMeet(box, other.box, TOUCH)) continue;
+        if (!intersect(other.piece, reach).length) continue;
+        held.add(other.piece);
+        found.push(other);
+      }
+    }
+    return held;
   }
 
   /** True if there is ground at a point. */
@@ -87,14 +115,6 @@ export class Terrain {
     for (const part of changed) part.pieces = [part.whole];
     return changed;
   }
-}
-
-/** How much of a piece's outline is a cut, rather than the edge of the solid that it was part of. */
-function cutShare([outline], points) {
-  const [ring] = ringsOf([outline]);
-  const places = resample(ring, 0.05, true);
-  const isCut = (p) => points.every((a, i) => distToSegment(p, a, points[(i + 1) % points.length]) > 0.01);
-  return places.filter(isCut).length / places.length;
 }
 
 /** Boxes of ground that a level can't do without. */
