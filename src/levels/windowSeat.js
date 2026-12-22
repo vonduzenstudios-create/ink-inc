@@ -18,13 +18,12 @@ const block = (left, bottom, right, top) => [
  * Wind blows through a hall, in at one barred window and out of another. The way on is a cave under it, where the air
  * hardly moves, over water that flows back toward the start. Close the window, such as with a line in
  * front of the bars, and the wind has to go down through the cave instead, and takes a boat along.
- * A low stone over the water is there because running inside a loop would beat the current without any
- * wind. It has room above it, or the wind couldn't get past. The far bank is steep for the same reason.
+ * The far bank is steep, so running over inside a loop is hard work.
  */
 export const windowSeat = {
   id: 'window-seat',
   name: 'Window Seat',
-  hint: 'There is plenty of wind. It is just in the wrong place.',
+  hint: ['There is plenty of wind. It is just in the wrong place.', 'Close the window at the end of the hall with a line, and the wind blows through the cave. It takes a boat along.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 6, y: BANK },
   ink: { black: 26 },
@@ -75,7 +74,6 @@ export const windowSeat = {
     // The bars at both ends of the hall, too close together to climb through.
     ...[0.75, 1.85, 2.95].map((y) => ({ color: STONE, superglue: true, points: block(-1.8, y, -1, y + 0.35) })),
     ...[1.3, 2.35].map((y) => ({ color: STONE, superglue: true, points: block(WINDOW, y, WINDOW + 0.8, y + 0.35) })),
-    { color: STONE, superglue: true, points: block(26, WATER + 1.55, 27.4, WATER + 2.9) },
   ],
   clouds: [
     { x: 33, y: 4.4, scale: 1.2 },

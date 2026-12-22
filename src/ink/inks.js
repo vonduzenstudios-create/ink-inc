@@ -24,7 +24,7 @@ const SOLID_FILL = METRES_PER_UNIT / PEN_WIDTH;
  * trampoline if it was drawn straight between two ties (see cords.js).
  */
 export const BRUSHES = {
-  fineTip: { name: 'Fine tip: a floppy line to tie to things, such as glue. Drawn straight between two of them it is a trampoline, and otherwise a rope', ...line(0.09), limp: true },
+  fineTip: { name: 'Fine tip: ties things together. Drawn straight it pulls, and you can bounce on it. Drawn loosely it is a rope', ...line(0.09), limp: true },
   pen: { name: 'Pen: draw over a line to make it stronger', ...line(PEN_WIDTH), stiffness: 20000, strength: 22500 },
   marker: { name: 'Marker: as strong as three pen lines, for less than two', ...line(0.32), stiffness: 540000, strength: 71500 },
 };

@@ -15,10 +15,10 @@ const FAR = -2;
 export const wishingWell = {
   id: 'wishing-well',
   name: 'Wishing Well',
-  hint: 'A coin for a wish. An apple for the teacher.',
+  hint: ['Whatever sinks in the well makes the water rise. An apple floats.', 'Drop two big circles in the well and fill them with ink, then pour in all of your water. The wind does the rest.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 28, y: FAR },
-  ink: { black: 68, watercolor: 4 },
+  ink: { black: 68, watercolor: 5 },
   brushes: ['pen', 'marker'],
   time: 200,
   bounds: { left: -2, right: 33, bottom: -8, top: 11 },
