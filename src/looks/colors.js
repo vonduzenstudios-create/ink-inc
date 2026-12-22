@@ -33,8 +33,7 @@ export function accentLine(id, other, share) {
   };
 }
 
-/** The colour of a drop of the player's ink that isn't black. */
-export const accentDrop = () => {
-  const { ink } = worn();
+/** The colour of a drop of someone's ink that isn't black. */
+export const accentDrop = ({ ink } = worn()) => {
   return ink === 'rainbow' ? RAINBOW[Math.floor(Math.random() * RAINBOW.length)].getHex() : (HEXES[ink] ?? ACCENT);
 };

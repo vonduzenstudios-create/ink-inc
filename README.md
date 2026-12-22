@@ -31,7 +31,7 @@ Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the las
 
 ## Pens
 
-Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
+Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
 
 ## Helium
 
@@ -96,6 +96,12 @@ Finishing pages earns good boy points, and the catalog (the open book in the bar
 - **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
 - **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. Never reuse or rename an id, because browsers and replays have them.
 
+## Racing a ghost
+
+"Race" under a replay, or the ghost beside a run in the top 100, puts that run on the page while you play: the player and all they drew, at 10% opacity. The ghost starts with your clock and starts over whenever you do. It keeps the pace that the run had on the clock, so it also goes on while you draw or plan. It touches nothing, makes no sound and isn't in your own replay. It stays until you press the × beside the clock or go to another level. Crates, erased walls and painted water of the other run are not shown.
+
+Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`). For older ones it is made up from the time they took in all, so they arrive on time, but may be early or late on the way.
+
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
@@ -108,11 +114,12 @@ Finishing pages earns good boy points, and the catalog (the open book in the bar
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
+- `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
 - `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
 - `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
 
 ## Top 100 boards
 

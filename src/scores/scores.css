@@ -101,8 +101,8 @@
 
 .score-board li {
   display: grid;
-  grid-template-columns: 38px 1fr 58px 58px 54px 22px 42px;
-  gap: 8px;
+  grid-template-columns: 38px 1fr 58px 58px 54px 22px 40px 40px;
+  gap: 6px;
   align-items: center;
   height: 44px;
   padding: 0 14px;
@@ -143,16 +143,29 @@
   font-size: 19px;
 }
 
-.score-board .watch {
+.score-board .watch,
+.score-board .race {
   width: 40px;
   height: 32px;
   padding: 0;
 }
 
-.score-board .watch svg {
+.score-board .watch svg,
+.score-board .race svg {
   display: block;
   width: 18px;
   margin: 0 auto;
+}
+
+.score-board .race path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.score-board .race svg {
+  width: 21px;
 }
 
 .score-board footer {
@@ -195,7 +208,7 @@
 
 @media (max-width: 480px) {
   .score-board li {
-    grid-template-columns: 30px 1fr 56px 18px 40px;
+    grid-template-columns: 30px 1fr 56px 18px 40px 40px;
   }
 
   .score-board .time,

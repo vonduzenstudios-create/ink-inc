@@ -3,8 +3,9 @@ import { BODY } from '../player/tuning.js';
 
 // Kilograms, metres and seconds. The player weighs 60, a crate 30, and a drawn car or boat well under
 // 100. None of these are enough to kill, whatever they do.
-const HEAVY = 100; // what comes down on the player has to weigh this much where it hits
+const HEAVY = 100; // what comes down on the player has to weigh this much, whatever its shape and wherever it hits
 const BLOW = 700; // and this much times its speed
+const FALLING = 4; // and move at least this fast, or walking into something propped up could bring it down on them
 const ROLLING = 140; // what rolls over them has to weigh this much
 const RUNS_OVER = 3; // and move at least this fast over the ground
 const BOWLED = 0.08; // seconds that it has to keep pushing, unless it comes at that speed itself
@@ -73,8 +74,8 @@ export class Crush {
     for (const push of pushes) {
       if (push.y > -0.5 || push.body?.handle === motor.ground?.body?.handle) continue;
       const speed = this.#speedOf(push, motor);
-      const mass = speed > 0 ? massAt(push) : 0;
-      if (mass > HEAVY && mass * speed > BLOW) return { kind: 'squash', a: 0, b: speed, body: push.body };
+      const mass = push.body?.isDynamic() ? push.body.mass() : 0;
+      if (mass > HEAVY && speed > FALLING && mass * speed > BLOW) return { kind: 'squash', a: 0, b: speed, body: push.body };
     }
     return null;
   }
@@ -116,13 +117,6 @@ export class Crush {
     this.#pinned = most > LYING * Math.abs(motor.world.gravity.y) ? this.#pinned + dt : 0;
     return this.#pinned > PIN_TIME ? { kind: 'squash', a: wall, b: 0 } : null;
   }
-}
-
-/** How heavy a body feels where it pushes. Something that hits with its tip turns away. */
-function massAt({ body, at, x, y }) {
-  const c = body.worldCom();
-  const arm = (at.x - c.x) * y - (at.y - c.y) * x;
-  return 1 / (1 / body.mass() + arm ** 2 / body.principalInertia());
 }
 
 /**

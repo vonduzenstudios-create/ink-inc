@@ -4,9 +4,10 @@ import { simplify } from '../ink/geometry.js';
 import { pieceAt } from '../ink/parts.js';
 import { worn } from '../looks/worn.js';
 import { BODY } from '../player/tuning.js';
-import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION, WATER_STEP } from './format.js';
+import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, FRAME_RATE, MAX_FRAMES, MAX_PACE, packPose, PLAYER_TRACKS, VERSION, WATER_STEP } from './format.js';
 
 const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
+const PACE_SLACK = 3; // steps that the saved pace may be off, because the clock moves once for each drawn frame
 const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
 
 const cm = (metres) => Math.round(metres * 100);
@@ -51,6 +52,7 @@ export class Recorder {
     };
     this.full = false;
     this.quiet = 0;
+    this.arrived = false;
     this.live = new Map(); // drawings in the world, and what is saved about each
     this.liveCords = new Map(); // limp lines, and what is saved about each
     this.livePaints = new Map(); // what is brushed on the page, and what is saved about each
@@ -72,6 +74,8 @@ export class Recorder {
     this.#run.exit = this.#now;
     this.#run.share = share;
     this.#run.clock = clock;
+    this.#keepPace(this.#now, clock, 0);
+    this.arrived = true; // the clock stands still from here on
   }
 
   /** The finished run, or null if it was too long to keep. */
@@ -87,6 +91,7 @@ export class Recorder {
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
     if (Object.keys(worn()).length) run.look = { ...worn() };
+    if (!run.pace?.length) delete run.pace;
     if (run.player.breath.every((share) => share === 100)) delete run.player.breath;
     return run;
   }
@@ -120,6 +125,7 @@ export class Recorder {
     this.quiet = news ? 0 : this.quiet + 1;
     if (this.quiet > WAIT) return;
     for (const [track, value] of row) track.push(value);
+    if (this.#game.hasBegun && !this.arrived) this.#keepPace(run.frames, Math.round(this.#game.clock * FRAME_RATE), PACE_SLACK);
     run.frames++;
     this.full = run.frames >= MAX_FRAMES;
   }
@@ -127,6 +133,14 @@ export class Recorder {
   /** The newest frame. */
   get #now() {
     return Math.max(0, this.#run.frames - 1);
+  }
+
+  /** Note when a frame was, if that is more than `slack` steps off from what the last note says. */
+  #keepPace(frame, clock, slack) {
+    const pace = (this.#run.pace ??= []);
+    const [lastFrame, lastClock] = pace.slice(-2);
+    const isNews = !pace.length || (frame > lastFrame && clock >= lastClock && Math.abs(clock - lastClock - (frame - lastFrame)) > slack);
+    if (isNews && pace.length < MAX_PACE * 2) pace.push(frame, clock);
   }
 
   /** Something that belongs to the step that is being simulated now. */

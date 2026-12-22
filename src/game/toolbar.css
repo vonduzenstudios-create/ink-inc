@@ -84,11 +84,6 @@
   cursor: pointer;
 }
 
-.pages button[aria-current] {
-  background: #141416;
-  color: #fff;
-}
-
 .pages b {
   position: absolute;
   right: -7px;

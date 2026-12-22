@@ -35,7 +35,7 @@ const shocked = build({
  * that presses is at each place, with `room(along)`, and when the ink bursts out.
  */
 class Flattened {
-  constructor({ root, feet, pose, turn, solids, wall = 0 }) {
+  constructor({ root, feet, pose, turn, solids, getLook, wall = 0 }) {
     this.root = root;
     this.wall = wall;
     this.turn = turn;
@@ -45,7 +45,7 @@ class Flattened {
     this.tall = wall ? WIDE : TALL;
     this.age = 0;
     this.sinceFlat = -1; // seconds, once they are flat
-    this.figure = new Figure();
+    this.figure = new Figure(getLook);
     this.figure.mesh.position.set(this.origin.x, this.origin.y, DEPTH);
     root.add(this.figure.mesh);
     this.drops = new Drops(root, solids);
@@ -125,7 +125,7 @@ class Flattened {
     };
     splat(0, 0.12, 1.5, INK);
     for (const side of [-1, 1]) splat(side * between(0.55, 0.8), between(0.05, 0.2), between(0.55, 0.8), INK);
-    splat(between(-0.5, 0.5), 0.3, 0.4, accentDrop());
+    splat(between(-0.5, 0.5), 0.3, 0.4, accentDrop(this.figure.getLook()));
     for (let i = 0; i < 34; i++) {
       const side = Math.random() < 0.5 + lean * 0.3 ? 1 : -1;
       const from = this.place(middle + side * between(0.2, 0.75), 0.08);
@@ -135,7 +135,7 @@ class Flattened {
       const big = i % 3 === 0;
       drops.add(origin.x + from.x, origin.y + from.y, v.x, v.y, {
         size: big ? between(0.09, 0.15) : between(0.035, 0.075),
-        color: i % 6 === 1 ? accentDrop() : INK,
+        color: i % 6 === 1 ? accentDrop(this.figure.getLook()) : INK,
         stains: big,
       });
     }

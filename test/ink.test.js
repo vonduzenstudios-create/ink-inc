@@ -227,7 +227,7 @@ test('each ink drains only its own reserve, by the cost of the brush', () => {
  * Lay a line over a gap and drop a weight on its middle from this height.
  * Returns how far the line sags, or null if it snaps.
  */
-function loadBridge(brush, span, weight, drop = 0) {
+function loadBridge(brush, span, weight, drop = 0, passes = 1) {
   const physics = createPhysics();
   const { RAPIER, world } = physics;
   for (const side of [-1, 1]) {
@@ -237,7 +237,7 @@ function loadBridge(brush, span, weight, drop = 0) {
   const brushed = dip('black', brush);
   const y = brushed.width / 2 + 0.01;
   const shape = shapeStroke([{ x: -span / 2 - 0.4, y }, { x: span / 2 + 0.4, y }]);
-  const { body, bend, part } = createStroke(physics, shape, brushed);
+  const { body, bend, parts: [part] } = drawJoined(physics, ...Array(passes).fill([shape.points, brush]));
   const middle = () => body.translation().y + bend.pointsOf(part)[part.points.length >> 1].y;
   const holds = (seconds) => {
     for (let i = 0; i < seconds / DT; i++) {
@@ -266,9 +266,17 @@ test('every solid brush holds the player, and thicker lines bend less', () => {
 });
 
 test('thicker lines hold heavier loads before they snap', () => {
-  assert.notEqual(loadBridge('pen', 4.5, 300), null);
-  assert.equal(loadBridge('pen', 4.5, 1000), null);
-  assert.notEqual(loadBridge('marker', 4.5, 1000), null);
+  assert.notEqual(loadBridge('pen', 4.5, 100), null);
+  assert.equal(loadBridge('pen', 4.5, 400), null);
+  assert.notEqual(loadBridge('marker', 4.5, 400), null);
+});
+
+test('one line holds the player over a short gap, and a long one takes two', () => {
+  assert.notEqual(loadBridge('pen', 5.2, 60), null);
+  assert.equal(loadBridge('pen', 7.4, 60), null, 'the second gap of level 1');
+  const doubled = loadBridge('pen', 7.4, 60, 0, 2);
+  assert.ok(doubled !== null && doubled < 0.3, `two lines sag ${doubled} m`);
+  assert.notEqual(loadBridge('marker', 9, 60), null);
 });
 
 test('a long line survives being dropped across several supports', () => {
