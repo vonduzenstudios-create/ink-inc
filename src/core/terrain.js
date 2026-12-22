@@ -1,9 +1,8 @@
 import {
-  areaFrom, boundsOf, boxArea, boxesMeet, brushArea, grow, holdsPoint, intersect, piecesOf, sizeOf, subtract, tidy, unite,
+  areaFrom, boundsOf, boxArea, boxesMeet, brushArea, grow, holdsPoint, intersect, piecesLeft, sizeOf, subtract, unite,
 } from './clip.js';
 
-const THIN = 0.14; // metres; what is left of the ground has to be thicker than this somewhere
-const CRUMB = 0.12; // square metres; anything smaller that comes loose is gone
+export const CRUMB = 0.12; // square metres; anything smaller that comes loose is gone
 const TOUCH = 0.03; // metres between two solids that still hold on to each other
 const START_ROOM = 0.9; // metres to each side of the start that stay, so nobody starts over a hole
 const START_DEPTH = 2; // and how far down
@@ -71,7 +70,7 @@ export class Terrain {
     if (!under.length) return [];
     const before = new Map(this.parts.map((part) => [part, part.pieces]));
     for (const { part, erased } of under) {
-      part.pieces = piecesOf(tidy(subtract(part.pieces.flat(), erased))).filter((piece) => grow(piece, -THIN / 2).length);
+      part.pieces = piecesLeft(part.pieces.flat(), erased);
     }
     const held = this.#held();
     return this.parts.flatMap((part) => {

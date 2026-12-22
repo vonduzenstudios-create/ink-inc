@@ -169,6 +169,49 @@ test('a block that is cut out of the ground comes loose', () => {
   assert.ok(Math.abs(x - 5.5) < 0.6 && y < -1.3, `${x} ${y}`);
 });
 
+const around = [{ x: 4, y: 0.2 }, { x: 4, y: -2.6 }, { x: 8, y: -2.6 }, { x: 8, y: 0.2 }];
+
+test('a fallen block can be cut in two, and both halves are loose', () => {
+  const { physics, level, step } = build();
+  level.ground.erase(around, BRUSH);
+  step(90);
+  const [block] = level.movers;
+  const { x, y } = block.body.translation();
+  const mass = block.body.mass();
+  const cut = down(x, y + 2, y - 2);
+  const size = level.ground.sizeUnder(down(x, y + 2, y - 0.9), BRUSH);
+  assert.ok(size > 0.8 * 1.5 && size < 0.8 * 2.4, `${size}`);
+  level.ground.erase(cut, BRUSH);
+  assert.equal(level.movers.length, 2);
+  assert.equal(level.movers[0], block);
+  const masses = level.movers.map(({ body }) => body.mass());
+  assert.ok(masses[0] + masses[1] < mass - 0.8 * 1.5 * 45 && Math.min(...masses) > 50, `${masses} of ${mass}`);
+  const sides = level.movers.map(({ body }) => Math.sign(body.worldCom().x - x));
+  assert.deepEqual(sides.sort(), [-1, 1]);
+  // Each half can be pushed without the other.
+  for (const { body } of level.movers) body.setLinvel({ x: Math.sign(body.worldCom().x - x) * 3, y: 0 }, true);
+  const before = level.movers.map(({ body }) => body.worldCom().x);
+  step(10);
+  level.movers.forEach(({ body }, i) => assert.ok(Math.abs(body.worldCom().x - before[i]) > 0.1));
+  const bodies = physics.world.bodies.len();
+  level.reset();
+  assert.equal(level.movers.length, 0);
+  assert.equal(physics.world.bodies.len(), bodies - 2);
+});
+
+test('a fallen block can be erased completely', () => {
+  const { level, step } = build();
+  level.ground.erase([{ x: 4, y: 0.2 }, { x: 4, y: -1.6 }, { x: 5.8, y: -1.6 }, { x: 5.8, y: 0.2 }], BRUSH);
+  step(90);
+  const [block] = level.movers;
+  const { x, y } = block.body.worldCom();
+  level.ground.erase([{ x: x - 0.4, y: y + 0.5 }, { x: x + 0.4, y: y + 0.5 }, { x: x + 0.4, y: y - 0.2 }, { x: x - 0.4, y: y - 0.2 }], 1.1);
+  assert.ok(block.gone && level.movers.length === 1);
+  step(30);
+  level.reset();
+  assert.equal(level.movers.length, 0);
+});
+
 test('the start, the exit, what is marked and the edge of the page can not be erased', () => {
   const { level } = build({
     exit: { x: 12, y: 0 },
@@ -191,12 +234,12 @@ test('restarting puts everything back, and tells about it', () => {
   const bodies = physics.world.bodies.len();
   const colliders = physics.world.colliders.len();
   const { solids } = level;
-  const around = [{ x: 4, y: 0.2 }, { x: 4, y: -2 }, { x: 7, y: -2 }, { x: 7, y: 0.2 }];
+  const ring = [{ x: 4, y: 0.2 }, { x: 4, y: -2 }, { x: 7, y: -2 }, { x: 7, y: 0.2 }];
   const told = [];
   const stop = on('ground', (e) => told.push(e.solids));
-  level.ground.erase(around, BRUSH);
+  level.ground.erase(ring, BRUSH);
   level.reset(); // also before the hole was open
-  level.ground.erase(around, BRUSH);
+  level.ground.erase(ring, BRUSH);
   step(20);
   level.reset();
   level.reset();

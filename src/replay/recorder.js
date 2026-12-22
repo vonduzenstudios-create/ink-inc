@@ -285,10 +285,10 @@ export class Recorder {
 
 const emptyTracks = (names) => Object.fromEntries(names.map((name) => [name, []]));
 
-/** For a piece that was cut out of the ground just now, and lay still until then. */
+/** For a piece that came loose just now, and is where it was until then. */
 function restingTracks(body, frames) {
   const { x, y } = body.translation();
-  const still = { x: cm(x), y: cm(y), angle: 0 };
+  const still = { x: cm(x), y: cm(y), angle: Math.round(body.rotation() / ANGLE) };
   return Object.fromEntries(BODY_TRACKS.map((name) => [name, new Array(frames).fill(still[name])]));
 }
 
