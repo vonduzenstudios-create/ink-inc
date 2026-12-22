@@ -189,9 +189,9 @@ class InsideArt {
   #rebuild(silhouette) {
     this.#revision = silhouette.revision;
     this.clear();
-    const sealed = silhouette.solid.filter((cell) => silhouette.kind[cell] === 2);
+    const sealed = silhouette.solid.filter((cell) => silhouette.isSealed(cell));
     const dry = [...sealed, ...silhouette.hollows.flatMap(({ cells }) => cells)];
-    if (dry.length) this.#add(rowsOf(silhouette, dry), this.dryMaterial, ORDER.dry);
+    if (dry.length) this.#add(rowsOf(silhouette, silhouette.withRim(dry)), this.dryMaterial, ORDER.dry);
     for (const hollow of silhouette.hollows) {
       const material = new THREE.ShaderMaterial({
         ...multiply,

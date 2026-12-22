@@ -60,14 +60,14 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   return {
     /** All of the level's artwork. */
     root,
+    /** Everything that can move, as { body, outline, art }, always in the same order. The outline is around the body. */
+    movers: [...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank }))],
     exit,
     thorns,
     stains,
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
-    /** Everything that water and wind can push, with its outline around the body. */
-    movable: [...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank }))],
     /** Put everything that can move back where it started. */
     reset() {
       for (const { body, home } of movable) physics.place(body, home);

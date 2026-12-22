@@ -4,28 +4,27 @@ import { updateMass } from '../ink/stroke.js';
 
 const poseOf = (body) => ({ ...body.translation(), angle: body.rotation() });
 
-const BENT = 0.05; // metres a drawing bends before its shape is worked out again
+const BENT = 0.035; // metres a drawing bends before its shape is worked out again
 
-/** Where a drawing's lines are now. Keeps the same answer until they have bent enough to matter. */
-function feltShape(stroke) {
-  const { bend, parts } = stroke;
-  const now = parts.map((part) => bend?.pointsOf(part) ?? part.points);
-  const felt = stroke.felt;
-  const same = felt?.parts === parts && now.every((points, k) =>
-    points.every((p, i) => dist(p, felt.points[k][i]) < BENT));
-  if (!same) stroke.felt = { parts, points: now };
-  return stroke.felt;
+/**
+ * The lines of a drawing, as lists of points. Gives back the same answer as last time until
+ * they have bent enough to matter.
+ */
+export function feltShape(last, now) {
+  const same = last?.every((points, k) => points.every((p, i) => dist(p, now[k][i]) < BENT));
+  return same ? last : now;
 }
 
 /** A finished drawing, as Weather wants it. */
 export function drawnThing(stroke) {
   const { body, bend, parts } = stroke;
-  const felt = bend || !stroke.felt ? feltShape(stroke) : stroke.felt;
+  stroke.felt = feltShape(stroke.felt, parts.map((part) => bend?.pointsOf(part) ?? part.points));
+  const { felt } = stroke;
   return {
     key: stroke,
     shape: felt,
     outlines: () => parts.map((part, k) => ({
-      points: felt.points[k],
+      points: felt[k],
       closed: part.closed,
       width: part.ink.width,
       owners: Array.from({ length: part.closed ? part.points.length : pieceCount(part) }, (_, i) =>
@@ -46,11 +45,18 @@ export function drawnThing(stroke) {
 
 /** Something solid that belongs to the level: { body, outline, art }, with the outline around its body. */
 export function levelThing({ body, outline, art }) {
+  return { ...levelScenery({ outline, art }), key: body.handle, pose: poseOf(body), body };
+}
+
+/** The same in a recording, where only its artwork moves. */
+export function levelScenery({ outline, art }) {
   return {
-    key: body.handle,
+    key: art,
     outlines: () => [{ points: outline, closed: true, width: 0.1 }],
-    pose: poseOf(body),
-    body,
+    pose: shownPose(art),
     art,
   };
 }
+
+/** Where something is drawn. */
+export const shownPose = ({ position, rotation }) => ({ x: position.x, y: position.y, angle: rotation.z });

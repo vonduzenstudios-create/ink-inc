@@ -1,0 +1,246 @@
+import * as THREE from 'three';
+import { INK } from '../art/palette.js';
+import { emit } from '../core/events.js';
+import { buildLevel } from '../core/level.js';
+import { createPhysics } from '../core/physics.js';
+import { Bits } from '../ink/bits.js';
+import { levelScenery } from '../weather/things.js';
+import { Weather } from '../weather/weather.js';
+import { WeatherArt } from '../weather/weatherArt.js';
+import { penArt } from '../visuals/sketch.js';
+import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
+import { Ghost } from './ghost.js';
+import { InkBody, InkLine } from './inkBody.js';
+import { Timeline } from './timeline.js';
+
+const SNAP = EVENTS.indexOf('snap');
+const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
+const DRAWING_TIME_SCALE = 0.04; // makes the page go gray, as it does while playing
+
+/**
+ * Shows a saved run. Nothing is simulated: the physics world only lends its colliders to
+ * the level's artwork, and never takes a step.
+ */
+export class Playback {
+  playing = true;
+  speed = 1;
+  time = 0;
+  #root = new THREE.Group();
+  #bodies = new Map(); // artwork by number, made when it is first needed
+  #lines = new Map();
+  #frame = 0;
+  #events = 0; // how many have been played
+  #jumped = true;
+
+  /** Builds everything out of sight. Throws if the run can't be shown. */
+  constructor({ run, view, loop, visuals }) {
+    this.run = run;
+    this.view = view;
+    this.loop = loop;
+    this.visuals = visuals;
+    this.timeline = new Timeline(run);
+    this.duration = this.timeline.duration;
+    this.capacity = Object.values(run.level.ink).reduce((a, b) => a + b, 0) * 1000;
+    this.physics = createPhysics();
+    const { RAPIER, world } = this.physics;
+    this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
+    this.weather = run.level.water || run.level.winds ? new Weather(run.level, -world.gravity.y) : null;
+    this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
+    this.ghost = new Ghost({ run, scene: this.#root });
+    this.bits = new Bits(this.#root);
+    this.pen = penArt();
+    this.pen.rotation.z = -0.62;
+    this.pen.visible = false;
+    this.#root.add(this.pen);
+  }
+
+  /** Put the replay on the page. */
+  open() {
+    this.view.scene.add(this.#root);
+    this.view.snap(this.ghost.position, this.level.bounds);
+    this.visuals.openPage(this.level, this.physics);
+  }
+
+  /** Share of the ink that is left at this moment. */
+  get inkLeft() {
+    const { stops } = this.timeline;
+    const spent = stops.reduce((sum, stop) => sum + (stop.line ?? stop.pour).spent * this.timeline.progressOf(stop, this.time), 0);
+    return Math.max(0, 1 - spent / this.capacity);
+  }
+
+  get ended() {
+    return this.time >= this.duration;
+  }
+
+  toggle() {
+    if (this.ended) this.seek(0);
+    else this.playing = !this.playing;
+  }
+
+  /** Go to a time in seconds. Starting over also starts to play. */
+  seek(time) {
+    if (time <= 0) this.playing = true;
+    this.time = Math.min(this.duration, Math.max(0, time));
+    this.#jumped = true;
+  }
+
+  render(realDt) {
+    const dt = this.playing ? realDt * this.speed : 0;
+    this.time = Math.min(this.duration, this.time + dt);
+    const { frame, stop, progress } = this.timeline.locate(this.time);
+    const jumped = this.#jumped;
+    const gameDt = jumped ? 0 : Math.max(0, frame - this.#frame) / FRAME_RATE;
+    this.loop.targetTimeScale = stop ? DRAWING_TIME_SCALE : 1;
+
+    if (jumped) this.#clearPage(frame);
+    this.#playEvents(frame, jumped);
+    if (jumped) this.ghost.jumpTo(frame);
+    else this.ghost.advance(frame, gameDt);
+    this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i]?.art, tracks, frame));
+    this.#showBodies(frame, dt, jumped);
+    this.#showLines(frame, stop);
+    this.#showPen(stop, progress);
+    this.bits.update(gameDt);
+    this.#showWeather(frame, gameDt, jumped);
+    this.#openDoor(frame, realDt);
+    if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
+    else if (!stop) this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed));
+    this.#frame = frame;
+    this.#jumped = false;
+  }
+
+  dispose() {
+    this.loop.targetTimeScale = 1;
+    for (const art of [...this.#bodies.values(), ...this.#lines.values()]) art.dispose();
+    this.bits.clear();
+    this.ghost.dispose();
+    this.weatherArt?.dispose();
+    this.level.dispose();
+    this.pen.traverse(({ geometry, material }) => {
+      geometry?.dispose();
+      material?.dispose();
+    });
+    this.#root.removeFromParent();
+    this.physics.dispose();
+  }
+
+  /** After a jump, take away the splats and splinters of another moment. */
+  #clearPage(frame) {
+    this.bits.clear();
+    if (this.#frame > 0) this.visuals.reset();
+    if (frame < this.run.exit) this.level.exit.reset();
+  }
+
+  #playEvents(frame, jumped) {
+    const { events } = this.run;
+    if (jumped) this.#events = events.filter(([at]) => at <= frame).length;
+    for (; this.#events < events.length && events[this.#events][0] <= frame; this.#events++) {
+      const [, type, a, b] = events[this.#events];
+      if (type !== SNAP) this.ghost.handle(type, a, b);
+      else {
+        const at = { x: a / 100, y: b / 100 };
+        this.bits.spray(at, INK, 9, 5);
+        emit('snap', { ...at, color: INK });
+      }
+    }
+  }
+
+  #showBodies(frame, dt, jumped) {
+    const progressOf = (stop) => this.timeline.progressOf(stop, this.time);
+    this.run.bodies.forEach((saved, i) => {
+      const shown = frame >= saved.from && frame < saved.to;
+      let body = this.#bodies.get(i);
+      if (!shown) {
+        if (body?.group.visible && !jumped && frame >= saved.to) this.#dissolve(body);
+        if (body) body.group.visible = false;
+        return;
+      }
+      if (!body) {
+        const pours = this.timeline.stops.filter(({ pour }) => pour?.body === i);
+        const fresh = !jumped && this.run.lines.some(({ until }) => until === saved.from);
+        body = new InkBody(saved, pours, fresh);
+        this.#root.add(body.group);
+        this.#bodies.set(i, body);
+      }
+      body.group.visible = true;
+      body.show(frame, progressOf);
+      body.dry(jumped ? Infinity : dt);
+    });
+  }
+
+  /** A drawing that ends while no other takes its place has met a coffee stain, or left the page. */
+  #dissolve(body) {
+    const { to } = body.saved;
+    if (to >= this.run.frames || this.run.bodies.some(({ from }) => from === to)) return;
+    for (const at of body.outline) this.bits.spray(at, INK, 1, 1.5);
+  }
+
+  #showLines(frame, stop) {
+    this.timeline.stops.forEach((other, i) => {
+      if (!other.line) return;
+      const shown = other === stop || (this.time >= other.start && frame < other.line.until);
+      let line = this.#lines.get(i);
+      if (!shown) {
+        line?.dispose();
+        this.#lines.delete(i);
+        return;
+      }
+      if (!line) {
+        line = new InkLine(other.line);
+        this.#root.add(line.art.group);
+        this.#lines.set(i, line);
+      }
+      line.show(this.timeline.progressOf(other, this.time));
+    });
+  }
+
+  /** Water and wind aren't saved. They are worked out again from how everything moved. */
+  #showWeather(frame, gameDt, jumped) {
+    if (jumped) {
+      this.weather?.reset();
+      this.weatherArt?.reset();
+    }
+    const steps = Math.min(CATCH_UP, Math.floor(frame) - Math.floor(this.#frame));
+    if (this.weather && (steps > 0 || jumped)) {
+      const drawn = [...this.#bodies.values()].filter(({ group }) => group.visible).map(({ thing }) => thing);
+      const things = [...drawn, ...this.level.movers.map(levelScenery)];
+      for (let i = 0; i < Math.max(1, steps); i++) this.weather.update(1 / FRAME_RATE, things);
+    }
+    this.weatherArt?.render(1, gameDt, this.view.camera.position, this.view);
+  }
+
+  #showPen(stop, progress) {
+    this.pen.visible = Boolean(stop);
+    if (!stop) return;
+    if (stop.line) {
+      const { tip } = this.#lines.get(this.timeline.stops.indexOf(stop));
+      this.pen.position.set(tip.x, tip.y, 8);
+      return;
+    }
+    const body = this.#bodies.get(stop.pour.body);
+    const [x, y] = stop.pour.blots.slice(-3);
+    this.pen.visible = Boolean(body?.group.visible) && x !== undefined;
+    if (!this.pen.visible) return;
+    body.group.updateMatrixWorld();
+    const at = body.group.localToWorld(new THREE.Vector3(x / 100, y / 100, 0));
+    this.pen.position.set(at.x + 0.05 * Math.sin(progress * 40), at.y, 8);
+  }
+
+  #openDoor(frame, realDt) {
+    const { exit } = this.level;
+    exit.update(realDt, this.ghost.position);
+    const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
+    if (leaving) exit.shut();
+    this.ghost.figure.mesh.visible = !this.ghost.gone && !(leaving && exit.isShut);
+  }
+}
+
+function showMover(art, { x, y, angle }, frame) {
+  if (!art) return;
+  const i = Math.floor(frame);
+  const next = Math.min(i + 1, x.length - 1);
+  const mix = (track) => track[i] + (track[next] - track[i]) * (frame - i);
+  art.position.x = mix(x) / 100;
+  art.position.y = mix(y) / 100;
+  art.rotation.z = mix(angle) * ANGLE;
+}

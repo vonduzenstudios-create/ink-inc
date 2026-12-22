@@ -181,6 +181,18 @@ export class Silhouette {
     }
   }
 
+  /** Some cells, along with the ink right around them. */
+  withRim(cells) {
+    const all = new Set(cells);
+    for (const cell of cells) this.#neighbours(cell, (next) => this.kind[next] === WALL && all.add(next));
+    return [...all];
+  }
+
+  /** True if a cell is closed off from the outside. */
+  isSealed(cell) {
+    return this.kind[cell] === SEALED;
+  }
+
   #neighbours(cell, visit) {
     const col = cell % this.cols;
     if (col > 0) visit(cell - 1);

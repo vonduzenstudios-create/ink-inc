@@ -3,7 +3,7 @@ import { gradeFor } from './grade.js';
 
 /** Level name and hint at the top of the screen, and a tab for each page. */
 export class Header {
-  constructor({ levels, progress, onPick, onRestart }) {
+  constructor({ levels, progress, onPick, onRestart, onBoard = null }) {
     this.levels = levels;
     this.progress = progress;
     this.title = document.createElement('div');
@@ -18,6 +18,12 @@ export class Header {
     restart.className = 'restart';
     restart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M4.5 4v4.5H9"/></svg>';
     this.pages.append(...this.tabs, restart);
+    if (onBoard) {
+      const board = this.#button('Top 100 for this page', onBoard);
+      board.className = 'board';
+      board.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4c0 3.5 1.5 5 4 5M16.5 5.5H20c0 3.5-1.5 5-4 5M12 14v5M8 19.5h8"/></svg>';
+      this.pages.append(board);
+    }
     document.body.append(this.title, this.pages);
   }
 

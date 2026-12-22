@@ -1,0 +1,345 @@
+/*
+ * The replay format. A run is saved as what could be seen, not as what was pressed, so it plays
+ * back the same after the physics or a level is changed.
+ *
+ * This module has no imports and only uses what browsers, Node and Workers all have, so a
+ * server can read replays too. Replays may come from strangers: decode() checks everything.
+ *
+ * A run is:
+ * {
+ *   v          format version
+ *   level      the level's description at the time, without name and hint; level.id says which it is
+ *   share      share of ink left at the exit, from 0 to 1, as the game counted it
+ *   frames     how many physics steps are kept, 60 for each second. Long waits are cut short
+ *   ticks      how many steps the run really took, with the waits
+ *   exit       the frame on which the player reached the exit
+ *   player     a value for each frame of each of these:
+ *                x, y            middle of the body, 80 above the feet
+ *                pose            see packPose
+ *                speed           along the ground, in tenths of a metre per second
+ *                ledgeX, ledgeY  the ledge they hang on, from the middle of the body
+ *                climb           how far up a ledge, in percent
+ *                left, right     height of the ground FOOT_REACH to each side, from the feet
+ *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame
+ *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
+ *              A drawing that is added to or that snaps ends, and new bodies start in its place
+ *                parts  [{ ink, brush, width, closed, points, blots }]  relative to the body
+ *                hubs   [x, y, ...]  axles
+ *                bends  { part: tracks }  how a part is bent. Open: how far each of BEND_POINTS
+ *                       places along it moved, as x, y, x, y, ... Closed: x, y, angle
+ *   lines      [{ at, until, ink, brush, width, points, spent }]  each line of the pen. It shows from
+ *              frame `at` until it becomes part of a body
+ *   pours      [{ at, body, part, blots, ink, brush, spent }]  each time a shape was filled. body is -1
+ *              if the shape was gone by then
+ *   events     [[frame, type, a, b]]  see EVENTS
+ * }
+ *
+ * Lengths are whole centimetres, points are flat lists [x, y, x, y, ...], blots are [x, y, r, ...],
+ * angles are in ANGLE steps, and `spent` is thousandths of a unit of ink. All the ink used in
+ * a run is in lines and pours: refused and cancelled ones are not there.
+ */
+
+export const VERSION = 1;
+export const FRAME_RATE = 60;
+export const MAX_FRAMES = FRAME_RATE * 60 * 15;
+export const MAX_BYTES = 256 * 1024;
+export const ANGLE = 1 / 200; // radians
+export const BEND_POINTS = 7;
+export const FOOT_REACH = 0.3; // metres
+export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap'];
+export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
+export const BODY_TRACKS = ['x', 'y', 'angle'];
+
+const MAX_INFLATED = 3 * 1024 * 1024;
+const MAX_SAMPLES = 2e6; // in all tracks together, so that reading one stays quick
+const MAX_VALUE = 1e6;
+
+/** The player's pose for one frame as a number: what they do, where they face, and how. */
+export const packPose = ({ state, facing, skidding, pushing }) =>
+  STATES.indexOf(state) + (facing > 0 ? 8 : 0) + (skidding ? 16 : 0) + (pushing ? 32 : 0);
+
+export const unpackPose = (pose) => ({
+  state: STATES[pose & 7],
+  facing: pose & 8 ? 1 : -1,
+  skidding: Boolean(pose & 16),
+  pushing: Boolean(pose & 32),
+});
+
+/** Turn a run into bytes. Throws if it is too long. */
+export async function encode(run) {
+  const tracks = [run.player, ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)])];
+  const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
+  const saved = {
+    ...run,
+    player: mapValues(run.player, pack),
+    movers: run.movers.map((mover) => mapValues(mover, pack)),
+    bodies: run.bodies.map(({ x, y, angle, bends, parts, ...rest }) => ({
+      ...rest,
+      x: pack(x),
+      y: pack(y),
+      angle: pack(angle),
+      bends: mapValues(bends, (tracks) => tracks.map(pack)),
+      parts: parts.map((part) => ({ ...part, points: packPoints(part.points) })),
+    })),
+    lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+  };
+  const text = new TextEncoder().encode(JSON.stringify(saved));
+  const squeezed = await pipe(text, new CompressionStream('deflate-raw'), Infinity);
+  if (squeezed.length + 1 > MAX_BYTES || text.length > MAX_INFLATED || samples > MAX_SAMPLES) throw new Error('This run is too long to save.');
+  const bytes = new Uint8Array(squeezed.length + 1);
+  bytes[0] = VERSION;
+  bytes.set(squeezed, 1);
+  return bytes;
+}
+
+/** Read a run back from bytes. Throws if they are not a valid replay. */
+export async function decode(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  check(bytes.length > 1 && bytes.length <= MAX_BYTES, 'size');
+  if (bytes[0] !== VERSION) throw new Error('This replay was made by another version of the game.');
+  let run;
+  try {
+    const text = await pipe(bytes.subarray(1), new DecompressionStream('deflate-raw'), MAX_INFLATED);
+    run = JSON.parse(new TextDecoder().decode(text));
+  } catch {
+    throw new Error('This is not a replay.');
+  }
+  return readRun(run);
+}
+
+/** Rebuild a run from what was saved, taking over only what is known and valid. */
+function readRun(run) {
+  check(isObject(run) && run.v === VERSION, 'version');
+  const frames = whole(run.frames, 1, MAX_FRAMES);
+  const budget = { left: MAX_SAMPLES };
+  const track = (list, length) => unpack(list, length, budget);
+  const tracks = (saved, names, length) => {
+    check(isObject(saved), 'tracks');
+    return Object.fromEntries(names.map((name) => [name, track(saved[name], length)]));
+  };
+  const frame = (n) => whole(n, 0, frames - 1);
+  const ink = (o) => ({ ink: text(o.ink), brush: text(o.brush) });
+
+  check(typeof run.share === 'number' && run.share >= 0 && run.share <= 1, 'share');
+  const bodies = list(run.bodies, 1000).map((body) => {
+    const from = frame(body.from);
+    const to = whole(body.to, from + 1, frames);
+    const parts = list(body.parts, 200, 1).map((part) => {
+      check(typeof part.closed === 'boolean', 'part');
+      const points = readPoints(part.points, part.closed ? 3 : 2);
+      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3) };
+    });
+    check(isObject(body.bends), 'bends');
+    const bends = Object.fromEntries(
+      Object.entries(body.bends).map(([i, saved]) => {
+        const part = parts[whole(Number(i), 0, parts.length - 1)];
+        const count = part.closed ? 3 : BEND_POINTS * 2;
+        return [i, list(saved, count, count).map((t) => track(t, to - from))];
+      }),
+    );
+    return { from, to, parts, hubs: numbers(body.hubs, 200, 2), ...tracks(body, BODY_TRACKS, to - from), bends };
+  });
+
+  return {
+    v: VERSION,
+    level: readLevel(run.level),
+    share: run.share,
+    frames,
+    ticks: whole(run.ticks, frames, 1e9),
+    exit: frame(run.exit),
+    player: checkPoses(tracks(run.player, PLAYER_TRACKS, frames)),
+    movers: list(run.movers, 100).map((mover) => tracks(mover, BODY_TRACKS, frames)),
+    bodies,
+    lines: inOrder(list(run.lines, 2000).map((line) => ({
+      at: frame(line.at),
+      until: whole(line.until, line.at, frames),
+      ...ink(line),
+      width: whole(line.width, 1, 200),
+      points: readPoints(line.points, 1),
+      spent: whole(line.spent, 0, MAX_VALUE),
+    }))),
+    pours: inOrder(list(run.pours, 2000).map((pour) => {
+      const body = whole(pour.body, -1, bodies.length - 1);
+      const part = body < 0 ? 0 : whole(pour.part, 0, bodies[body].parts.length - 1);
+      return { at: frame(pour.at), body, part, blots: numbers(pour.blots, 24, 3), ...ink(pour), spent: whole(pour.spent, 0, MAX_VALUE) };
+    })),
+    events: list(run.events, 20000).map((event) => {
+      const [at, type, a, b] = list(event, 4, 4);
+      return [frame(at), whole(type, 0, EVENTS.length - 1), whole(a), whole(b)];
+    }),
+  };
+}
+
+function checkPoses(player) {
+  check(player.pose.every((pose) => pose >= 0 && pose < 64 && STATES[pose & 7]), 'pose');
+  return player;
+}
+
+/** Levels can gain new kinds of things, so this only checks that the values are sane. */
+function readLevel(level) {
+  check(isObject(level), 'level');
+  let left = 5000;
+  const visit = (value, depth) => {
+    check(left-- > 0 && depth < 7, 'level');
+    if (typeof value === 'number') check(Number.isFinite(value) && Math.abs(value) <= 0xffffff, 'level');
+    else if (typeof value === 'string') check(value.length <= 60, 'level');
+    else if (Array.isArray(value)) value.forEach((v) => visit(v, depth + 1));
+    else if (isObject(value)) Object.values(value).forEach((v) => visit(v, depth + 1));
+    else check(typeof value === 'boolean', 'level');
+  };
+  visit(level, 0);
+  const place = (p) => check(isObject(p) && Math.abs(p.x) <= 1000 && Math.abs(p.y) <= 1000, 'level');
+  const { bounds } = level;
+  check(isObject(level.ink) && Object.values(level.ink).some((units) => units > 0), 'level');
+  place(level.spawn);
+  place(level.exit);
+  check(isObject(bounds) && bounds.left < bounds.right && bounds.bottom < bounds.top, 'level');
+  check(bounds.right - bounds.left <= 1000 && bounds.top - bounds.bottom <= 1000, 'level');
+  let outline = 0; // grass and thorns are drawn along it, so a huge one would freeze the page
+  for (const { points } of [...list(level.solids, 200), ...list(level.thorns ?? [], 100)]) {
+    list(points, 500, 2).forEach((p, i) => {
+      place(p);
+      if (i) outline += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
+    });
+  }
+  check(outline <= 5000, 'level');
+  for (const kind of ['crates', 'seesaws', 'stains', 'clouds']) list(level[kind] ?? [], 100).forEach(place);
+  let water = 0; // and so would a huge pool, or wind over a huge area
+  for (const pool of list(level.water ?? [], 10)) {
+    place(pool);
+    check(pool.w >= 1 && pool.w <= 300 && Math.abs(pool.current ?? 0) <= 20, 'level');
+    water += pool.w;
+  }
+  check(water <= 300, 'level');
+  const winds = list(level.winds ?? [], 10);
+  for (const wind of winds) {
+    place(wind);
+    check(wind.w > 0 && wind.h > 0 && Math.hypot(wind.vx ?? 0, wind.vy ?? 0) <= 60, 'level');
+    check((wind.gust ?? 0) >= 0 && (wind.gust ?? 0) <= 1 && (wind.shelter ?? 0) >= 0 && (wind.shelter ?? 0) <= 1, 'level');
+  }
+  if (winds.length) {
+    const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));
+    check(across('x', 'w') * across('y', 'h') <= 5000, 'level');
+  }
+  const { rain = 0 } = level;
+  check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
+  text(level.id);
+  return level;
+}
+
+/**
+ * Tracks are saved as changes in speed, which are nearly all 0, 1 or -1 and so take next to
+ * no space once compressed. [n] stands for n zeros.
+ */
+function pack(values) {
+  const out = [];
+  let zeros = 0;
+  let last = 0;
+  let speed = 0;
+  const flush = () => {
+    if (zeros > 3) out.push([zeros]);
+    else for (let i = 0; i < zeros; i++) out.push(0);
+    zeros = 0;
+  };
+  values.forEach((value, i) => {
+    const change = value - last - speed;
+    if (change === 0) zeros++;
+    else {
+      flush();
+      out.push(change);
+    }
+    speed = i ? value - last : 0;
+    last = value;
+  });
+  flush();
+  return out;
+}
+
+function unpack(saved, length, budget) {
+  budget.left -= length;
+  check(Array.isArray(saved) && budget.left >= 0, 'track');
+  const out = new Int32Array(length);
+  let n = 0;
+  let last = 0;
+  let speed = 0;
+  const add = (change) => {
+    check(n < length, 'track');
+    const value = last + speed + change;
+    check(Math.abs(value) <= MAX_VALUE, 'track');
+    speed = n ? value - last : 0;
+    out[n++] = last = value;
+  };
+  for (const item of saved) {
+    if (Array.isArray(item)) {
+      const zeros = whole(item[0], 1, length);
+      for (let i = 0; i < zeros; i++) add(0);
+    } else add(whole(item, -4 * MAX_VALUE, 4 * MAX_VALUE));
+  }
+  check(n === length, 'track');
+  return out;
+}
+
+/** Each point is saved as the step from the one before it. */
+const packPoints = (points) => points.map((v, i) => (i < 2 ? v : v - points[i - 2]));
+
+function readPoints(saved, least) {
+  const out = numbers(saved, 8000, 2);
+  check(out.length >= least * 2, 'points');
+  for (let i = 2; i < out.length; i++) out[i] = whole(out[i] + out[i - 2]);
+  return out;
+}
+
+async function pipe(bytes, transform, most) {
+  const reader = new Blob([bytes]).stream().pipeThrough(transform).getReader();
+  const chunks = [];
+  let size = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.length;
+    if (size > most) {
+      await reader.cancel();
+      throw new Error('Too big');
+    }
+    chunks.push(next.value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
+const mapValues = (o, fn) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, fn(value)]));
+const isObject = (o) => typeof o === 'object' && o !== null && !Array.isArray(o);
+
+function check(ok, what) {
+  if (!ok) throw new Error(`This replay is damaged (${what}).`);
+}
+
+function whole(n, min = -MAX_VALUE, max = MAX_VALUE) {
+  check(Number.isInteger(n) && n >= min && n <= max, 'number');
+  return n;
+}
+
+function list(value, most, least = 0) {
+  check(Array.isArray(value) && value.length <= most && value.length >= least, 'list');
+  return value;
+}
+
+/** A flat list of whole numbers that come in groups. */
+function numbers(value, most, group) {
+  check(list(value, most).length % group === 0, 'list');
+  return value.map((n) => whole(n));
+}
+
+function inOrder(items) {
+  check(items.every((item, i) => !i || item.at >= items[i - 1].at), 'order');
+  return items;
+}
+
+function text(value) {
+  check(typeof value === 'string' && value.length > 0 && value.length <= 60, 'text');
+  return value;
+}

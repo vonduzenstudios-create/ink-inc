@@ -73,7 +73,8 @@
   paint-order: stroke;
 }
 
-.pages .restart {
+.pages .restart,
+.pages .board {
   border-color: transparent;
   background: none;
 }

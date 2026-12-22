@@ -4,6 +4,12 @@ import { Drawing } from '../ink/drawing.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
+import { Controls } from '../replay/controls.js';
+import { decode, encode } from '../replay/format.js';
+import { Playback } from '../replay/playback.js';
+import { Recorder } from '../replay/recorder.js';
+import { createScores } from '../scores/index.js';
+import { capacityOf } from '../scores/rules.js';
 import { Visuals } from '../visuals/index.js';
 import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
@@ -19,19 +25,30 @@ const FALL_ROOM = 3; // how far below the level the player can fall
 
 /** Runs one level at a time: loading, falling and thorns, reaching the exit, and grading. */
 export class Game {
+  /** The last finished run as saved bytes: a promise, which gives null if it was too long to save. */
+  replay = null;
+  /** The replay on the screen, if any. */
+  watching = null;
+
   constructor({ view, loop, levels }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
-    this.visuals = new Visuals({ view, loop, getPlayer: () => this.player });
+    this.visuals = new Visuals({ view, loop, getPlayer: () => this.watching?.ghost ?? this.player });
+    this.recorder = new Recorder(this);
     this.progress = new Progress();
+    this.scores = createScores({
+      levels,
+      onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
+    });
     this.header = new Header({
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
       onRestart: () => this.restart(),
+      onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
-    this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next() });
+    this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR') this.restart();
@@ -72,6 +89,10 @@ export class Game {
 
   /** Put the level back to how it began. */
   restart() {
+    if (this.watching) {
+      this.stopWatching();
+      return;
+    }
     this.level.reset();
     this.player.reset();
     this.drawing.reset();
@@ -90,23 +111,64 @@ export class Game {
     this.visuals.turnPage(() => this.load(index));
   }
 
+  /**
+   * Show a saved run on a new page, from the bytes that were saved. Rejects if they are no valid
+   * replay, and then nothing changes. onClose is called when the player closes the replay.
+   */
+  async watch(bytes, { name = 'Replay', onClose = () => {} } = {}) {
+    const run = await decode(bytes);
+    const playback = new Playback({ run, view: this.view, loop: this.loop, visuals: this.visuals });
+    this.visuals.turnPage(() => {
+      this.#unload();
+      const index = this.levels.findIndex(({ id }) => id === run.level.id);
+      if (index >= 0) this.index = index;
+      this.watching = playback;
+      this.controls = new Controls(playback, { name, onClose: () => this.stopWatching() });
+      this.onStopWatching = onClose;
+      this.report.hide();
+      this.header.show(this.index);
+      playback.open();
+    });
+  }
+
+  /** Close the replay and go to its level, ready to play. */
+  stopWatching() {
+    if (!this.watching) return;
+    const { onStopWatching } = this;
+    this.turnTo(this.index);
+    onStopWatching();
+  }
+
+  async #watchOwn() {
+    const bytes = await this.replay;
+    if (bytes) await this.watch(bytes, { name: 'Your run' });
+  }
+
   /** Just before each physics step. */
   fixedUpdate(dt) {
+    if (this.watching) return;
     if (this.state === 'hurt') {
       this.hurtTime -= dt;
       if (this.hurtTime <= 0) this.#comeBack();
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
-    this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movable.map(levelThing)]);
+    this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)]);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
     const { stains } = this.level;
     if (stains.length) this.drawing.dissolve(stains.map((stain) => stain.collider));
     this.visuals.fixedUpdate();
     if (this.state === 'play') this.#check();
+    this.recorder.frame();
   }
 
   render(alpha, realDt) {
+    if (this.watching) {
+      this.watching.render(realDt);
+      this.controls.update();
+      this.visuals.render(alpha, realDt);
+      return;
+    }
     this.physics.render(alpha);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
@@ -129,7 +191,9 @@ export class Game {
     this.drawing.enabled = true;
     this.player.figure.mesh.visible = true;
     this.report.hide();
+    this.scores?.leave();
     this.header.show(this.index);
+    this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
 
@@ -165,6 +229,7 @@ export class Game {
     this.state = 'leaving';
     this.drawing.enabled = false;
     this.share = this.drawing.reserves.share;
+    this.recorder.markExit(this.share);
   }
 
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
@@ -174,7 +239,10 @@ export class Game {
     if (!exit.isShut) return;
     this.state = 'done';
     this.player.figure.mesh.visible = false;
-    const { id } = this.levels[this.index];
+    const run = this.recorder.finish();
+    this.replay = run ? encode(run).catch(() => null) : Promise.resolve(null);
+    const level = this.levels[this.index];
+    const { id } = level;
     const isRecord = this.progress.record(id, this.share);
     this.header.show(this.index);
     this.report.show({
@@ -183,6 +251,11 @@ export class Game {
       best: this.progress.best(id),
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
+    });
+    this.scores?.finish(this.report.part('scores'), {
+      level,
+      used: Math.round((1 - this.share) * capacityOf(level) * 1000),
+      replay: this.replay,
     });
   }
 
@@ -198,7 +271,14 @@ export class Game {
   }
 
   #unload() {
+    if (this.watching) {
+      this.controls.dispose();
+      this.watching.dispose();
+      this.watching = null;
+      return;
+    }
     if (!this.level) return;
+    this.recorder.stop();
     this.drawing.dispose();
     this.player.dispose();
     this.weatherArt?.dispose();

@@ -283,13 +283,10 @@ export class Weather {
   #splash(pool, x, y, speed, length, { silhouette, object: { pose } }) {
     pool.splash(x, speed * length * 2, 0.5);
     // Drops fly up beside a hull, not inside it.
-    const side = Math.sign(x - pose.x) || 1;
-    for (let tries = 0; tries < 40; tries++) {
-      const at = toLocal(pose, x, y);
-      if (!silhouette.isDry(at.x, at.y)) break;
-      x += side * 0.15;
-    }
-    x += side * 0.1;
+    const near = silhouette.facets.map((facet) => toWorld(pose, facet.x, facet.y)).filter((p) => p.y < y + 0.6);
+    const left = Math.min(x, ...near.map((p) => p.x)) - 0.1;
+    const right = Math.max(x, ...near.map((p) => p.x)) + 0.1;
+    x = x - left < right - x ? left : right;
     const last = this.splashes.at(-1);
     if (last && Math.abs(last.x - x) < 0.6) {
       last.speed = Math.max(last.speed, speed);
