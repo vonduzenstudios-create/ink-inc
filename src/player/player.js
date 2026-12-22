@@ -1,4 +1,6 @@
 import { emit } from '../core/events.js';
+import { Trail } from '../looks/trail.js';
+import { worn } from '../looks/worn.js';
 import { Deaths } from '../deaths/index.js';
 import { Animator } from './animator.js';
 import { Figure } from './figure.js';
@@ -25,9 +27,10 @@ export class Player {
     this.figure = new Figure();
     this.puffs = new Puffs();
     this.breathArt = new BreathArt();
+    this.trail = new Trail();
     this.dead = false;
     this.scene = scene;
-    scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
+    scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
     this.deaths = new Deaths({ scene, getSolids, isUnderWater });
 
     this.previous = { ...spawn };
@@ -123,14 +126,15 @@ export class Player {
 
     const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
     this.shownPose = pose;
-    const { breath } = this.motor;
-    this.figure.draw(pose, this.animator.turn, this.animator.time, { breath });
+    const { breath, crouching, headroom } = this.motor;
+    this.figure.draw(pose, this.animator.turn, this.animator.time, { breath, room: crouching ? headroom : Infinity });
     if (this.dead) this.breathArt.hide();
     else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
     this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
+    this.trail.update(dt, worn().trail, this.dead ? null : feet);
     this.deaths.update(dt);
   }
 
@@ -171,10 +175,11 @@ export class Player {
 
   dispose() {
     this.input.dispose?.();
-    this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
+    this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
     this.breathArt.dispose();
     this.figure.dispose();
     this.puffs.dispose();
+    this.trail.dispose();
     this.deaths.clear();
     this.motor.world.removeRigidBody(this.motor.body);
   }

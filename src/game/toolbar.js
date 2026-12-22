@@ -10,7 +10,7 @@ export class Toolbar {
   #hint = '';
   #message = '';
 
-  constructor({ levels, progress, onPick, onUndo, onRestart, onBoard = null }) {
+  constructor({ levels, progress, onPick, onUndo, onRestart, onCatalog = null, onBoard = null }) {
     this.levels = levels;
     this.progress = progress;
     this.root = document.createElement('header');
@@ -35,6 +35,12 @@ export class Toolbar {
     this.undo.className = 'undo';
     this.undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10H8.5"/></svg>';
     this.pages.append(...this.tabs, this.undo, restart);
+    if (onCatalog) {
+      const catalog = this.#button('Catalog: spend your good boy points', onCatalog);
+      catalog.className = 'catalog-tab';
+      catalog.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 4.8 7 4.3 3.5 4.5v13.5c3.5-.2 6.5.3 8.5 2 2-1.7 5-2.2 8.5-2V4.5C17 4.3 14 4.8 12 6.5zM12 6.5V20"/></svg>';
+      this.pages.append(catalog);
+    }
     if (onBoard) {
       const board = this.#button('Top 100 for this page', onBoard);
       board.className = 'board';

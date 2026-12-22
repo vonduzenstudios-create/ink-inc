@@ -6,8 +6,8 @@ import { checkRun } from '../server/check.js';
 import { checkName } from '../server/names.js';
 import worker from '../server/worker.js';
 import { levels } from '../src/levels/index.js';
-import { encode } from '../src/replay/format.js';
-import { toText } from '../src/scores/bytes.js';
+import { decode, encode } from '../src/replay/format.js';
+import { toBytes, toText } from '../src/scores/bytes.js';
 import { boardOf, scoreOf, scoreSql, shareLeft } from '../src/scores/rules.js';
 import { clock, percent } from '../src/scores/text.js';
 
@@ -260,4 +260,13 @@ test('glue counts as ink, and only in a level that has some', () => {
   assert.throws(() => checkRun(run, level), /paint/);
   assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], ink: 'black' }] }, on), /paint/);
   assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], spent: 1000 }, more] }, on), /patch|share/);
+});
+
+test('what a player wore stays with their run, and is worth nothing', async () => {
+  const run = makeRun();
+  const dressed = { ...run, look: { hat: 'crown', shoes: 'from a later version' } };
+  assert.deepEqual(checkRun(dressed, level), checkRun(run, level));
+  const { you } = await post('Ada', dressed);
+  const saved = await ask(`/runs/${you.id}`);
+  assert.deepEqual((await decode(toBytes(saved.replay))).look, dressed.look);
 });

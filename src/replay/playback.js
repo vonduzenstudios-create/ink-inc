@@ -4,6 +4,7 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { wear } from '../looks/worn.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
@@ -72,6 +73,7 @@ export class Playback {
 
   /** Put the replay on the page. */
   open() {
+    wear(this.run.look);
     this.view.scene.add(this.#root);
     this.view.snap(this.ghost.position, this.level.bounds);
     this.visuals.openPage(this.level, this.physics);

@@ -101,6 +101,7 @@
 
 .pages .undo,
 .pages .restart,
+.pages .catalog-tab,
 .pages .board {
   border-color: transparent;
   background: none;

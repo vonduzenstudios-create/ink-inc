@@ -1,3 +1,4 @@
+import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { on } from '../core/events.js';
@@ -51,12 +52,19 @@ export class Game {
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
     });
+    this.catalog = createCatalog({
+      levels,
+      progress: this.progress,
+      isShown: () => !this.watching,
+      onBests: () => this.bar.show(this.index),
+    });
     this.bar = new Toolbar({
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
       onUndo: () => this.undo(),
       onRestart: () => this.restart(),
+      onCatalog: () => this.catalog.open(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
@@ -78,6 +86,7 @@ export class Game {
   /** Replace the current level with another one. Everything happens before this returns. */
   load(index) {
     this.#unload();
+    this.catalog.dress();
     this.index = index;
     const data = this.levels[index];
     this.physics = createPhysics();
@@ -418,6 +427,7 @@ export class Game {
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
     });
+    this.catalog.finish(this.report.part('earned'), level);
     this.scores?.finish(this.report.part('scores'), {
       level,
       ...result,

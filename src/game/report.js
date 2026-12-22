@@ -20,6 +20,7 @@ export class Report {
           <tr class="sum"><th scope="row">Score</th><td></td><td class="total"></td></tr>
         </table>
         <p class="best"></p>
+        <div class="earned"></div>
         <div class="buttons">
           <button type="button" class="retry">Try again <kbd>R</kbd></button>
           <button type="button" class="watch">Watch</button>

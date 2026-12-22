@@ -85,6 +85,17 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
+## Good boy points and the catalog
+
+Finishing pages earns good boy points, and the catalog (the open book in the bar, or the slip on the report) sells looks for them: ink colors, hats, things to wear, trails and splats. There is no real money anywhere, and pens are not sold.
+
+- **Earning:** a page pays 50 for the first finish and 1 for every 10 points of the best score on it. A better run pays the difference, and any finished run pays at least 3. Best runs from before there were points are paid too. The numbers are at the top of `src/catalog/wallet.js`.
+- **Prices:** 60 to 400, about 3,300 for everything. Twenty pages at a score of 850 pay 2,700. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels.
+- **Only for looks:** nothing worn touches anything. The player's outline is black in every ink, trails and splats lie under the lines of the level, and a low roof presses a hat flat.
+- **Saving:** everything is kept in the browser. After the first order the game asks the browser not to clear it. The last page of the catalog gives a copy as text, which also works in another browser. Bringing one back only ever adds things.
+- **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
+- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. Never reuse or rename an id, because browsers and replays have them.
+
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
@@ -98,6 +109,8 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
+- `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
+- `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
 

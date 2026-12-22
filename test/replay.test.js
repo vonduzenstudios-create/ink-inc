@@ -8,6 +8,7 @@ import { StrokeArt } from '../src/ink/art.js';
 import { dip } from '../src/ink/inks.js';
 import { Reserves } from '../src/ink/reserves.js';
 import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
+import { worn } from '../src/looks/worn.js';
 import { levels } from '../src/levels/index.js';
 import { Player } from '../src/player/player.js';
 import { decode, encode, packPose, unpackPose } from '../src/replay/format.js';
@@ -166,6 +167,21 @@ test('a replay tells how much breath the player has, and one from before that ha
   const { ghost } = show(await decode(await encode({ ...run, player })));
   assert.equal(ghost.motor.breath, 0.4);
   await assert.rejects(encode({ ...run, player: { ...player, breath: player.breath.map(() => 101) } }).then(decode));
+});
+
+test('a replay shows what the player wore, and one from before that shows the plain figure', async () => {
+  const { run } = play();
+  assert.equal('look' in (await decode(await encode(run))), false);
+  show(run);
+  assert.deepEqual(worn(), {});
+  const look = { ink: 'gold', hat: 'crown', shoes: 'from a later version' };
+  const back = await decode(await encode({ ...run, look }));
+  assert.deepEqual(back.look, look);
+  show(back);
+  assert.deepEqual(worn(), { ink: 'gold', hat: 'crown' });
+  show(run);
+  assert.deepEqual(worn(), {});
+  await assert.rejects(encode({ ...run, look: { hat: 7 } }).then(decode));
 });
 
 test('waiting around takes no space', () => {

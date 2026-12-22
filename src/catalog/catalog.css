@@ -1,0 +1,530 @@
+.catalog {
+  --ink: #141416;
+  --red: #d3281f;
+  --sun: #ffd23f;
+  box-sizing: border-box;
+  width: min(1130px, 100vw - 16px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 13px/1.3 ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+}
+
+.catalog[open] {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+}
+
+.catalog:focus {
+  outline: none;
+}
+
+.catalog::backdrop {
+  background: rgb(251 250 246 / 0.82);
+}
+
+.catalog button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.catalog :focus-visible {
+  outline: 3px solid #3b82f0;
+  outline-offset: 2px;
+}
+
+.star {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 3px;
+  fill: #ffc928;
+  stroke: #141416;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+
+/* A page from the notebook, to see yourself on. */
+.catalog .you {
+  flex: none;
+  width: 230px;
+  padding: 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: #fbfaf6;
+  text-align: center;
+  transform: rotate(-1.2deg);
+}
+
+.catalog .mirror {
+  overflow: hidden;
+}
+
+.catalog canvas {
+  display: block;
+  width: 100%;
+}
+
+.catalog .wearing {
+  min-height: 2lh;
+  margin: 6px 0;
+  font: 700 21px/1 Caveat, cursive;
+}
+
+.catalog .balance {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1.5px solid #b9d8ee;
+  font-size: 15px;
+}
+
+.catalog .balance b {
+  font-size: 26px;
+}
+
+.catalog .balance span {
+  display: block;
+}
+
+.catalog .desk {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.catalog .leaf,
+.catalog .close {
+  width: 36px;
+  height: 52px;
+  padding: 0 0 4px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.catalog .leaf:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+
+.catalog .close {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  z-index: 3;
+  height: 36px;
+}
+
+.catalog .book {
+  position: relative;
+  display: flex;
+  width: 760px;
+  height: min(620px, 100vh - 24px);
+  perspective: 2200px;
+}
+
+.catalog .side,
+.catalog .sheet {
+  width: 50%;
+  height: 100%;
+}
+
+.catalog .sheet {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  transform-origin: left;
+  transform-style: preserve-3d;
+}
+
+.catalog .front,
+.catalog .back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.catalog .back {
+  transform: rotateY(180deg);
+}
+
+/* Cheap paper, printed in too many colours. */
+.catalog .page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px 16px 22px;
+  overflow: hidden auto;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px 8px 8px 3px;
+  background:
+    linear-gradient(90deg, rgb(60 40 10 / 0.2), transparent 7%),
+    radial-gradient(rgb(0 0 0 / 0.045) 22%, transparent 24%) 0 0 / 5px 5px,
+    var(--sheet, #fdf3d3);
+}
+
+.catalog .left .page,
+.catalog .back .page {
+  border-radius: 8px 3px 3px 8px;
+  background:
+    linear-gradient(-90deg, rgb(60 40 10 / 0.2), transparent 7%),
+    radial-gradient(rgb(0 0 0 / 0.045) 22%, transparent 24%) 0 0 / 5px 5px,
+    var(--sheet, #fdf3d3);
+}
+
+.catalog .for-ink { --sheet: #fdf3d3; --band: #ffd23f; }
+.catalog .for-hat { --sheet: #dff1fb; --band: #ff8a5c; }
+.catalog .for-back { --sheet: #e6f5d9; --band: #7fc8f5; }
+.catalog .for-trail { --sheet: #fde4ec; --band: #ffd23f; }
+.catalog .for-splat { --sheet: #e9e2fa; --band: #8fd66f; }
+.catalog .earning { --sheet: #fdf3d3; --band: #ff9fc4; }
+.catalog .keeping { --sheet: #dff1fb; --band: #ffd23f; }
+
+.catalog h2 {
+  align-self: center;
+  margin: 0 0 4px;
+  padding: 1px 16px 5px;
+  border: 2.5px solid var(--ink);
+  background: var(--band);
+  font: 700 32px/1 Caveat, cursive;
+  text-align: center;
+  transform: rotate(-1.5deg);
+}
+
+.catalog .page p {
+  margin: 0;
+}
+
+.catalog .line {
+  text-align: center;
+}
+
+.catalog .folio {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  width: 100%;
+  font-size: 11px;
+  text-align: center;
+}
+
+.catalog .items {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: space-evenly;
+  margin-top: 6px;
+}
+
+.catalog .item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.catalog .picture {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 156px;
+  padding: 0;
+  overflow: hidden;
+  border: 2.5px solid var(--ink);
+  border-radius: 5px;
+  background: #fffefa;
+}
+
+.catalog .picture:hover,
+.catalog .picture[aria-pressed='true'] {
+  background: #fff2bf;
+}
+
+.catalog .item h3 {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.catalog .item p {
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.catalog .deal {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.catalog .price {
+  position: relative;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* What you have is circled in red pen. */
+.catalog .ring {
+  position: absolute;
+  inset: -4px -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 8px);
+  overflow: visible;
+  visibility: hidden;
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.catalog .owned .ring {
+  visibility: visible;
+}
+
+.catalog .order,
+.catalog .copy,
+.catalog form button {
+  padding: 2px 9px 3px;
+  border: 2.5px solid var(--ink);
+  border-radius: 5px;
+  background: var(--sun);
+  font-weight: 700;
+}
+
+.catalog .order {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Room for the circle. */
+.catalog .owned .deal {
+  gap: 14px;
+}
+
+.catalog .owned .order {
+  background: #fff;
+}
+
+.catalog .worn .order {
+  background: var(--ink);
+  color: #fff;
+}
+
+.catalog .order:disabled {
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  color: #565b69;
+  font-weight: 400;
+  cursor: default;
+}
+
+.catalog .worn .picture::after {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  color: var(--red);
+  font: 700 24px/1 Caveat, cursive;
+  -webkit-text-stroke: 5px #fffefa;
+  paint-order: stroke;
+  content: 'mine!';
+  transform: rotate(9deg);
+}
+
+.catalog .cover {
+  --sheet: #ffd23f;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.catalog .cover h2 {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--red);
+  font-size: 66px;
+  line-height: 0.82;
+  -webkit-text-stroke: 7px #fffefa;
+  paint-order: stroke;
+  transform: rotate(-4deg);
+}
+
+.catalog .issue {
+  padding: 2px 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.catalog .hero {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: radial-gradient(#7fc8f5 28%, transparent 30%) 0 0 / 9px 9px, #dff1fb;
+}
+
+.catalog .boast {
+  font: 700 31px/1 Caveat, cursive;
+  transform: rotate(-2deg);
+}
+
+.catalog .goto {
+  padding: 2px;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.catalog .earning,
+.catalog .keeping {
+  gap: 11px;
+  font-size: 15px;
+}
+
+.catalog table {
+  border-collapse: collapse;
+}
+
+.catalog th,
+.catalog td {
+  padding: 8px 0;
+  border-bottom: 2px dashed var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.catalog td {
+  font-size: 21px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.catalog .earning h3 {
+  margin: auto 0 -8px;
+  font-size: 13px;
+}
+
+.catalog .earning .small {
+  font-size: 12.5px;
+}
+
+.catalog form {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--ink);
+}
+
+.catalog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 2.5px solid var(--ink);
+  border-radius: 5px;
+  background: #fffefa;
+  font: 12px/1.3 ui-monospace, monospace;
+  resize: none;
+}
+
+.catalog .copy,
+.catalog form button {
+  justify-self: center;
+  align-self: center;
+  padding: 6px 14px;
+}
+
+.catalog .answer {
+  min-height: 1lh;
+  color: var(--red);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* What a run earned, on the report. */
+.report .points-slip {
+  margin-top: 6px;
+  padding: 3px 12px 5px;
+  border: 2px dashed #141416;
+  background: #fff6cf;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.report .points-slip u {
+  margin-left: 8px;
+}
+
+/* One page at a time, with yourself above it. */
+@media (width < 1080px) {
+  .catalog .you {
+    width: 180px;
+  }
+
+  .catalog .book {
+    width: min(700px, 100vw - 330px);
+  }
+}
+
+@media (width < 900px), (height < 560px) and (width < 1000px) {
+  .catalog[open] {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .catalog .you {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    align-items: center;
+    width: min(400px, 100vw - 24px);
+    box-sizing: border-box;
+    padding: 4px 44px 4px 8px;
+    transform: none;
+  }
+
+  .catalog .mirror {
+    grid-row: span 2;
+  }
+
+  .catalog .wearing {
+    min-height: 0;
+    font-size: 19px;
+  }
+
+  .catalog .balance {
+    padding-top: 2px;
+  }
+
+  .catalog .book {
+    width: min(390px, 100vw - 100px);
+    height: min(600px, 100vh - 150px);
+  }
+
+  .catalog .side {
+    width: 100%;
+  }
+
+  .catalog .right {
+    display: none;
+  }
+}

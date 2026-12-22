@@ -79,6 +79,7 @@ export class Ghost extends Player {
     this.animator = new Animator();
     this.motor.events = [];
     this.puffs.items = [];
+    this.trail.clear();
     this.deaths.clear();
     this.fate = null;
     this.pose(at);

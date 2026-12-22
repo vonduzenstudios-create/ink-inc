@@ -2,6 +2,7 @@ import { on } from '../core/events.js';
 import { moveBy } from '../ink/bend.js';
 import { simplify } from '../ink/geometry.js';
 import { pieceAt } from '../ink/parts.js';
+import { worn } from '../looks/worn.js';
 import { BODY } from '../player/tuning.js';
 import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION, WATER_STEP } from './format.js';
 
@@ -85,6 +86,7 @@ export class Recorder {
     run.water = run.water.filter(({ at }) => at < run.frames);
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
+    if (Object.keys(worn()).length) run.look = { ...worn() };
     if (run.player.breath.every((share) => share === 100)) delete run.player.breath;
     return run;
   }
