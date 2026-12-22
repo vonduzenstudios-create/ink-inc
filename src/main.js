@@ -4,6 +4,7 @@ import { loadPhysics } from './core/physics.js';
 import { View } from './core/view.js';
 import { Game } from './game/game.js';
 import { chapters, levels } from './levels/index.js';
+import { foldedPage } from './levels/foldedPage.js';
 import { playground } from './levels/playground.js';
 
 await loadPhysics();
@@ -19,8 +20,10 @@ const loop = new Loop({
 });
 
 // Add ?playground to the address for the test area, or a level's number or id, such as #2 or #roll-out.
-const inPlayground = new URLSearchParams(location.search).has('playground');
-const game = new Game({ view, loop, ...(inPlayground ? { levels: [playground] } : { levels, chapters }) });
+// ?fold opens a page of its own to try out folding.
+const asked = new URLSearchParams(location.search);
+const extra = asked.has('playground') ? playground : asked.has('fold') ? foldedPage : null;
+const game = new Game({ view, loop, ...(extra ? { levels: [extra] } : { levels, chapters }) });
 const wanted = location.hash.slice(1);
 const index = game.levels.findIndex(({ id }, i) => id === wanted || String(i + 1) === wanted);
 game.load(Math.max(index, 0));

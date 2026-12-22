@@ -1,6 +1,7 @@
 import { createPaper, page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { on } from '../core/events.js';
+import { PRINTED } from '../core/view.js';
 import { worn } from '../looks/worn.js';
 import { Cursor } from './cursor.js';
 import { Doodles } from './doodles.js';
@@ -18,6 +19,8 @@ const SPLAT_KNOCK = 10;
  * It only watches the game. Nothing here changes how the game plays.
  */
 export class Visuals {
+  /** Set to true to leave the page in colour while time slows down. */
+  keepsColor = false;
   #view;
   #loop;
   #getPlayer;
@@ -27,7 +30,9 @@ export class Visuals {
     this.#view = view;
     this.#loop = loop;
     this.#getPlayer = getPlayer;
-    view.scene.add(createPaper());
+    const paper = createPaper();
+    paper.layers.set(PRINTED);
+    view.scene.add(paper);
     this.doodles = new Doodles();
     view.scene.add(this.doodles.root);
     this.sketch = new Sketch(view.scene);
@@ -74,7 +79,7 @@ export class Visuals {
 
   render(alpha, realDt) {
     const dt = realDt * this.#loop.timeScale;
-    const drain = this.#loop.targetTimeScale < 1 ? 1 : 0;
+    const drain = this.#loop.targetTimeScale < 1 && !this.keepsColor ? 1 : 0;
     page.drain.value += (drain - page.drain.value) * (1 - Math.exp(-realDt * 9));
     this.knocks.update(dt);
     this.splats.update(dt);

@@ -42,6 +42,16 @@ export function createPhysics({ gravity = -20 } = {}) {
       if (t) t.prev = t.next = readPose(body);
     },
 
+    /** Move a body over without changing its speed, and without drawing it sliding there. */
+    shift(body, { x, y }) {
+      const at = body.translation();
+      body.setTranslation({ x: at.x + x, y: at.y + y }, true);
+      const t = tracked.get(body.handle);
+      if (!t) return;
+      t.prev = { ...t.prev, x: t.prev.x + x, y: t.prev.y + y };
+      t.next = { ...t.next, x: t.next.x + x, y: t.next.y + y };
+    },
+
     /** Turn gravity for a page that is tipped by some radians, and wake everything that feels it. */
     tilt(angle) {
       world.gravity = { x: -gravity * Math.sin(angle), y: gravity * Math.cos(angle) };
