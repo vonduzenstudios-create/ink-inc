@@ -22,7 +22,7 @@ export const bookFort = {
   hint: 'Those books weigh more than you do.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 31, y: 0 },
-  ink: { black: 30, helium: 8 },
+  ink: { black: 50, helium: 8 },
   brushes: ['fineTip', 'pen', 'marker'],
   time: 200,
   bounds: { left: -2, right: 36, bottom: PIT - 1, top: 13 },

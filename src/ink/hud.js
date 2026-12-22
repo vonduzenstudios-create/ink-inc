@@ -220,7 +220,7 @@ function drawIcon(id, tool) {
 function costOf(id) {
   if (!isPen(id)) return '';
   const { cost } = BRUSHES[id];
-  return `${{ 0.25: '¼', 0.5: '½', 1.5: '1½' }[cost] ?? cost}×`;
+  return `${cost === 0.5 ? '½' : Number(cost.toFixed(1))}×`;
 }
 
 function group(label, kind, elements) {
