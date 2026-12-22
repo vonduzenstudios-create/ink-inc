@@ -20,7 +20,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Without the two Cloudflare secrets, the game is published without its top 100 boards.
+      - id: scores
+        if: github.ref == 'refs/heads/main'
+        run: npm run scores:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: npm run build
+        env:
+          VITE_SCORES_URL: ${{ steps.scores.outputs.url }}
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

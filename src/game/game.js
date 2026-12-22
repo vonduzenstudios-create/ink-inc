@@ -4,6 +4,8 @@ import { Drawing } from '../ink/drawing.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
+import { createScores } from '../scores/index.js';
+import { capacityOf } from '../scores/rules.js';
 import { Visuals } from '../visuals/index.js';
 import { gradeFor } from './grade.js';
 import { Header } from './header.js';
@@ -21,11 +23,16 @@ export class Game {
     this.levels = levels;
     this.visuals = new Visuals({ view, loop, getPlayer: () => this.player });
     this.progress = new Progress();
+    this.scores = createScores({
+      levels,
+      onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
+    });
     this.header = new Header({
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
       onRestart: () => this.restart(),
+      onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next() });
     window.addEventListener('keydown', (e) => {
@@ -118,6 +125,7 @@ export class Game {
     this.drawing.enabled = true;
     this.player.figure.mesh.visible = true;
     this.report.hide();
+    this.scores?.leave();
     this.header.show(this.index);
     this.view.snap(this.player.position, this.level.bounds);
   }
@@ -160,7 +168,8 @@ export class Game {
     if (!exit.isShut) return;
     this.state = 'done';
     this.player.figure.mesh.visible = false;
-    const { id } = this.levels[this.index];
+    const level = this.levels[this.index];
+    const { id } = level;
     const isRecord = this.progress.record(id, this.share);
     this.header.show(this.index);
     this.report.show({
@@ -169,6 +178,11 @@ export class Game {
       best: this.progress.best(id),
       isRecord,
       hasNext: this.index + 1 < this.levels.length,
+    });
+    this.scores?.finish(this.report.part('scores'), {
+      level,
+      used: Math.round((1 - this.share) * capacityOf(level) * 1000),
+      replay: this.replay,
     });
   }
 
