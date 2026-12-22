@@ -140,7 +140,8 @@ test('a replay tells how full a shape is, also one from before ink spread evenly
   assert.equal(shareOf(await read({ blots: [0, 0, 1000] }), square), 1);
   const corner = shareOf(await read({ blots: [0, 0, 100] }), square);
   assert.ok(Math.abs(corner - Math.PI / 16) < 0.02, `a quarter of a circle covers ${corner}`);
-  await assert.rejects(read({ blots: [], full: 1001 }));
+  assert.equal(shareOf(await read({ blots: [], full: 3500, fill: 'helium' }), square), 3.5, 'an overfilled balloon');
+  await assert.rejects(read({ blots: [], full: 10_001 }));
 });
 
 test('a run keeps the pace it had on the clock, also through drawing, plans and waits', async () => {

@@ -38,7 +38,7 @@
  *              A drawing that is added to, that snaps or that is cut ends, and new bodies start in its place
  *                parts  [{ ink, brush, width, closed, points, blots, full, fill, rims, scribble }]  relative to the body.
  *                       fill is the ink inside. Runs from before there were several have none.
- *                       full is how full it is, in thousandths. In runs from before ink spread
+ *                       full is how full it is, in thousandths, and over 1000 for an overfilled balloon. In runs from before ink spread
  *                       evenly it is left out, and blots are the round patches that were inked
  *                       rims is only there for pieces that were cut out of a filled shape: a list of
  *                       lines, like points, where the shape's outline is still there. scribble then says
@@ -100,14 +100,15 @@ export const MAX_PACE = 4000; // places in pace
 const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
-// Add new ones at the end. The last ones are deaths, see src/deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn'];
+// Add new ones at the end. Those named in src/deaths are deaths. The player is 'gone' from that frame on.
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
 const MAX_INFLATED = 3 * 1024 * 1024;
 const MAX_SAMPLES = 2e6; // in all tracks together, so that reading one stays quick
 const MAX_VALUE = 1e6;
+const MOST_FULL = 10_000; // thousandths. Balloons can be overfilled
 const MOST_TILT = 0.8; // radians
 
 /** The player's pose for one frame as a number: what they do, where they face, and how. */
@@ -183,7 +184,7 @@ function readRun(run) {
   const frame = (n) => whole(n, 0, frames - 1);
   check(isObject(run.player), 'player');
   const ink = (o) => ({ ink: text(o.ink), brush: text(o.brush) });
-  const full = (o) => (o.full === undefined ? {} : { full: whole(o.full, 0, 1000) });
+  const full = (o) => (o.full === undefined ? {} : { full: whole(o.full, 0, MOST_FULL) });
 
   const cut = ({ rims, scribble, closed }) => {
     if (rims === undefined) return {};

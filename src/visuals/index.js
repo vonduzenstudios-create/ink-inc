@@ -43,7 +43,7 @@ export class Visuals {
     this.cursor = new Cursor(view);
     on('land', (e) => this.#onLand(e));
     on('splat', ({ x, y, size, color }) => this.#onSplat(x, y, size, color));
-    on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
+    for (const type of ['snap', 'pop']) on(type, ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
 
   /** Call when a level has been built and the camera is in place. The page draws itself in. */

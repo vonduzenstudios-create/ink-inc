@@ -3,6 +3,7 @@
  *   land  {x, y, speed}   the player touches down
  *   splat {x, y, size, color}   ink hits the page and stays there
  *   snap  {x, y, color}   a line breaks
+ *   pop   {x, y, color}   an overfilled balloon bursts
  *   line  {points, ink, art}   a line of ink is finished and paid for
  *   pour  {part, ink, at} no more ink is being poured into a shape
  *   paint {points, ink, drops}   a tool has brushed ink onto the page (see `tools` in drawing.js).

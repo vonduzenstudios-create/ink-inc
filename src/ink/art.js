@@ -4,6 +4,7 @@ import { coveredBy } from '../core/clip.js';
 import { fillGeometry, inset, lineGeometry, lineMaterial } from '../art/lines.js';
 import { NOISE_GLSL, page } from '../art/page.js';
 import { dist, lineMass } from './geometry.js';
+import { strainOf } from './inks.js';
 import { nearestOn } from './parts.js';
 import { halves } from './poles.js';
 
@@ -268,19 +269,23 @@ export class StrokeArt {
     this.#hubs = [];
   }
 
-  /** @param share how full the shape is, from 0 to 1 */
+  /** @param share how full the shape is, from 0 to 1. With more gas than that, the outline reddens as it gets close to bursting */
   showFill({ share, ink }) {
     const { line, core, gas, pouredAt } = this.#fill;
     // Only ink that goes in while you look is wet, not what a shape already had when it first shows.
     if (this.#shown && ink && share > this.#fill.share.value) pouredAt.value = page.time.value;
     this.#shown = true;
-    this.#fill.share.value = ink ? share : 0;
+    this.#fill.share.value = ink ? Math.min(1, share) : 0;
     if (!ink) return;
     line.value.set(ink.line);
     core.value.set(ink.core);
     gas.value = Boolean(ink.lift);
     // The outline of a balloon takes on the colour of its gas.
     this.dryColor.set(gas.value ? ink.core : this.ink.core);
+    const strain = strainOf(ink, share);
+    this.dryColor.lerp(STRAINED, strain);
+    core.value.lerp(STRAINED, strain * 0.6);
+    this.lineMaterial.uniforms.color.value.set(this.ink.line).lerp(STRAINED, strain);
     if (this.#age >= DRY_SECONDS && !this.ink.poles) this.coreMaterial.uniforms.color.value.copy(this.dryColor);
   }
 

@@ -27,7 +27,7 @@ export class Recorder {
     on('pour', (pour) => this.#onPour(pour));
     on('paint', (paint) => this.#onPaint(paint));
     on('paintGone', (paint) => this.#onPaintGone(paint));
-    on('snap', ({ x, y }) => this.#event('snap', cm(x), cm(y)));
+    for (const type of ['snap', 'pop']) on(type, ({ x, y }) => this.#event(type, cm(x), cm(y)));
   }
 
   /** Forget the last run and start a new one. Call it when the level is in place. */
