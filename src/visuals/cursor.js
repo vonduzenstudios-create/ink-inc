@@ -14,6 +14,7 @@ const TOOLS = {
   watercolor: { body: '#e0913a', cone: '#5aa9e6' },
   glue: { body: '#e3edf1', cone: '#f08a3c' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
+  magnet: { body: '#e0322b', cone: '#2f74e0' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
   eraser: { draw: eraser },
   bucket: { draw: bucket },
