@@ -97,6 +97,41 @@ test('an open boat floats, and fills up and sinks once it is tipped over', () =>
   assert.ok(Math.abs(pool.volume + insides()[0].water - total) < 1e-6, 'no water is made or lost');
 });
 
+test('water comes over the side of a boat, never standing over a part that is still dry', () => {
+  const { draw, run, insides, pool } = basin();
+  const boat = draw([path([8, 1], [8.3, -0.4], [12, -0.4], [12.3, 0.8]), path([10.5, -0.4], [10.3, 3])]);
+  run(2);
+  const [left, right] = insides()[0].hollows.toSorted((a, b) => a.from - b.from);
+  assert.ok(!left.isRight && left.lip.x < right.lip.x, 'the left part fills over the left side');
+  assert.ok(right.isRight, 'and the right part over the right side');
+  // Hold it down so that its lower side is just under water.
+  const sink = () => {
+    const spill = Math.min(...insides()[0].hollows.map((hollow) => hollow.spill));
+    boat.body.setTranslation({ x: boat.body.translation().x, y: pool.mean - 0.15 - spill }, true);
+    boat.body.setLinvel({ x: 0, y: 0 }, true);
+  };
+  run(0.3, sink);
+  const [inside] = insides();
+  const filling = inside.hollows.reduce((a, b) => (a.pouring > b.pouring ? a : b));
+  assert.ok(filling.pouring > 0 && filling.water < filling.capacity / 2, 'fills up bit by bit');
+  const middle = (filling.from + filling.to) / 2;
+  const [x, y] = [middle, filling.spill + 0.3];
+  const over = [x * inside.cos + y * inside.sin, y * inside.cos - x * inside.sin];
+  assert.ok(inside.isAbove(...over), 'dry right above it');
+  filling.water = filling.capacity;
+  assert.ok(!inside.isAbove(...over), 'under water once it is full');
+});
+
+test('water is calm around a boat right after jumping in a replay', () => {
+  const { draw, run, weather, pool } = basin();
+  draw([path([8, 2], [8.3, 0.4], [13, 0.4], [13.3, 2])]);
+  run(8);
+  weather.reset();
+  let highest = -Infinity;
+  run(2, () => (highest = Math.max(highest, ...pool.surface)));
+  assert.ok(highest - pool.mean < 0.2, `rises by ${highest - pool.mean}`);
+});
+
 test('a cup carries water, which weighs it down until it is poured out', () => {
   const { physics, draw, run, insides, pool } = basin();
   const cup = draw([path([8, 5], [8.2, 3], [10.4, 3], [10.6, 5])], 'marker');

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { lineMaterial } from '../art/lines.js';
-import { NOISE_GLSL, page } from '../art/page.js';
+import { NOISE_GLSL, drainWithPage, page } from '../art/page.js';
 import { CLOUD, INK } from '../art/palette.js';
-import { CELL } from './silhouette.js';
+import { CELL, isFull } from './silhouette.js';
 
 // Water is drawn over what floats in it, so that the parts under the surface turn blue. Dry
 // spaces, such as the inside of a boat, are first marked in the stencil buffer and left out.
@@ -13,6 +13,9 @@ const POOL_BIT = 2; // in the stencil buffer
 const LINE = 0.13;
 const INNER_LINE = 0.05;
 const INNER_GAP = 0.17;
+const RUN_UP = 0.9; // metres before a lip over which the surface bends down to it
+const PUDDLE = 0.04; // metres; a thinner layer in a hull isn't drawn
+const HIGHEST = 3; // metres above a hull that waves can reach
 
 /** Blue marker that lets the page show through. Multiplies what is already there. */
 export const WASH_GLSL = /* glsl */ `
@@ -119,24 +122,35 @@ class PoolArt {
     this.line = add(strip(ribbon), line(INK), ORDER.line, DEPTH + 0.06);
   }
 
-  update(alpha, dt) {
+  /** lips are the edges that this pool runs over into a boat: { x, y, side, width }, with a boat's opening on that side. */
+  update(alpha, dt, lips) {
     const { pool, count } = this;
     this.drift.value += pool.current * dt;
     const xs = [];
     const tops = [];
     const beds = [];
+    const lowered = []; // how far the surface is bent down
     for (let i = 0; i < count; i++) {
       const x = Math.min(pool.right, pool.x + i * COLUMN);
       xs.push(x);
       const bed = pool.floorAt(x);
       beds.push(bed);
-      tops.push(Math.max(pool.surfaceAt(Math.min(x, pool.right - 1e-6), alpha), bed));
+      const surface = pool.surfaceAt(Math.min(x, pool.right - 1e-6), alpha);
+      let top = surface;
+      for (const lip of lips) {
+        const away = (lip.x - x) * lip.side;
+        // The other half of the opening is left alone, for the sea at the far side. It isn't drawn there.
+        if (away > -lip.width / 2 && away < RUN_UP && top > lip.y) top = lip.y + (top - lip.y) * smooth(away / RUN_UP);
+      }
+      tops.push(Math.max(top, bed));
+      lowered.push(surface - top);
     }
     const { position, under } = this.body.geometry.attributes;
     for (let i = 0; i < count; i++) {
       position.setXYZ(i * 2, xs[i], tops[i], 0);
       position.setXYZ(i * 2 + 1, xs[i], beds[i], 0);
-      under.setX(i * 2 + 1, tops[i] - beds[i]);
+      under.setX(i * 2, lowered[i]); // so that the shade below stays the same
+      under.setX(i * 2 + 1, lowered[i] + tops[i] - beds[i]);
     }
     position.needsUpdate = under.needsUpdate = true;
     this.#ribbon(this.line, xs, tops, beds, LINE, 0);
@@ -184,13 +198,16 @@ class InsideArt {
     this.group.position.set(at.x, at.y, DEPTH);
     this.group.rotation.z = art ? art.rotation.z : pose.angle;
     if (this.#revision !== silhouette.revision) this.#rebuild(silhouette);
-    for (const { hollow, material, mesh } of this.#meshes) {
-      mesh.visible = hollow.water > 0.01;
+    for (const { hollow, material, mesh, above } of this.#meshes) {
+      above.visible = !isFull(hollow);
+      const deep = silhouette.levelIn(hollow) - hollow.heights[0];
+      mesh.visible = hollow.water > 0.01 && deep > PUDDLE;
+      material.uniforms.line.value = Math.min(0.08, deep * 0.3);
       material.uniforms.level.value = at.y + silhouette.levelIn(hollow);
       // Once it is under water itself, it has no surface of its own.
       const x = at.x + hollow.lip.x * silhouette.cos - hollow.lip.y * silhouette.sin;
       const pool = weather.poolAt(x, at.y + hollow.spill);
-      material.uniforms.edge.value = pool && hollow.water > hollow.capacity * 0.97 ? 0 : 1;
+      material.uniforms.edge.value = pool && isFull(hollow) ? 0 : 1;
       material.uniforms.sunk.value = pool ? pool.surfaceAt(x, alpha) - material.uniforms.level.value : 0;
     }
   }
@@ -204,7 +221,7 @@ class InsideArt {
     for (const hollow of silhouette.hollows) {
       const material = new THREE.ShaderMaterial({
         ...multiply,
-        uniforms: { ...washUniforms(), level: { value: 0 }, edge: { value: 1 }, sunk: { value: 0 } },
+        uniforms: { ...washUniforms(), level: { value: 0 }, edge: { value: 1 }, line: { value: 0 }, sunk: { value: 0 } },
         vertexShader: /* glsl */ `
           varying vec2 at;
           void main() {
@@ -215,21 +232,39 @@ class InsideArt {
         fragmentShader: /* glsl */ `
           uniform float level;
           uniform float edge;
+          uniform float line;
           uniform float sunk;
           varying vec2 at;
           ${NOISE_GLSL}
           ${WASH_GLSL}
           void main() {
             float beat = mod(floor(time * 7.0), 64.0);
-            float under = level + 0.02 * sin(at.x * 5.0 + beat * 2.4) - at.y;
+            float under = level + 0.25 * line * sin(at.x * 5.0 + beat * 2.4) - at.y;
             if (under < 0.0) discard;
             vec3 c = wash(at, under + max(sunk, 0.0) * (1.0 - edge), 0.0);
-            if (edge > 0.5 && under < 0.08) c = vec3(0.08);
+            if (edge > 0.5 && under < line) c = vec3(0.08);
             gl_FragColor = vec4(c, 1.0);
           }`,
       });
-      this.#meshes.push({ hollow, material, mesh: this.#add(rowsOf(silhouette, hollow.cells), material, ORDER.inside) });
+      this.#meshes.push({
+        hollow,
+        material,
+        mesh: this.#add(rowsOf(silhouette, hollow.cells), material, ORDER.inside),
+        above: this.#addAbove(silhouette, hollow),
+      });
     }
+  }
+
+  /** Keeps the pool out of the space above a hollow, where its water would fall in. */
+  #addAbove(silhouette, { from, to, spill, above }) {
+    const group = new THREE.Group();
+    const opening = new THREE.PlaneGeometry(to - from, HIGHEST).translate((from + to) / 2, spill - CELL + HIGHEST / 2, 0);
+    const cells = this.#add(rowsOf(silhouette, silhouette.withRim(above)), this.dryMaterial, ORDER.dry);
+    const upright = this.#add(opening, this.dryMaterial, ORDER.dry);
+    upright.rotation.z = -silhouette.angle;
+    group.add(cells, upright);
+    this.group.add(group);
+    return group;
   }
 
   #add(geometry, material, order) {
@@ -241,11 +276,11 @@ class InsideArt {
   }
 
   clear() {
-    for (const mesh of [...this.group.children]) {
-      mesh.removeFromParent();
-      mesh.geometry.dispose();
-      if (mesh.material !== this.dryMaterial) mesh.material.dispose();
-    }
+    this.group.traverse(({ geometry, material }) => {
+      geometry?.dispose();
+      if (material !== this.dryMaterial) material?.dispose();
+    });
+    this.group.clear();
     this.#meshes = [];
   }
 
@@ -277,6 +312,82 @@ function rowsOf(silhouette, cells) {
   return geometry;
 }
 
+const smooth = (t) => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
+
+const MOST_STREAMS = 6;
+const STREAM_POINTS = 16;
+const STREAM_STEP = 0.045; // seconds of falling between two points
+const STREAM_SPEED = 1.4; // metres per second at which water goes over a lip
+
+/** Water that pours into boats: ink with a blue heart, like the drops. */
+class StreamArt {
+  constructor(gravity, root) {
+    this.gravity = gravity;
+    this.meshes = [[INK, 0.05, 0.02], [CLOUD, 0, 0.03]].map(([color, more, z]) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOST_STREAMS * STREAM_POINTS * 6), 3));
+      const index = [];
+      for (let s = 0; s < MOST_STREAMS; s++) {
+        for (let i = 0; i + 1 < STREAM_POINTS; i++) {
+          const o = (s * STREAM_POINTS + i) * 2;
+          index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+        }
+      }
+      geometry.setIndex(index);
+      const mesh = new THREE.Mesh(geometry, drainWithPage(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })));
+      mesh.position.z = DEPTH + z;
+      mesh.renderOrder = ORDER.inside + 1;
+      mesh.frustumCulled = false;
+      root.add(mesh);
+      return { mesh, more };
+    });
+  }
+
+  /** streams are [{ x, y, side, rate, isIn, isWall }]: isIn(y) tells if it has reached the water inside. */
+  update(streams) {
+    const paths = streams.slice(0, MOST_STREAMS).map(({ x, y, side, rate, isIn, isWall }) => {
+      const path = [{ x, y }];
+      let along = x;
+      for (let i = 1; i < STREAM_POINTS; i++) {
+        const t = i * STREAM_STEP;
+        const down = y - (this.gravity * t * t) / 2;
+        along += side * STREAM_SPEED * STREAM_STEP;
+        // It runs down along a slanting hull.
+        let pushed = 0;
+        while (i > 1 && pushed < 8 && isWall(along, down)) {
+          along += side * CELL;
+          pushed++;
+        }
+        if (pushed === 8) break;
+        path.push({ x: along, y: down });
+        if (isIn(down)) break;
+      }
+      return { path, width: Math.min(0.26, 0.05 + rate * 0.12) };
+    });
+    for (const { mesh, more } of this.meshes) {
+      const { position } = mesh.geometry.attributes;
+      paths.forEach(({ path, width }, s) => {
+        for (let i = 0; i < STREAM_POINTS; i++) {
+          const p = path[Math.min(i, path.length - 1)];
+          const a = path[Math.max(0, Math.min(i, path.length - 1) - 1)];
+          const b = path[Math.min(path.length - 1, i + 1)];
+          const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const half = width / 2 + more;
+          const [nx, ny] = [(-(b.y - a.y) / l) * half, ((b.x - a.x) / l) * half];
+          const o = (s * STREAM_POINTS + i) * 2;
+          position.setXYZ(o, p.x + nx, p.y + ny, 0);
+          position.setXYZ(o + 1, p.x - nx, p.y - ny, 0);
+        }
+      });
+      mesh.geometry.setDrawRange(0, paths.length * (STREAM_POINTS - 1) * 6);
+      position.needsUpdate = true;
+    }
+  }
+}
+
 /** Draws every pool, and keeps the insides of boats and bubbles dry. */
 export class WaterArt {
   #insides = new Map(); // silhouette: InsideArt
@@ -285,10 +396,13 @@ export class WaterArt {
     this.weather = weather;
     this.root = root;
     this.pools = weather.pools.map((pool) => new PoolArt(pool, root));
+    this.streams = new StreamArt(weather.gravity, root);
   }
 
   render(alpha, dt) {
-    for (const pool of this.pools) pool.update(alpha, dt);
+    const lips = this.#lips();
+    for (const pool of this.pools) pool.update(alpha, dt, lips);
+    this.streams.update(lips.filter(({ rate }) => rate > 0.03));
     const gone = new Set(this.#insides.keys());
     for (const shape of this.weather.shapes) {
       if (!shape.silhouette.revision) continue; // not placed in the world yet
@@ -300,6 +414,34 @@ export class WaterArt {
       this.#insides.get(silhouette).dispose();
       this.#insides.delete(silhouette);
     }
+  }
+
+  /** The edges that water can run over into a hollow which isn't full. */
+  #lips() {
+    const lips = [];
+    for (const { silhouette, object } of this.weather.shapes) {
+      const { x, y } = object.art?.position ?? object.pose;
+      for (const [i, hollow] of silhouette.hollows.entries()) {
+        if (isFull(hollow)) continue;
+        const { sin, cos } = silhouette;
+        const isIn = (wy) => wy - y < silhouette.levelIn(hollow);
+        const isWall = (wx, wy) => {
+          const [rx, ry] = [wx - x, wy - y];
+          const cell = silhouette.cellAt(rx * cos + ry * sin, ry * cos - rx * sin);
+          return ry < hollow.spill - CELL && silhouette.hollowOf[cell] !== i;
+        };
+        lips.push({
+          x: x + hollow.lip.x * cos - hollow.lip.y * sin,
+          y: y + hollow.spill,
+          side: hollow.isRight ? -1 : 1,
+          rate: hollow.pouring,
+          width: hollow.to - hollow.from,
+          isIn,
+          isWall,
+        });
+      }
+    }
+    return lips;
   }
 
   reset() {

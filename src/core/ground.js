@@ -7,6 +7,7 @@ import {
 } from './clip.js';
 import { emit } from './events.js';
 import { GroundArt, looseArt, permanentArt } from './groundArt.js';
+import { SuperglueArt } from './superglueArt.js';
 import { CRUMB, Terrain } from './terrain.js';
 
 const FRICTION = 0.9;
@@ -26,7 +27,7 @@ export class Ground {
   #root;
   #movers;
   #terrain;
-  #built; // for each part of the terrain: { art, body, colliders }
+  #built; // for each part of the terrain: { art, glue, body, colliders }, with glue only on superglued walls
   #loose = []; // { mover, piece, color, falls }, where the piece is an area around its body
   #stale = []; // colliders to take away after the next step
   #bottom;
@@ -41,8 +42,10 @@ export class Ground {
     this.#built = new Map(this.#terrain.parts.map((part) => {
       const art = new GroundArt(part.points, part.color, data.thorns);
       root.add(art.group);
+      const glue = part.superglue ? new SuperglueArt(part.points) : null;
+      if (glue) root.add(glue.group);
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      return [part, { art, body, colliders: this.#collide(body, [[part.points]]) }];
+      return [part, { art, glue, body, colliders: this.#collide(body, [[part.points]]) }];
     }));
     for (const { area, color } of this.#terrain.permanent) root.add(permanentArt(area, color));
     this.#list();
@@ -77,6 +80,7 @@ export class Ground {
     for (const { part, gone, loose } of changes) {
       const built = this.#built.get(part);
       built.art.cut(part.pieces, gone);
+      built.glue?.cut(part.pieces);
       this.#stale.push(...built.colliders);
       built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
       for (const piece of loose) this.#drop(piece, part.color);
@@ -204,6 +208,7 @@ export class Ground {
       this.#stale.push(...built.colliders);
       built.colliders = this.#collide(built.body, [[part.points]]);
       built.art.reset();
+      built.glue?.reset();
     }
     this.#clearStale();
     this.#changed(boundsOf(changed.flatMap(({ whole }) => whole)));
