@@ -17,7 +17,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 ## Pens
 
-Every level lists which `brushes` it has. The pencil only sketches, and is always there. The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
+Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
 
 ## Helium
 

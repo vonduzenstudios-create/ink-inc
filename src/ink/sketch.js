@@ -15,6 +15,9 @@ export class Sketch {
   #lead = lineMaterial(PENCIL.line, { vivid: true });
   #inkMaterial;
 
+  /** What it would weigh in ink: { kg, filled }. It is null if another sketch tells it for both. */
+  weight = null;
+
   /** @param ink what it would be inked with, which can be changed later */
   constructor({ scene, ink }) {
     this.ink = ink;
@@ -66,15 +69,18 @@ export class Sketch {
     this.inked.position.z = 0.01;
   }
 
-  /** Keep the price tag next to the line. `left` is how much ink there is to pay with. */
+  /** Keep the tag with its price and weight next to the line. `left` is how much ink there is to pay with. */
   updateLabel(view, left, at = null) {
-    const text = this.cost.toFixed(1);
-    if (this.text !== text) this.label.innerHTML = `${DROP}${text}`;
+    const { kg, filled } = this.weight ?? {};
+    const weight = kg ? `<span class="weight">${kg} kg</span>` : '';
+    const heaviest = filled ? `<small>filled: ${filled} kg</small>` : '';
+    const text = `${DROP}${this.cost.toFixed(1)}${weight}${heaviest}`;
+    if (this.text !== text) this.label.innerHTML = text;
     this.text = text;
     this.label.classList.toggle('short', this.cost > left);
     const top = at ?? this.shape.points.reduce((a, b) => (b.y > a.y ? b : a));
     const { x, y } = view.worldToScreen(top.x, top.y);
-    this.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -150%)`;
+    this.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(-8px)`;
   }
 
   /** Shake the price tag, because this can't be inked now. */

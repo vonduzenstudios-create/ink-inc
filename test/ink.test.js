@@ -4,8 +4,9 @@ import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
 import { unfold } from '../src/ink/geometry.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
-import { split, weldsBetween } from '../src/ink/parts.js';
+import { partMass, split, weldsBetween } from '../src/ink/parts.js';
 import { Pen } from '../src/ink/pen.js';
+import { planWeights } from '../src/ink/plan.js';
 import { Reserves } from '../src/ink/reserves.js';
 import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke.js';
 
@@ -452,4 +453,44 @@ test('a marker beats the same ink in pen lines', () => {
   const { pen, marker } = BRUSHES;
   assert.ok(marker.strength / marker.cost > 2 * (pen.strength / pen.cost));
   assert.ok(marker.stiffness / marker.cost > 3 * (pen.stiffness / pen.cost));
+});
+
+test('a sketch tells what it would weigh in ink, together with what it touches', () => {
+  const physics = createPhysics();
+  const sketch = (raw, brush = 'pen') => ({ raw, ink: dip('black', brush) });
+  const weigh = (sketches, joinsOf = () => []) => planWeights(physics, sketches, joinsOf);
+  const line = (x, y, to) => [{ x, y }, to];
+  const flat = sketch(line(0, 0, { x: 4, y: 0 }));
+  assert.equal(weigh([flat]).get(flat).filled, null);
+  const alone = weigh([flat]).get(flat).kg;
+  assert.ok(Math.abs(alone - 4 * 0.18 * INKS.black.density) <= 2, `${alone} kg`);
+  const marker = sketch(flat.raw, 'marker');
+  assert.ok(weigh([marker]).get(marker).kg > alone * 1.6);
+
+  // The same shape in ink weighs as much as was promised, both hollow and full.
+  const hull = sketch(ellipse(10, 0, 2, 1));
+  const plan = weigh([hull]).get(hull);
+  const { part, fill } = createStroke(physics, shapeStroke(hull.raw));
+  assert.equal(plan.kg, Math.round(partMass(part).area));
+  fill.pour(100, ink);
+  assert.equal(plan.filled, Math.round(partMass(part).area));
+
+  // A mast on a hull is one drawing with it, and only the newest sketch tells the weight.
+  const other = createPhysics();
+  const mast = sketch(line(10, 1, { x: 10, y: 5 }));
+  const both = planWeights(other, [hull, flat, mast], () => []);
+  assert.ok(!both.has(hull));
+  assert.equal(both.get(flat).kg, alone);
+  assert.ok(Math.abs(both.get(mast).kg - plan.kg - alone) <= 2);
+
+  // An axle doesn't become part of its wheel.
+  const wheel = sketch(ellipse(20, 0, 1, 1));
+  const axle = sketch(line(18, 0, { x: 24, y: 0 }));
+  assert.equal(planWeights(other, [wheel, axle], () => []).size, 2);
+
+  const { part: crate, body } = createStroke(other, shapeStroke(ellipse(30, 0, 1, 1)));
+  const handle = sketch(line(31, 0, { x: 34, y: 0 }));
+  const joined = planWeights(other, [handle], () => [{ parts: [crate], body }]).get(handle);
+  assert.ok(joined.kg > partMass(crate).area + 15);
+  assert.equal(joined.filled, null);
 });

@@ -154,6 +154,25 @@
   fill: currentcolor;
 }
 
+.ink-cost .weight {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.ink-cost .weight,
+.ink-cost small {
+  color: #5d6068;
+}
+
+.ink-cost small {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 .ink-cost.short {
   color: #d23b2e;
 }
