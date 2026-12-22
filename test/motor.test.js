@@ -241,3 +241,15 @@ test('does not fall through a thin line at full speed', () => {
   s.run(4);
   assert.ok(s.pos.y > 3, `y ${s.pos.y}`);
 });
+
+test('flies on when a rising platform stops, as on a seesaw', () => {
+  const s = setup(({ crate }) => crate(0, 0.25, 3, 0.5, 500), { x: 0, y: 0.5 + REST + 0.02 });
+  assert.equal(s.motor.state, 'ground');
+  for (let i = 0; i < 6; i++) {
+    s.extra.setLinvel({ x: 0, y: 12 }, true);
+    s.run(DT);
+  }
+  s.extra.setLinvel({ x: 0, y: 0 }, true);
+  s.run(0.3);
+  assert.ok(s.maxY > 0.5 + REST + 2, `thrown to ${s.maxY}`);
+});

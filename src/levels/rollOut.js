@@ -11,7 +11,7 @@ const RIDE = 47; // how far the thorns reach along the valley floor
 export const rollOut = {
   id: 'roll-out',
   name: 'Roll Out',
-  hint: 'Draw two round wheels, then a line through the middle of both to join them. Push your car over the edge and hop on.',
+  hint: 'Draw two round wheels, then a line through the middle of both to join them. Give the car a gentle push and hop on before the hill.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 26 + RIDE + 14, y: VALLEY + 2.5 },
   ink: { black: 25, pencil: 3 },
