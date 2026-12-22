@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { ACCENT as ACCENT_HEX, INK as INK_HEX } from '../art/palette.js';
-import { BONES } from './poses.js';
+import { BONES, smooth } from './poses.js';
 import { InkStrokes } from './inkStrokes.js';
 
 const INK = new THREE.Color(INK_HEX);
 const ACCENT = new THREE.Color(ACCENT_HEX);
 const PAPER = new THREE.Color(0xfffdf6);
+const BLUE_FACE = new THREE.Color(0x8fb4ea);
+const BLUE_LINE = new THREE.Color(0x3f6fd0);
 
 const BOLD = 0.11;
 const INNER = 0.032;
@@ -61,12 +63,19 @@ export class Figure {
 
   /**
    * `warp` moves every point, after turning, for a figure that is no longer in one piece.
-   * `ink(p)` is the share of its width that a line still has at a point.
+   * `ink(p)` is the share of its width that a line still has at a point, and `face` how much of
+   * the head is filled in. `breath` is how much they
+   * have left, from 1 to 0: their cheeks puff out as they hold it, and they turn blue.
    */
-  draw(pose, turn, time, { warp = null, ink = null } = {}) {
+  draw(pose, turn, time, { warp = null, ink = null, face = ink ? 0 : 1, breath = 1 } = {}) {
     const { strokes } = this;
     this.warp = warp ?? ((p) => p);
     this.ink = ink;
+    this.face = face;
+    this.cheeks = smooth((1 - breath) / 0.12) * smooth(breath / 0.12);
+    const blue = smooth((0.8 - breath) / 0.7);
+    this.accent = ACCENT.clone().lerp(BLUE_LINE, blue);
+    this.paper = PAPER.clone().lerp(BLUE_FACE, blue);
     this.frame = Math.floor(time * BOIL_RATE);
     this.seed = 0;
     this.turn = Math.sign(turn || 1) * Math.max(Math.abs(turn), THINNEST);
@@ -93,6 +102,7 @@ export class Figure {
     this.leg(hip, pose.nearFootX, pose.nearFootY, pose.nearFootA);
     this.stroke(limb(hip, middle, neck), 1, 1);
     this.head(head);
+    this.headAt = { x: head.x * this.turn, y: head.y };
     this.arm(shoulders, pose.nearHandX, pose.nearHandY);
     strokes.end();
   }
@@ -115,12 +125,16 @@ export class Figure {
     const wobble = this.frame * 3.7;
     for (let i = 0; i <= 32; i++) {
       const a = (i / 32) * Math.PI * 2;
-      const r = BONES.head * (1 + 0.018 * Math.sin(a * 2 + wobble) + 0.012 * Math.sin(a * 3 - wobble * 2));
+      const cheek = this.cheeks * 0.26 * Math.max(0, Math.cos(a - (this.turn > 0 ? -0.5 : Math.PI + 0.5))) ** 3;
+      const r = BONES.head * (1 + cheek + 0.018 * Math.sin(a * 2 + wobble) + 0.012 * Math.sin(a * 3 - wobble * 2));
       points.push({ x: x * this.turn + Math.cos(a) * r, y: y + Math.sin(a) * r });
     }
-    if (!this.ink) this.strokes.fan(this.warp({ x: x * this.turn, y }), points.map(this.warp), PAPER);
+    if (this.face) {
+      const middle = { x: x * this.turn, y };
+      this.strokes.fan(this.warp(middle), points.map((p) => this.warp(lerpPoint(middle, p, this.face))), this.paper);
+    }
     this.line(points, () => BOLD * 0.95, INK, true);
-    this.line(points, () => INNER, ACCENT, true);
+    this.line(points, () => INNER, this.accent, true);
   }
 
   /** A dark line with the coloured one inside. Sizes scale the width at each end. */
@@ -130,7 +144,7 @@ export class Figure {
     const thick = (t) =>
       (startSize + (endSize - startSize) * t) * (1 + 0.07 * Math.sin(t * 5 + noise(seed) * 6));
     this.line(flipped, (t) => BOLD * thick(t), INK);
-    this.line(flipped, (t) => INNER * thick(t), ACCENT);
+    this.line(flipped, (t) => INNER * thick(t), this.accent);
   }
 
   line(points, width, color, closed = false) {

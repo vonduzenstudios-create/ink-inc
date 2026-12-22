@@ -44,7 +44,7 @@ export function makePart(physics, { points, closed }, ink, ignored = [], isHoldi
   // A loop drawn around something is a cage: only its outline is solid. An empty loop is
   // solid all through, which looks the same from outside and rolls more smoothly.
   const cage = isHolding || holdsSomething(physics, points, ignored);
-  return { points, closed, ink, cage, fill: cage ? null : new Fill(points, ink.width) };
+  return { points, closed, ink, cage, fill: new Fill(points, ink.width, cage) };
 }
 
 /**

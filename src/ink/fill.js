@@ -10,8 +10,10 @@ export class Fill {
   poured = 0;
 
   /** @param points the closed outline
-   *  @param width how thick the outline is */
-  constructor(points, width) {
+   *  @param width how thick the outline is
+   *  @param holds true if there is something inside, such as the player. Only gas can go around it */
+  constructor(points, width, holds = false) {
+    this.holds = holds;
     this.rim = lineMass(points, width, true);
     this.space = areaMass(points);
     const rimInside = (pathLength([...points, points[0]]) * width) / 2;
@@ -30,6 +32,7 @@ export class Fill {
 
   /** True if some of this ink still fits in. */
   takes(ink) {
+    if (this.holds && !ink.lift) return false;
     return this.share < 1 && (!this.ink || this.ink.id === ink.id);
   }
 
