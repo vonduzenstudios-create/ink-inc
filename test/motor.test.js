@@ -198,6 +198,30 @@ test('will not climb where there is no headroom', () => {
   assert.equal(s.motor.state, 'hang');
 });
 
+test('climbs rough ledges, such as those cut with correction fluid', () => {
+  const rough = {
+    'the ground rises behind the edge': ({ box }) => { box(3, 1.6, 3, 3.2); box(3.4, 3.35, 3, 0.4); },
+    'the edge sticks out over the player': ({ box }) => { box(3, 1.58, 3, 3.16); box(2.9, 3.18, 3.2, 0.04); },
+  };
+  for (const [name, build] of Object.entries(rough)) {
+    const s = setup(build);
+    s.run(0.3, { x: 1 });
+    s.run(1.2, { ...JUMP, x: 1 }, () => s.motor.state === 'hang');
+    assert.equal(s.motor.state, 'hang', name);
+    s.run(0.3);
+    s.run(0.8, { upPressed: true });
+    assert.equal(s.motor.state, 'ground', name);
+    assert.ok(s.pos.y > 3.1 + REST, `${name}: y ${s.pos.y}`);
+  }
+});
+
+test('does not hang from a nick in a wall that goes on above it', () => {
+  const s = setup(({ box }) => { box(3, 1.6, 3, 3.2); box(3.2, 5, 3, 4); });
+  s.run(0.3, { x: 1 });
+  s.run(1.5, { ...JUMP, x: 1 });
+  assert.ok(!s.has('grab'));
+});
+
 test('pushes a light crate quickly and a heavy one slowly', () => {
   const push = (mass) => {
     const s = setup(({ crate }) => crate(1.5, 0.6, 1.2, 1.2, mass));

@@ -569,10 +569,11 @@ export class Motor {
     if (this.stateTime < 0.08) return;
     if (input.upPressed || this.sinceJumpPress <= MOVE.jumpBuffer || (input.x === side && this.stateTime > 0.22)) {
       const { point } = this.ledge;
-      const stand = { x: point.x + side * (BODY.halfWidth + 0.05), y: point.y + BODY.halfHeight + 0.04 };
-      if (!this.senses.isFree(stand)) return;
+      const stand = this.senses.footing(pos, this.ledge);
+      if (!stand) return;
       this.sinceJumpPress = Infinity;
       this.climbFrom = { x: pos.x - point.x, y: pos.y - point.y };
+      this.climbTo = { x: stand.x - point.x, y: stand.y - point.y - 0.02, out: this.ledge.side * stand.out };
       this.enter('climb');
       this.emit('climb');
     }
@@ -590,7 +591,7 @@ export class Motor {
   }
 
   updateClimb(dt, pos, vel) {
-    const { body, side, local } = this.ledge;
+    const { body, local } = this.ledge;
     if (body?.isValid() === false) {
       this.letGo();
       return;
@@ -599,13 +600,15 @@ export class Motor {
     this.ledge.point = point;
     const t = this.climbProgress;
     // Up first, then over, so the body clears the corner.
-    const up = clamp(t / 0.7, 0, 1);
+    const wait = this.climbTo.out ? 0.2 : 0; // until they are clear of an edge that sticks out
+    const up = clamp((t - wait) / (0.7 - wait), 0, 1);
     const over = clamp((t - 0.62) / 0.38, 0, 1);
     const rise = 1 - (1 - up) ** 2;
     const shift = over * over * (3 - 2 * over);
-    const to = { x: side * (BODY.halfWidth + 0.05), y: BODY.halfHeight + 0.02 };
+    const to = this.climbTo;
+    const lean = clamp(t / 0.2, 0, 1) * (1 - shift);
     const goal = {
-      x: point.x + this.climbFrom.x + (to.x - this.climbFrom.x) * shift,
+      x: point.x + this.climbFrom.x + (to.x - this.climbFrom.x) * shift - to.out * lean,
       y: point.y + this.climbFrom.y + (to.y - this.climbFrom.y) * rise,
     };
     vel.x = clamp((goal.x - pos.x) / dt, -10, 10);
