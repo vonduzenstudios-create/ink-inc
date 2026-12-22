@@ -195,10 +195,7 @@ export class Recorder {
         this.unborn.delete(cord.art);
       }
       if ((frames - saved.from) % CORD_STEP) continue;
-      for (let k = 0; k < CORD_POINTS; k++) {
-        const { x, y } = cord.pointAt((cord.length * k) / (CORD_POINTS - 1));
-        row.push([saved.x[k], cm(x)], [saved.y[k], cm(y)]);
-      }
+      cord.outline(CORD_POINTS).forEach(({ x, y }, k) => row.push([saved.x[k], cm(x)], [saved.y[k], cm(y)]));
     }
     return news;
   }

@@ -70,7 +70,7 @@ export class Drawing {
 
   constructor({
     physics, view, loop, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
-    getMotor, getWeather, getMovers,
+    getMotor, getWeather, getMovers, solids,
   }) {
     this.#physics = physics;
     this.#view = view;
@@ -82,7 +82,7 @@ export class Drawing {
     this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
     this.#brushes = brushes;
-    this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers });
+    this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids });
     this.#ink = dip(Object.keys(ink)[0]);
     this.#selected = this.#ink.id;
     this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });

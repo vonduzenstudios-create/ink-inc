@@ -86,6 +86,7 @@ export class Game {
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
+      solids: data.solids,
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),

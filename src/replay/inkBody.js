@@ -169,7 +169,9 @@ export class InkCord {
     if (key === this.#shown) return;
     this.#shown = key;
     const pieces = (CORD_POINTS - 1) * 5;
-    this.points = Array.from({ length: pieces + 1 }, (_, k) => ({
+    // Elastic is straight between its bends. Rope curves.
+    const straight = this.saved.ink === 'elastic';
+    this.points = straight ? toPoints(values) : Array.from({ length: pieces + 1 }, (_, k) => ({
       x: along(values, 0, k / pieces, CORD_POINTS) / 100,
       y: along(values, 1, k / pieces, CORD_POINTS) / 100,
     }));

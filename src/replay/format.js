@@ -38,7 +38,7 @@
  *              if the shape was gone by then
  *   blots      [{ at, x, y, ink, brush, spent }]  blots that lines are tied to. Can be left out
  *   cords      [{ from, to, ink, brush, width, x, y }]  ropes and elastic, seen on frames from <= f < to.
- *              x and y have CORD_POINTS tracks each, for places spread evenly along the line, with a
+ *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
