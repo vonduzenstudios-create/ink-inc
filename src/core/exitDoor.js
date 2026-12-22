@@ -25,7 +25,7 @@ export class ExitDoor {
     this.group.children[0].position.z = -1;
 
     // The leaf hangs on its left edge and swings by narrowing, like a paper cut-out.
-    const leaf = outlinedShape(box(0, 0, WIDTH, HEIGHT), DOOR, { line: 0.15, inner: 0.05, gap: 0.18 });
+    const leaf = outlinedShape(box(0, 0, WIDTH, HEIGHT), DOOR, { movable: true, line: 0.15, inner: 0.05, gap: 0.18 });
     const knob = Array.from({ length: 13 }, (_, i) => {
       const t = (i / 12) * Math.PI * 2;
       return { x: WIDTH - 0.32 + Math.cos(t) * 0.06, y: HEIGHT * 0.46 + Math.sin(t) * 0.06 };

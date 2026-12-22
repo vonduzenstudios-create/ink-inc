@@ -4,6 +4,7 @@ import { Drawing } from '../ink/drawing.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
+import { Visuals } from '../visuals/index.js';
 import { gradeFor } from './grade.js';
 import { Header } from './header.js';
 import { Progress } from './progress.js';
@@ -18,6 +19,7 @@ export class Game {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
+    this.visuals = new Visuals({ view, loop, getPlayer: () => this.player.position });
     this.progress = new Progress();
     this.header = new Header({
       levels,
@@ -56,6 +58,7 @@ export class Game {
       getPlayerCollider: () => this.player.collider,
     });
     this.#start();
+    this.visuals.openPage(this.level, this.physics);
   }
 
   /** Put the level back to how it began. */
@@ -86,6 +89,7 @@ export class Game {
     this.physics.render(alpha);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
+    this.visuals.render(alpha, realDt);
     const { exit } = this.level;
     exit?.update(realDt, this.player.position);
     if (this.state === 'leaving') this.#leave();

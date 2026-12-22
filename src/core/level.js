@@ -31,7 +31,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(30).setFriction(0.6), body);
     const e = h - 0.07;
     const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([px, py]) => ({ x: px, y: py }));
-    const art = outlinedShape(corners, color, { line: 0.14, inner: 0.05, gap: 0.15 });
+    const art = outlinedShape(corners, color, { movable: true, line: 0.14, inner: 0.05, gap: 0.15 });
     art.position.z = 1;
     root.add(art);
     physics.track(body, art);
