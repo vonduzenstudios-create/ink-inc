@@ -1,5 +1,6 @@
 import { balloonDay } from './balloonDay.js';
 import { boldStrokes } from './boldStrokes.js';
+import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
 import { fieldTrip } from './fieldTrip.js';
@@ -32,6 +33,7 @@ export const chapters = [
   { name: 'Helium', levels: [balloonDay, fieldTrip] },
   { name: 'Watercolor', levels: [paintWater, highTide] },
   { name: 'White-out', levels: [secondDraft, looseLeaf] },
+  { name: 'Fire', levels: [burningPage] },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

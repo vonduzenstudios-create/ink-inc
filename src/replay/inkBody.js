@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pointAround } from '../fire/kindling.js';
 import { StrokeArt } from '../ink/art.js';
 import { containsPoint, dist, pathLength, resample } from '../ink/geometry.js';
 import { BRUSHES, CORD_CORES, dip, INKS } from '../ink/inks.js';
@@ -76,6 +77,17 @@ export class InkBody {
       pose: shownPose(this.group),
       art: this.group,
     };
+  }
+
+  /** Where this share of the way along one of the parts is in the world. */
+  placeOf(index, along) {
+    const part = this.#parts[index];
+    if (!part) return null;
+    const line = part.bent ?? part.points;
+    const { x, y } = part.closed ? pointAround(line, along) : line[Math.round(along * (line.length - 1))];
+    this.group.updateMatrixWorld();
+    const at = part.art.group.localToWorld(new THREE.Vector3(x, y, 0));
+    return { x: at.x, y: at.y };
   }
 
   /** The poles of its magnets in the world, for the iron filings around them. */
