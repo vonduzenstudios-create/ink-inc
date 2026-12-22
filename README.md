@@ -69,6 +69,18 @@ It is the only way to erase ink, and the only way out of a shape that players dr
 
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
+## Folding the page
+
+This is a prototype, on a page of its own: add `?fold` to the address. With the fold tool (C), take hold of a far place and drag it over to a near one. The page between them is tucked away with everything on it, and the two places meet. It folds sideways as well as up and down. A paper clip holds the fold, and a click opens the page again.
+
+- Time stands still while the page moves. Whoever stands on the part that moved is carried back with it when the page opens, so a fold is also a way to travel, or a lift.
+- Crates, drawings and painted water in the fold are stored there, and come back as they were. A drawing is never bent or cut: it goes with its middle, or up and down with what it stands on. If it is halfway in the fold, the page springs back.
+- The player, the start and the exit can't be tucked away. The fold stops when it gets to them.
+- A level has as many paper clips as its `ink` gives for `fold`, but only one fold at a time works so far.
+- Ponds, glue, ropes, seesaws, coffee, wind and correction fluid don't fold yet, so don't combine them. Runs aren't recorded, so there is no replay and no board.
+
+The code is in `src/fold/`: `crease.js` is the geometry, `loose.js` is what lies on the page, `pageFold.js` is the tool, and `foldArt.js` draws it.
+
 ## Tipping the page
 
 Hold Q or E, or a trigger on a gamepad, to tip the whole page to the left or right by up to 20°. Let go and it swings back. What is drawn on the page keeps its place on it, and gravity turns instead: crates slide, wheels roll, ponds slosh until they lie level again, ropes and balloons lean, buckets spill, and glue holds the weight from another side. A tipped page is also slippery for loose things. Wind keeps its way in the room, as far as the ground lets it. The player runs and jumps on the page exactly as always (`src/core/tilt.js`).
