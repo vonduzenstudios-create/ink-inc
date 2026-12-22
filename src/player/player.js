@@ -82,6 +82,16 @@ export class Player {
     return motor.breath > 0;
   }
 
+  /** Move over with the page, still at the same speed. */
+  shift({ x, y }) {
+    const at = this.body.translation();
+    this.body.setTranslation({ x: at.x + x, y: at.y + y }, true);
+    for (const place of [this.previous, this.position]) {
+      place.x += x;
+      place.y += y;
+    }
+  }
+
   /** Let time go by while the player is dead, in place of `fixedUpdate`. */
   wait(dt) {
     const { x, y } = this.motor.body.translation();

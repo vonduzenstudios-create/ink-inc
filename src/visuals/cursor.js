@@ -14,6 +14,7 @@ const TOOLS = {
   watercolor: { body: '#e0913a', cone: '#5aa9e6' },
   glue: { body: '#e3edf1', cone: '#f08a3c' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
+  fold: { draw: hand },
   magnet: { body: '#e0322b', cone: '#2f74e0' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
   eraser: { draw: eraser },
@@ -91,6 +92,15 @@ function eraser() {
     <path d="${shape}" fill="#4f7fd6" stroke="${OUTLINE}" stroke-width="3"/>
     <path d="M-7 0h14v-11h-14z" fill="#f58fa8" stroke="${OUTLINE}" stroke-width="2.5"/>
   </g>`;
+}
+
+/** Finger and thumb that take hold of the paper at the tip. */
+function hand() {
+  const shape = 'M-1-1C-7-6-9-14-5-20C-2-26 4-30 12-32L22-20C17-16 15-12 9-11C15-9 14-2 7-3C4-3 1-3-1-1z';
+  return `<path d="${shape}" stroke="#fff" stroke-width="7"/>
+    <path d="${shape}" fill="#ffffff" stroke="${OUTLINE}" stroke-width="3"/>
+    <path d="M12-34L25-19L31-24L19-39z" fill="#ff5a7a" stroke="${OUTLINE}" stroke-width="3"/>
+    <path d="M9-11C5-10 2-11 0-13" stroke="${OUTLINE}" stroke-width="2.5"/>`;
 }
 
 /** Tipped over, with ink running from its lip to the tip. */
