@@ -19,6 +19,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     scene.add(grassTufts(points, color));
   }
 
+  const movable = [];
   for (const { x, y, size, color } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
@@ -29,11 +30,20 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     art.position.z = 1;
     scene.add(art);
     physics.track(body, art);
+    movable.push({ body, home: { x, y } });
   }
 
   for (const cloud of data.clouds ?? []) scene.add(cloudArt(cloud));
 
-  return { spawn: data.spawn, bounds: data.bounds };
+  return {
+    spawn: data.spawn,
+    bounds: data.bounds,
+    ink: data.ink,
+    /** Put everything that can move back where it started. */
+    reset() {
+      for (const { body, home } of movable) physics.place(body, home);
+    },
+  };
 }
 
 /** Short blades along every edge that is flat enough to walk on. */
@@ -71,6 +81,7 @@ function cloudArt({ x, y, scale, color }) {
     { x: 0.75, y: 0.45, r: 0.75 },
     { x: -0.35, y: 0.6, r: 0.9 },
     { x: -1.4, y: 0.1, r: 0.65 },
+    { x: 0, y: 0, r: 0.6 },
   ];
   // Walk around the middle and keep the outermost bump, which gives one clean outline.
   const outline = [];

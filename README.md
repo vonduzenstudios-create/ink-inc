@@ -9,12 +9,13 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a production build to `dist/`.
+`npm test` checks the ink physics. `npm run build` writes a production build to `dist/`.
 
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects.
 - `src/art/` has the ink line style and palette.
 - `src/levels/` has level descriptions. `playground.js` is a test area.
 
