@@ -4,19 +4,21 @@ export const METRES_PER_UNIT = 1.7;
 /**
  * The brushes a line can be drawn with, from thin to thick.
  * width is in metres and cost multiplies the ink used per metre. Open lines bend under a load:
- * stiffness is in N·m² (higher bends less) and strength in N·m (the most bending a line takes
- * before it snaps). As for a real beam, stiffness grows with about the cube of the width and
- * strength with its square. Closed shapes don't bend. Drawing over a line adds the two together.
- * The marker comes in later levels, and is worth having because it is about as strong as three pen
- * lines on top of each other, stiffer than five, and costs only half as much again as one.
+ * stiffness is in N·m² (higher bends less) and strength in N·m (the hardest knock that a line takes
+ * before it snaps). A line that sags too far under a load gives way as well (see MOST_BEND in
+ * bend.js), and that is what limits long ones: one pen line carries the player over about 5.5 m, two
+ * on top of each other over about 10 m, and three over 13 m. Closed shapes don't bend. Drawing over
+ * a line adds the strengths, and the stiffness grows faster than that (see stackUp).
+ * The marker comes in later levels, and is worth having because it is about as strong and as stiff
+ * as three pen lines on top of each other, and costs only half as much again as one.
  *
  * A limp line isn't solid at all. It hangs as a rope from what its ends are tied to, or is a
  * trampoline if it was drawn straight between two ties (see cords.js).
  */
 export const BRUSHES = {
   fineTip: { name: 'Fine tip: a floppy line to tie to things, such as glue. Drawn straight between two of them it is a trampoline, and otherwise a rope', width: 0.09, cost: 0.25, limp: true },
-  pen: { name: 'Pen: draw over a line to make it stronger', width: 0.18, cost: 1, stiffness: 38000, strength: 22500 },
-  marker: { name: 'Marker: as strong as three pen lines, for half the ink', width: 0.32, cost: 1.5, stiffness: 213000, strength: 71500 },
+  pen: { name: 'Pen: draw over a line to make it stronger', width: 0.18, cost: 1, stiffness: 20000, strength: 22500 },
+  marker: { name: 'Marker: as strong as three pen lines, for half the ink', width: 0.32, cost: 1.5, stiffness: 540000, strength: 71500 },
 };
 
 /**
@@ -129,6 +131,13 @@ export const BUCKET = { name: 'Paint bucket: hold inside a closed shape to fill 
 
 /** A limp line is told from a pen line by its colour, and a tight one from a slack one. */
 export const CORD_CORES = { slack: 0xd09a55, tight: 0x9b6bff };
+
+/**
+ * How stiff lines drawn over each other are together. As in a real beam it grows with the cube of the
+ * thickness, so two are eight times as stiff as one. If it only added up, long ones could do little
+ * more than hold up their own weight, however often they were drawn over.
+ */
+export const stackUp = (each) => each.reduce((sum, stiffness) => sum + Math.cbrt(stiffness), 0) ** 3;
 
 /** An ink as it comes out of a brush. Every drawn line carries one of these. */
 export function dip(inkId, brushId = 'pen') {

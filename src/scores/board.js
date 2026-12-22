@@ -4,15 +4,21 @@ import { clock, percent, points } from './text.js';
 
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l13 7.5-13 7.5z"/></svg>';
 
+const GHOST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.4-2-2.3 2-2.3-2-2.3 2-2.3-2z"/><circle cx="9.7" cy="11" r="1.4"/><circle cx="14.3" cy="11" r="1.4"/></svg>';
+
 /** The sheet with the top runs of a level. Picking a run plays it back. */
 export class Board {
   #asked = 0;
 
-  /** @param onWatch called with (level, run, reopen), where run is {name, replay} */
-  constructor({ client, levels, onWatch }) {
+  /**
+   * @param onWatch called with (level, run, reopen), where run is {name, replay}
+   * @param onRace called with (level, run)
+   */
+  constructor({ client, levels, onWatch, onRace }) {
     this.client = client;
     this.levels = levels;
     this.onWatch = onWatch;
+    this.onRace = onRace;
     this.root = document.createElement('dialog');
     this.root.className = 'score-board';
     this.root.innerHTML = `
@@ -35,6 +41,7 @@ export class Board {
       if (e.target === this.root || classList.contains('close')) this.root.close();
       if (classList.contains('turn')) this.open(this.levels[this.levels.indexOf(this.level) + Number(value)]);
       if (classList.contains('watch')) this.#watch(value);
+      if (classList.contains('race')) this.#race(value);
     });
     this.part('form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -59,7 +66,7 @@ export class Board {
       this.part('ol').replaceChildren(...runs.map((run, i) => this.#row(run, i + 1)));
       if (!runs.length) this.#say('Nobody is on this board yet. Finish the page to be the first!');
       else if (you?.rank > BOARD_SIZE) this.#say(`Your best run is number ${you.rank}.`);
-      else this.#say('Ink left and speed both score. Press play to see how they did it.');
+      else this.#say('Ink left and speed both score. Press play to watch a run, or the ghost to race it.');
     });
   }
 
@@ -68,7 +75,8 @@ export class Board {
     const row = document.createElement('li');
     row.classList.toggle('mine', mine);
     row.innerHTML = `<span class="rank"></span><span class="name"></span><span class="share"></span>
-      <span class="time"></span><span class="score"></span><b></b><button type="button" class="watch">${PLAY}</button>`;
+      <span class="time"></span><span class="score"></span><b></b><button type="button" class="watch">${PLAY}</button>
+      <button type="button" class="race">${GHOST}</button>`;
     const write = (selector, text) => (row.querySelector(selector).textContent = text);
     write('.rank', rank);
     write('.name', name);
@@ -80,15 +88,28 @@ export class Board {
     watch.value = id;
     watch.title = `Watch ${name}’s run`;
     watch.setAttribute('aria-label', watch.title);
+    const race = row.querySelector('.race');
+    race.value = id;
+    race.title = mine ? 'Race your best run as a ghost' : `Race ${name}’s run as a ghost`;
+    race.setAttribute('aria-label', race.title);
     return row;
   }
 
   #watch(id) {
+    return this.#fetch(id, (level, run) => this.onWatch(level, run, () => this.open(level)));
+  }
+
+  #race(id) {
+    return this.#fetch(id, (level, run) => this.onRace(level, run));
+  }
+
+  /** Get a run, do something with it, and make room for that. */
+  #fetch(id, use) {
     const { level } = this;
     return this.#try('Fetching the run…', async (isCurrent) => {
       const run = await this.client.run(id);
       if (!isCurrent()) return;
-      await this.onWatch(level, run, () => this.open(level));
+      await use(level, run);
       this.root.close();
     });
   }

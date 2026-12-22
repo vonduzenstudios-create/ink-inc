@@ -106,9 +106,9 @@ export class Senses {
     const lift = 0.05;
     const from = { x: pos.x, y: pos.y + lift };
     const skipped = new Set();
-    // Something steep at the player's side can be hit first, such as a crate
-    // being pushed. Look past it for real ground.
-    for (let tries = 0; tries < 4; tries++) {
+    // Something that isn't floor can be hit first, such as a crate being pushed or what lands on their
+    // head. Look past it for real ground. A scribble can have dozens of pieces there.
+    for (;;) {
       const hit = this.cast(this.feet, from, { x: 0, y: -1 }, reach + SKIN + lift, (c) => !skipped.has(c.handle));
       if (!hit) return null;
       if (hit.normal.y >= WALKABLE) {
@@ -117,7 +117,6 @@ export class Senses {
       }
       skipped.add(hit.collider.handle);
     }
-    return null;
   }
 
   /** A near-vertical surface at body height. `side` is -1 or 1. */
