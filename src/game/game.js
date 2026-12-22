@@ -56,6 +56,7 @@ export class Game {
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, ink, killY: bounds.bottom - 10,
       getPlayerCollider: () => this.player.collider,
+      stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
     this.#start();

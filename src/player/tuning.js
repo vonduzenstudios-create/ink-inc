@@ -35,6 +35,7 @@ export const MOVE = {
 
   maxSlope: 50 * (Math.PI / 180),
   stepHeight: 0.28,
+  stepOverHeight: 0.5, // how far up to step onto a line drawn through the feet
   stickDistance: 0.2,
   stickSpeed: 4,
   throwSpeed: 5, // rising faster than this, the player leaves a moving object that stops

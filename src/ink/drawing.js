@@ -50,6 +50,7 @@ export class Drawing {
   #view;
   #loop;
   #getPlayerCollider;
+  #stepPlayerOver;
   #pens; // one for each brush, because a wider line fits through less
   #selected; // an ink, or 'pencil'
   #ink; // the ink on the brush, which sketches are priced in
@@ -62,11 +63,12 @@ export class Drawing {
   #hover = null;
   #listeners = new AbortController();
 
-  constructor({ physics, view, loop, ink, killY, getPlayerCollider = () => null, onSelect = () => {} }) {
+  constructor({ physics, view, loop, ink, killY, getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {} }) {
     this.#physics = physics;
     this.#view = view;
     this.#loop = loop;
     this.#getPlayerCollider = getPlayerCollider;
+    this.#stepPlayerOver = stepPlayerOver;
     this.#pens = Object.fromEntries(Object.entries(BRUSHES).map(([id, { width }]) => [id, new Pen(physics, width)]));
     this.killY = killY;
     this.onSelect = onSelect;
@@ -260,8 +262,12 @@ export class Drawing {
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
-  /** Whether a line can't pass a collider. It can pass finished drawings, which it then joins. */
+  /**
+   * Whether a line can't pass a collider. It can pass finished drawings, which it then joins,
+   * and the player, so that they can draw a loop around themselves.
+   */
   #blocks = (collider) => {
+    if (collider.handle === this.#getPlayerCollider()?.handle) return false;
     const handle = collider.parent()?.handle;
     return !this.strokes.some(({ body }) => body.handle === handle);
   };
@@ -448,8 +454,7 @@ export class Drawing {
   /** Start turning a sketch into ink, if there is enough ink and nothing is in the way. */
   #beginInking(sketch) {
     const { raw, ink } = sketch;
-    const player = this.#getPlayerCollider()?.handle;
-    const clear = raw.every((p) => this.#pens[ink.brush].fits(p, (c) => c.handle !== player && this.#blocks(c)));
+    const clear = raw.every((p) => this.#pens[ink.brush].fits(p, this.#blocks));
     if (!clear || sketch.cost > this.reserves.left[ink.id] + 1e-6) {
       sketch.refuse();
       this.#loop.targetTimeScale = 1;
@@ -560,9 +565,16 @@ export class Drawing {
     if (!this.#tryToSolidify(line)) this.#waiting.push(line);
   }
 
-  /** Give the line a body, unless the player is in the way. It hangs in the air until they move. */
+  /**
+   * Give the line a body, unless the player is in the way. They step up onto a line that only
+   * crosses their feet. Any other line hangs in the air until they move.
+   */
   #tryToSolidify(line) {
-    if (this.#touchesPlayer(line)) return false;
+    if (this.#touchesPlayer(line)) {
+      // The player's collider follows at the next physics step, so try again after that.
+      this.#stepPlayerOver(line.shape.points, line.ink.width / 2);
+      return false;
+    }
     const { points, ink, art } = line;
     const continues = this.strokes.includes(line.continues) ? line.continues : null;
     // The line it continued may be gone by now, such as into a stain.
@@ -725,11 +737,11 @@ export class Drawing {
     this.#removeSketch(sketch);
   }
 
-  #touchesPlayer({ points, ink }) {
+  #touchesPlayer({ shape, ink }) {
     const player = this.#getPlayerCollider();
     if (!player) return false;
     const ball = new this.#physics.RAPIER.Ball(ink.width / 2);
-    return points.some((p) => player.intersectsShape(ball, p, 0));
+    return shape.points.some((p) => player.intersectsShape(ball, p, 0));
   }
 
   /** Take a drawing out of the world for good. */
