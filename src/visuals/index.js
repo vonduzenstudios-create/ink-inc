@@ -1,6 +1,7 @@
 import { createPaper, page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { on } from '../core/events.js';
+import { Cursor } from './cursor.js';
 import { Doodles } from './doodles.js';
 import { Knocks } from './knocks.js';
 import { PageTurn } from './pageTurn.js';
@@ -33,6 +34,7 @@ export class Visuals {
     view.scene.add(this.splats.root);
     this.knocks = new Knocks();
     this.page = new PageTurn(view);
+    this.cursor = new Cursor(view);
     on('land', (e) => this.#onLand(e));
     on('snap', ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
