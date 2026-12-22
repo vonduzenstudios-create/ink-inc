@@ -1,3 +1,4 @@
+import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { on } from '../core/events.js';
@@ -59,6 +60,12 @@ export class Game {
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
       onRace: async (level, { name, replay }) => this.startRace(await decode(replay), name),
     });
+    this.catalog = createCatalog({
+      levels,
+      progress: this.progress,
+      isShown: () => !this.watching,
+      onBests: () => this.bar.show(this.index),
+    });
     this.contents = new Contents({ chapters, progress: this.progress, onPick: (i) => this.turnTo(i) });
     this.bar = new Toolbar({
       levels,
@@ -66,6 +73,7 @@ export class Game {
       onContents: () => this.contents.open(this.index),
       onUndo: () => this.undo(),
       onRestart: () => this.restart(),
+      onCatalog: () => this.catalog.open(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
@@ -88,6 +96,7 @@ export class Game {
   /** Replace the current level with another one. Everything happens before this returns. */
   load(index) {
     this.#unload();
+    this.catalog.dress();
     this.index = index;
     const data = this.levels[index];
     if (this.race && !this.race.isOn(data)) this.stopRace();
@@ -474,6 +483,7 @@ export class Game {
       race: this.race && resultOf(this.race, this.clock),
       hasNext: this.index + 1 < this.levels.length,
     });
+    this.catalog.finish(this.report.part('earned'), level);
     this.scores?.finish(this.report.part('scores'), {
       level,
       ...result,
