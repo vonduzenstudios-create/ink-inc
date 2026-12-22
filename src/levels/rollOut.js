@@ -14,7 +14,7 @@ export const rollOut = {
   hint: 'Draw two round wheels, then a line through the middle of both to join them. Give the car a gentle push and hop on before the hill.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 26 + RIDE + 14, y: VALLEY + 2.5 },
-  ink: { black: 25 },
+  ink: { black: 18 },
   bounds: { left: -2, right: 26 + RIDE + 19, bottom: VALLEY - 2.5, top: 9 },
   solids: [
     {

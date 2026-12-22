@@ -82,6 +82,12 @@ export class Senses {
     return hit && hit.normal.x * side < -WALL_NORMAL ? hit : null;
   }
 
+  /** True if something steep is right in front, even if it is only knee high. */
+  blocked(pos, side) {
+    const hit = this.cast(this.full, { x: pos.x, y: pos.y + 0.03 }, { x: side, y: 0 }, 0.06);
+    return hit !== null && hit.normal.y < WALKABLE;
+  }
+
   /** The top edge of a wall within reach of the hands. */
   ledge(pos, side) {
     const x = pos.x + side * (BODY.halfWidth + 0.13);
