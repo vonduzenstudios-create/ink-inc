@@ -2,12 +2,16 @@ import './toolbar.css';
 import { clock } from '../scores/text.js';
 import { gradeFor } from './grade.js';
 
+const STUCK_AFTER = 60_000; // milliseconds in a level before its second hint shows, if it has one
+
 /**
  * The bar at the top of the page: the tools, the level's name and hint, a button for the table of
  * contents and the clock. It takes up room of its own, so it never covers the game (see View.stage).
  */
 export class Toolbar {
-  #hint = '';
+  #hints = [];
+  #level = null;
+  #since = 0; // when the player opened this level
   #message = '';
 
   constructor({ levels, progress, onContents, onUndo, onRestart, onCatalog = null, onBoard = null }) {
@@ -75,7 +79,8 @@ export class Toolbar {
   }
 
   #write() {
-    const text = this.#message || this.#hint;
+    const isStuck = performance.now() - this.#since > STUCK_AFTER;
+    const text = this.#message || (isStuck ? this.#hints.at(-1) : this.#hints[0]);
     const p = this.title.querySelector('p');
     if (p.textContent !== text) p.textContent = text;
     p.classList.toggle('message', Boolean(this.#message));
@@ -83,6 +88,7 @@ export class Toolbar {
 
   /** @param seconds on the level's clock, or null for no clock */
   showTime(seconds) {
+    if (this.#hints.length > 1) this.#write();
     const text = seconds === null ? '' : clock(seconds);
     if (this.time.textContent !== text) this.time.textContent = text;
   }
@@ -95,7 +101,9 @@ export class Toolbar {
   show(index) {
     const level = this.levels[index];
     this.title.querySelector('h1').textContent = `${index + 1}. ${level.name}`;
-    this.#hint = level.hint;
+    if (level !== this.#level) this.#since = performance.now();
+    this.#level = level;
+    this.#hints = [level.hint].flat();
     this.#write();
     const best = this.progress.best(level.id);
     this.contents.querySelector('b').textContent = best === null ? '' : gradeFor(best).grade;

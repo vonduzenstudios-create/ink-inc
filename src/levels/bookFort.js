@@ -19,7 +19,7 @@ const books = Array.from({ length: 7 }, (_, i) => ({
 export const bookFort = {
   id: 'book-fort',
   name: 'Book Fort',
-  hint: 'Those books weigh more than you do.',
+  hint: ['Those books weigh more than you do. A tight fine-tip line is stronger than you are.', 'Tie a tight line from the top book to the ground on this side. Pull off one book after another, and they fill the gap.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 31, y: 0 },
   ink: { black: 50, helium: 8 },
