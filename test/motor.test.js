@@ -363,3 +363,37 @@ test('a rider does not slow a cart that rolls downhill', () => {
   assert.ok(empty > 5, `empty ${empty}`);
   assert.ok(Math.abs(ridden / empty - 1) < 0.1, `ridden ${ridden}, empty ${empty}`);
 });
+
+/** A heavy block with sides that lean and bulge, like one drawn by hand. Its top corners are at x = -1.6 and 1.8. */
+const heavyBlock = ({ world }) => {
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic());
+  const corners = [-1.85, 0, -1.9, 1.4, -1.6, 4.4, 1.8, 4.4, 1.9, 1.4, 1.85, 0];
+  world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(corners)).setMass(700).setFriction(0.8), body);
+  return body;
+};
+
+for (const [name, side] of [['left', -1], ['right', 1]]) {
+  test(`hangs from the ${name} corner of a heavy block without moving it, then climbs up`, () => {
+    const s = setup(heavyBlock, { x: side * 2.4, y: 4.6 });
+    s.motor.reset({ x: side * 2.4, y: 4.2 });
+    s.run(1, { x: -side }, () => s.motor.state === 'hang');
+    assert.equal(s.motor.state, 'hang');
+    let tilt = 0;
+    s.run(3, {}, () => { tilt = Math.max(tilt, Math.abs(s.extra.rotation())); });
+    assert.equal(s.motor.state, 'hang');
+    assert.ok(tilt < 0.03, `tilted by ${tilt}`);
+    assert.ok(Math.abs(s.extra.translation().x) < 0.05, `moved by ${s.extra.translation().x}`);
+    s.run(0.6, { upPressed: true });
+    assert.equal(s.motor.state, 'ground');
+    assert.ok(s.pos.y > 4.4 + REST - 0.05, `y ${s.pos.y}`);
+  });
+}
+
+test('a light thing tips over when the player hangs from it', () => {
+  const s = setup(({ crate }) => crate(0, 1.6, 1.4, 3.2, 10), { x: 1.1, y: 3 });
+  s.motor.reset({ x: 1.1, y: 2.7 });
+  s.run(1, { x: -1 }, () => s.motor.state === 'hang');
+  assert.ok(s.has('grab'));
+  s.run(2);
+  assert.ok(Math.abs(s.extra.rotation()) > 1, `turned ${s.extra.rotation()}`);
+});
