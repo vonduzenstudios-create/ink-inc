@@ -52,11 +52,13 @@ export class DropsArt {
     if (this.#drops.length < MOST) this.#drops.push(drop);
   }
 
-  render(dt, waterAt) {
+  /** isDry tells if a point is inside something that keeps water out: drops don't show in there. */
+  render(dt, waterAt, isDry) {
     this.#drops = this.#drops.filter((d) => {
       d.vy -= this.gravity * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
+      if (isDry(d.x, d.y)) return false;
       const surface = waterAt(d.x);
       return d.vy > 0 || (Number.isFinite(surface) ? d.y > surface : d.vy > -14);
     });

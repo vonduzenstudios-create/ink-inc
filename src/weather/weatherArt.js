@@ -37,7 +37,7 @@ export class WeatherArt {
       const surface = this.#surfaceAt(at, alpha);
       if (Number.isFinite(surface)) this.drops.patter(at, surface);
     }
-    this.drops.render(dt, (at) => this.#surfaceAt(at, alpha));
+    this.drops.render(dt, (at) => this.#surfaceAt(at, alpha), (at, y) => this.weather.isInside(at, y));
   }
 
   #surfaceAt(x, alpha) {
