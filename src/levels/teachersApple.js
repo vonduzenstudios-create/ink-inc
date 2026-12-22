@@ -2,18 +2,19 @@ import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
 const HOLE = { left: 10, right: 13.2, bottom: -2.6 };
 const DIP = { left: 14.4, right: 18.8, bottom: -1.2 }; // the basket stands in here, up to its rim
-const POST = { x: 17.6, bottom: 1.3, top: 9.2 };
-const PIT = { left: 19.8, right: 24, bottom: -4 }; // with coffee in it
+const POST = { x: 17.6, bottom: 2.6, top: 9.2 };
+const PIT = { left: 19.8, right: 23.6, bottom: -2.4 }; // with coffee in it
 
 /**
  * The door stays locked until the apple is in the basket, and the hole is too deep to push it out. A
  * rope from the apple over the top of the post, with something heavy on its other end, lifts it out. It
- * swings in under the tip of the post, right over the basket, and drops when the rope is cut.
+ * swings in under the tip of the post, right over the basket. The weight falls into coffee, which
+ * dissolves it, and that lets the apple drop.
  */
 export const teachersApple = {
   id: 'teachers-apple',
   name: "Teacher's Apple",
-  hint: ['The apple belongs in the basket, but it is too deep down to push. What goes up when something heavy comes down?', 'Draw a fine-tip rope (3) from the apple, over the top of the purple post and down. Draw a big circle on its end and fill it. Then cut the rope.'],
+  hint: ['The apple belongs in the basket. What goes up when something heavy comes down?', 'Draw a rope with the fine tip (3) from the apple, over the purple post and down. Draw a big circle on its end and fill it.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 28, y: 0 },
   ink: { black: 45 },
@@ -60,7 +61,7 @@ export const teachersApple = {
       ],
     },
   ],
-  stains: [{ x: PIT.left, y: PIT.bottom, w: PIT.right - PIT.left, h: 2.2 }],
+  stains: [{ x: PIT.left, y: PIT.bottom, w: PIT.right - PIT.left, h: 0.9 }],
   apples: [{ x: 11.3, y: HOLE.bottom + 0.6, r: 0.6 }],
   basket: { x: 16.2, y: DIP.bottom, w: 3.2, h: 1.1 },
   clouds: [

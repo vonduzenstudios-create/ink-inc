@@ -66,7 +66,7 @@ export class Cord {
   wobble = null; // how elastic still swings after something left it
   bends = new Set(); // the corners of the ground that it runs around
   slide = null; // how fast it runs over them from its start to its end, while it is pulled tight
-  letGo = false; // whether what one of its ends was tied to is gone, so that it runs back over the corners
+  letGo = false; // whether it was cut, or what it was tied to is gone, so that a loose end runs back over the corners
   wasHeld = false; // whether the player hung from it one step ago
   age = 0;
 
@@ -403,6 +403,7 @@ export class Cords {
     for (const { points, ties, length, from } of pieces) {
       const piece = new Cord({ points, ink: cord.ink, art: makeArt(cord.ink), ties });
       piece.chain.setLength(length);
+      piece.letGo = true;
       this.#moveLike(piece, cord);
       this.#show(piece);
       if (held === null || held < from || held > from + length) continue;

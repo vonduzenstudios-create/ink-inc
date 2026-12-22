@@ -8,7 +8,7 @@
  * A run is:
  * {
  *   v          format version
- *   level      the level's description at the time, without name, hint and notes; level.id says which it is
+ *   level      the level's description at the time, without name and hint; level.id says which it is
  *   share      share of ink left at the exit, from 0 to 1, as the game counted it
  *   frames     how many physics steps are kept, 60 for each second. Long waits are cut short
  *   ticks      how many steps the run really took, with the waits

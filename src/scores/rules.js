@@ -8,7 +8,7 @@ export const NAME_LENGTH = 16;
 export const MAX_REPLAY = 64 * 1024;
 
 /** Parts of a level that don't change what a run on it is worth. */
-const COSMETIC = new Set(['id', 'name', 'hint', 'notes', 'clouds', 'color', 'ink', 'time', 'bounds']);
+const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'time', 'bounds']);
 
 /**
  * The board that runs on a level go on. Moving anything in the level, or changing what ink
