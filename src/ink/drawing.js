@@ -5,7 +5,7 @@ import { StrokeArt } from './art.js';
 import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
-import { containsPoint, dist, lineMass, pathLength } from './geometry.js';
+import { containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BRUSHES, dip, PENCIL } from './inks.js';
 import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
@@ -56,9 +56,9 @@ export class Drawing {
   #ink; // the ink on the brush, which sketches are priced in
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch or in a closed shape, which may still become a line
-  #inking = null; // the sketch being turned into ink
+  #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
   #pouring = null; // the closed shape being filled
-  #waiting = []; // finished lines that the player is standing in
+  #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
@@ -75,7 +75,7 @@ export class Drawing {
     this.reserves = new Reserves(ink);
     this.#ink = dip(Object.keys(ink)[0]);
     this.#selected = this.#ink.id;
-    this.hud = new InkHud(this.reserves, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id) });
+    this.hud = new InkHud(this.reserves, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
     this.joinRing = this.#makeJoinRing();
     this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
@@ -119,7 +119,7 @@ export class Drawing {
 
   /** Clear the page and refill every reserve. */
   reset() {
-    this.#dropHeld(this.#line ?? this.#inking?.line);
+    this.#dropHeld(this.#line ?? this.#inking);
     this.#line?.art?.dispose();
     this.#line?.sketch?.dispose();
     this.#line = null;
@@ -127,7 +127,7 @@ export class Drawing {
     this.#pouring = null;
     this.#pressed = null;
     this.#loop.targetTimeScale = 1;
-    for (const { art } of this.#waiting) art.dispose();
+    for (const { art } of this.#waiting.flat()) art.dispose();
     this.#waiting = [];
     for (const stroke of [...this.strokes]) this.#remove(stroke);
     for (const sketch of this.sketches) sketch.dispose();
@@ -172,7 +172,7 @@ export class Drawing {
   }
 
   fixedUpdate(dt) {
-    this.#waiting = this.#waiting.filter((line) => !this.#tryToSolidify(line));
+    this.#waiting = this.#waiting.filter((lines) => !this.#tryToSolidify(lines));
     for (const stroke of [...this.strokes]) if (stroke.bend) this.#flex(stroke, dt);
     for (const stroke of this.strokes.filter(({ body }) => body.translation().y <= this.killY)) {
       this.#remove(stroke);
@@ -199,7 +199,7 @@ export class Drawing {
     }
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
-    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing });
+    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing, sketched: this.#sketched });
   }
 
   #listen(canvas) {
@@ -237,6 +237,7 @@ export class Drawing {
       if (id) this.select(id);
       if (e.code === 'KeyQ') this.#stepBrush(-1);
       if (e.code === 'KeyE') this.#stepBrush(1);
+      if (e.code === 'KeyF' && !e.repeat) this.inkAll();
     });
   }
 
@@ -408,7 +409,7 @@ export class Drawing {
   #showCosts() {
     for (const sketch of this.sketches) {
       // While it is being inked, its ink has already been taken out of the reserve.
-      const paid = this.#inking?.sketch === sketch ? sketch.cost : 0;
+      const paid = this.#inking?.jobs.some((job) => job.sketch === sketch) ? Infinity : 0;
       sketch.updateLabel(this.#view, this.reserves.left[sketch.ink.id] + paid);
     }
     const { sketch, points, ink } = this.#line ?? {};
@@ -452,61 +453,99 @@ export class Drawing {
     const { sketch, inside } = this.#pressed;
     this.#pressed = null;
     if (sketch) {
-      this.#beginInking(sketch);
+      this.#beginInking([sketch]);
       return;
     }
     inside.part.fill.pourAt(inside.local);
     this.#pouring = inside;
   }
 
-  /** Start turning a sketch into ink, if there is enough ink and nothing is in the way. */
-  #beginInking(sketch) {
-    const { raw, ink } = sketch;
-    const clear = raw.every((p) => this.#pens[ink.brush].fits(p, this.#blocks));
-    if (!clear || sketch.cost > this.reserves.left[ink.id] + 1e-6) {
-      sketch.refuse();
+  /** What inking every finished sketch would cost, and whether there is enough ink. */
+  get #sketched() {
+    if (!this.sketches.length || this.#inking) return null;
+    const cost = this.sketches.reduce((sum, sketch) => sum + sketch.cost, 0);
+    return { cost, enough: cost <= this.reserves.left[this.#ink.id] + 1e-6 };
+  }
+
+  /** Turn every sketch into ink at once. They all turn solid at the same moment, or none do. */
+  inkAll() {
+    if (!this.enabled || this.drawing || !this.sketches.length) return;
+    if (!this.#sketched.enough) {
+      this.hud.refuseInkAll();
+      return;
+    }
+    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+    this.#beginInking(this.sketches, { all: true });
+  }
+
+  /** Start turning sketches into ink, if there is enough ink and nothing is in the way. */
+  #beginInking(sketches, { all = false } = {}) {
+    const isClear = ({ raw, ink }) => raw.every((p) => this.#pens[ink.brush].fits(p, this.#blocks));
+    const cost = sketches.reduce((sum, sketch) => sum + sketch.cost, 0);
+    const refused = cost > this.reserves.left[this.#ink.id] + 1e-6 ? sketches : sketches.filter((s) => !isClear(s));
+    if (refused.length) {
+      for (const sketch of refused) sketch.refuse();
       this.#loop.targetTimeScale = 1;
       return;
     }
-    const line = { ink, points: raw, base: [], held: new Map() };
+    const held = new Map();
+    const jobs = sketches.map((sketch) => ({ sketch, line: this.#lineFrom(sketch, held) }));
+    const longest = Math.max(...sketches.map(({ length }) => length));
+    this.#inking = { jobs, held, all, progress: 0, seconds: Math.min(INKING_TIME, longest / INKING_SPEED) };
+  }
+
+  /** The line that a sketch turns into. Whatever it touches is held still from now on. */
+  #lineFrom(sketch, held) {
+    const { raw, ink } = sketch;
+    const line = { ink, points: raw, base: [], held };
     this.#holdTouched(line, 0);
     // Going on from an end works from either end of the sketch.
     for (const path of [raw, [...raw].reverse()]) {
       const anchor = this.#anchorAt(path[0]);
-      if (!line.held.has(anchor?.stroke) || dist(anchor.at, path[0]) > ink.width) continue;
+      if (!held.has(anchor?.stroke) || dist(anchor.at, path[0]) > ink.width) continue;
       this.#continue(line, anchor);
       if (!line.continues) continue;
       line.points = path;
       sketch.set(path, sketch.shape);
       break;
     }
-    this.#inking = { sketch, line, metres: 0, speed: Math.max(INKING_SPEED, sketch.length / INKING_TIME) };
+    return line;
   }
 
   #inkMore(realDt) {
-    const { sketch, line, metres, speed } = this.#inking;
-    const step = Math.min(speed * realDt, sketch.length - metres);
-    this.reserves.spend(line.ink, step);
-    this.#inking.metres += step;
-    sketch.showInked(this.#inking.metres);
-    if (this.#inking.metres < sketch.length - 1e-6) return;
+    const { jobs, progress, seconds } = this.#inking;
+    const next = Math.min(1, progress + realDt / seconds);
+    this.#inking.progress = next;
+    for (const { sketch } of jobs) {
+      this.reserves.spend(sketch.ink, (next - progress) * sketch.length);
+      sketch.showInked(next * sketch.length);
+    }
+    if (next < 1) return;
 
     this.#inking = null;
     this.#loop.targetTimeScale = 1;
-    this.#removeSketch(sketch);
-    line.art = new StrokeArt(line.ink);
-    line.art.dry(0);
-    this.#view.scene.add(line.art.group);
-    this.#complete(line);
+    // Pay for the lines one after another, so that each is recorded with its own cost.
+    for (const { sketch } of jobs) this.reserves.refund(sketch.ink, sketch.length);
+    for (const { sketch, line } of jobs) {
+      this.reserves.spend(sketch.ink, sketch.length);
+      this.#removeSketch(sketch);
+      line.art = new StrokeArt(line.ink);
+      line.art.dry(0);
+      this.#view.scene.add(line.art.group);
+      this.#present(line);
+    }
+    this.#solidifySoon(jobs.map(({ line }) => line));
   }
 
   /** Letting go early leaves the sketch as it was and gives the ink back. */
   #stopInking() {
-    const { sketch, line, metres } = this.#inking;
+    const { jobs, progress } = this.#inking;
+    for (const { sketch } of jobs) {
+      this.reserves.refund(sketch.ink, progress * sketch.length);
+      sketch.showInked(0);
+    }
+    this.#dropHeld(this.#inking);
     this.#inking = null;
-    this.reserves.refund(line.ink, metres);
-    sketch.showInked(0);
-    this.#dropHeld(line);
   }
 
   #removeSketch(sketch) {
@@ -536,6 +575,8 @@ export class Drawing {
   }
 
   #finish() {
+    // Only inking a single sketch needs the button to be held.
+    if (this.#inking?.all) return;
     if (this.#pouring || this.#pressed || this.#inking) {
       if (this.#inking) this.#stopInking();
       if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.part.ink });
@@ -563,34 +604,47 @@ export class Drawing {
       this.#dropHeld(line);
       return;
     }
-    this.#complete(line);
+    this.#present(line);
+    this.#solidifySoon([line]);
   }
 
-  /** Make a finished ink line part of the world. */
-  #complete(line) {
+  /** Announce a finished ink line and show its final shape. */
+  #present(line) {
     emit('line', line);
     line.shape = shapeStroke(this.#path(line));
     // Until it is solid, a continued line shows only its new part. The old part is still there.
     line.art.setShape(line.continues ? { points: line.points, closed: false } : line.shape);
-    if (!this.#tryToSolidify(line)) this.#waiting.push(line);
+  }
+
+  #solidifySoon(lines) {
+    if (!this.#tryToSolidify(lines)) this.#waiting.push(lines);
   }
 
   /**
-   * Give the line a body, unless the player is in the way. They step up onto a line that only
-   * crosses their feet. Any other line hangs in the air until they move.
+   * Make finished lines part of the world, all at once, unless the player is in the way. They
+   * step up onto a line that only crosses their feet. Any others hang in the air until they move.
    */
-  #tryToSolidify(line) {
-    if (this.#touchesPlayer(line)) {
-      // The player's collider follows at the next physics step, so try again after that.
-      this.#stepPlayerOver(line.shape.points, line.ink.width / 2);
-      return false;
-    }
+  #tryToSolidify(lines) {
+    const blocking = lines.filter((line) => this.#touchesPlayer(line));
+    // The player's collider follows at the next physics step, so try again after that.
+    for (const { shape, ink } of blocking) this.#stepPlayerOver(shape.points, ink.width / 2);
+    if (blocking.length) return false;
+    // Wheels come first, so that a line through them can be their axle.
+    for (const line of [...lines].sort(byShape)) this.#solidify(line, lines);
+    return true;
+  }
+
+  /** Give a line a body, or join it to what it touches. `together` lists the lines that turn solid with it. */
+  #solidify(line, together) {
     const { points, ink, art } = line;
     const continues = this.strokes.includes(line.continues) ? line.continues : null;
     // The line it continued may be gone by now, such as into a stain.
     const shape = line.continues && !continues ? shapeStroke(points) : line.shape;
     const { joins, axles } = this.#meets(line);
-    const part = makePart(this.#physics, shape, ink, [...joins, ...axles.map(({ wheel }) => wheel)].map(({ body }) => body));
+    const ignored = [...joins, ...axles.map(({ wheel }) => wheel)].map(({ body }) => body);
+    // The physics engine can't find things that turned solid in this same moment.
+    const isHolding = together.some((other) => other !== line && isInside(other, line));
+    const part = makePart(this.#physics, shape, ink, ignored, isHolding);
     Object.assign(part, { art, wet: true });
 
     const welds = [];
@@ -603,7 +657,6 @@ export class Drawing {
     const stroke = this.#merge(joined, part, welds, { line, continues });
     this.#dropHeld(line);
     for (const { wheel, at } of axles) this.#attach(stroke, wheel, at);
-    return true;
   }
 
   /** What a finished line does to each drawing it touches: join it, or go through it as an axle. */
@@ -787,6 +840,18 @@ function worldPoints({ body, bend }, part) {
 const inWorld = (stroke, part) => ({ ...part, points: worldPoints(stroke, part) });
 
 const isTouched = (stroke, points, ink) => stroke.parts.some((part) => touches(points, ink, inWorld(stroke, part)));
+
+/** Closed shapes from small to large, then open lines. */
+function byShape({ shape: a }, { shape: b }) {
+  if (!a.closed || !b.closed) return b.closed - a.closed;
+  return signedArea(a.points) - signedArea(b.points);
+}
+
+/** Whether a line lies inside a loop without touching it. */
+function isInside(line, { shape, ink }) {
+  if (!shape.closed || !line.points.every((p) => containsPoint(shape.points, p))) return false;
+  return !touches(line.points, line.ink, { ...shape, ink, cage: true });
+}
 
 const weightOf = ({ parts }) => parts.reduce((sum, part) => sum + partMass(part).area, 0);
 

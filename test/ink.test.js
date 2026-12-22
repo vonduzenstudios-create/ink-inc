@@ -118,6 +118,13 @@ test('a loop drawn around something is a cage', async () => {
   assert.ok(crate.translation().y > 0.3);
 });
 
+test('a loop is a cage if it is told that something solid is about to appear inside', async () => {
+  const physics = await worldWithFloor();
+  const loop = shapeStroke(ellipse(0, 3, 1, 1));
+  assert.equal(makePart(physics, loop, ink).cage, false);
+  assert.equal(makePart(physics, loop, ink, [], true).cage, true);
+});
+
 for (const [name, path] of Object.entries({
   line: [{ x: -1, y: 1 }, { x: 1, y: 1.3 }],
   circle: ellipse(0, 1.5, 0.8, 0.8),
