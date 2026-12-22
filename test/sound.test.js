@@ -39,7 +39,7 @@ test('every tool and death that the game has now has a sound of its own', () => 
     assert.ok(tools.includes(id) && TOOL_SOUNDS[id], id);
   }
   for (const { name } of Object.values(TOOL_SOUNDS)) assert.ok(SOUNDS[name].loop, name);
-  for (const kind of ['burst', 'squash', 'rollOver', 'bleed', 'suffocate']) assert.ok(kind in DEATHS && kind in SOUNDS, kind);
+  for (const kind of ['burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn']) assert.ok(kind in DEATHS && kind in SOUNDS, kind);
 });
 
 test('what is heavy or fast is louder, and what is heavy is deeper', () => {

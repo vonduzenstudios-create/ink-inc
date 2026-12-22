@@ -43,6 +43,7 @@ export class Fire {
         burnUp(crate);
         emit('burnUp', { x, y });
       },
+      onCatch: ({ x, y }) => emit('sound', { name: 'ignite', x, y }),
       onDouse: (at) => this.#hiss(at),
     });
     this.#soft = new WeakMap();

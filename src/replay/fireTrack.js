@@ -46,6 +46,7 @@ export class FireTrack {
         if (frame < from || (isOut && !isNew(to))) continue;
         const at = placeOn(thing, on, part, along / 1000);
         if (!at) continue;
+        if (isNew(from) && !before && spots[0][2] === from) emit('sound', { name: 'ignite', x: at.x, y: at.y });
         if (isOut) emit('douse', at);
         else this.flames.push({ ...at, size: sizeAt((before + frame - from) / FRAME_RATE, Infinity) });
       }

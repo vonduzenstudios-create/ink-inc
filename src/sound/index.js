@@ -1,4 +1,5 @@
 import { on } from '../core/events.js';
+import { crackleOf } from '../fire/crackle.js';
 import { Engine } from './engine.js';
 import { knockSound, LiveKnocks, rubbing, savedKnocks, savedMotion } from './knocks.js';
 import { Music } from './music.js';
@@ -66,6 +67,8 @@ export class Sound {
       const big = Math.min(1.3, (speed / 9) * Math.min(1.6, Math.max(0.3, size)) ** 0.6);
       this.#play('splash', { gain: big, rate: Math.min(1.7, 1.35 - big * 0.45), bright: 0.5 + big / 2 }, { x, y });
     });
+    on('douse', (at) => this.#play('sizzle', { rate: 0.85 + Math.random() * 0.4 }, at));
+    on('burnUp', (at) => this.#play('collapse', {}, at));
     on('door', ({ isOpen, x, y }) => this.#play(isOpen ? 'door' : 'doorShut', {}, { x, y }));
     on('page', () => this.#play('page'));
     on('restart', () => this.#play('restart'));
@@ -244,13 +247,16 @@ export class Sound {
   }
 
   /** What goes on for longer: rolling, water, wind and rain. */
-  #hearWorld({ level, weather }, strain) {
+  #hearWorld({ level, weather, fire }, strain) {
     const { view, watching, player } = this.#game;
     const { roll, rollRate, scrape, x } = this.#rubbing;
     if (roll > 0.02) this.#humAt('roll', { gain: Math.min(1, roll), rate: rollRate }, { x });
     if (scrape > 0.03) this.#humAt('scrape', { gain: Math.min(1, scrape), rate: 0.8 + scrape * 0.4 }, { x });
     if (strain > 0.15) this.#engine.hum('strain', { gain: Math.min(1, strain), rate: 0.8 + strain * 0.7 });
     if (level.rain) this.#engine.hum('rain', { gain: level.rain });
+    const flames = fire && crackleOf(fire, view);
+    // How far away it is has been counted already.
+    if (flames) this.#engine.hum('fire', { gain: flames.loud, rate: 0.9 + flames.loud * 0.15, pan: this.#heardFrom(flames).pan });
     if (!weather) return;
     const { x: cx, y: cy } = view.camera.position;
     for (const pool of weather.pools) {
