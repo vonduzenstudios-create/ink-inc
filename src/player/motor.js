@@ -1,4 +1,4 @@
-import { BODY, MOVE } from './tuning.js';
+import { BODY, MOVE, PUSH } from './tuning.js';
 import { Senses } from './senses.js';
 
 const approach = (value, target, amount) =>
@@ -93,6 +93,8 @@ export class Motor {
     this.sinceBand = Infinity;
     this.jumpIsHeld = false;
     this.pushing = false;
+    this.hold = null; // where their hands are on something loose, from the middle of the body
+    this.stuckTime = 0; // how long that has hardly moved
     this.skidding = false;
     this.surfaceSpeed = 0; // along the ground, relative to it
     this.jumping = false; // rising from a jump that can still be cut short
@@ -176,6 +178,8 @@ export class Motor {
     this.jumpIsHeld = input.jumpHeld;
     this.stepLift = 0;
     this.pushing = false;
+    this.hold = null;
+    if (!input.x) this.stuckTime = 0;
 
     if (this.state === 'hang') this.updateHang(dt, input, pos, vel);
     else if (this.state === 'climb') this.updateClimb(dt, pos, vel);
@@ -240,7 +244,7 @@ export class Motor {
     this.surfaceSpeed = before;
     const carry = this.carry(tangent);
 
-    const target = input.x * (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed);
+    let target = input.x * (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed);
     let rate = MOVE.groundAccel;
     if (this.crouching) rate = this.crouchRate(before, input);
     else if (!input.x) rate = MOVE.groundBrake;
@@ -252,10 +256,21 @@ export class Motor {
 
     if (input.x) {
       const obstacle = this.senses.wall(pos, input.x);
-      if (obstacle) {
-        this.pushing = true;
-        if (obstacle.body?.isDynamic()) rate = MOVE.pushAccel;
+      const hold = this.crouching ? null : this.senses.hold(pos, input.x, tangent, PUSH.low + this.heave, this.partsOf(body));
+      if (hold) {
+        // Stay an arm's length behind it, and clear of what hangs over. It needs room to tip and turn.
+        const speed = this.push(dt, hold, input.x, tangent);
+        const room = Math.min(hold.distance - PUSH.armLength, hold.nearest - PUSH.gap) - BODY.halfWidth;
+        const follow = clamp(speed + room * PUSH.follow, -2, Math.abs(target));
+        target = input.x * follow;
+        if (before * input.x > follow) rate = MOVE.groundTurn;
+        if (body?.isDynamic()) rate = Math.min(rate, MAX_KICK / dt);
+      } else {
+        this.stuckTime = 0;
+        if (obstacle?.body?.isDynamic()) rate = MOVE.pushAccel;
       }
+      this.hold = hold?.hands ?? null;
+      this.pushing = Boolean(obstacle || hold);
       const height = this.senses.step(pos, input.x, Math.abs(before) * dt + 0.03);
       if (height) {
         this.body.setTranslation({ x: pos.x, y: pos.y + height + 0.005 }, true);
@@ -278,6 +293,78 @@ export class Motor {
     else if (pace < (input.x ? MOVE.crouchSpeed + 0.1 : 0.3)) this.sliding = false;
     if (this.sliding) return before * input.x < 0 ? MOVE.crouchSlideTurn : MOVE.crouchSlide;
     return input.x ? MOVE.crouchAccel : MOVE.groundBrake;
+  }
+
+  /** A body and all that is joined to it, such as a car with its wheels. */
+  partsOf(body) {
+    const parts = new Set();
+    if (!body?.isDynamic()) return parts;
+    const joints = this.world.impulseJoints;
+    const add = (part) => {
+      if (!part.isDynamic() || parts.has(part.handle)) return;
+      parts.add(part.handle);
+      const found = [];
+      joints.forEachJointHandleAttachedToRigidBody(part.handle, (handle) => found.push(joints.get(handle)));
+      for (const joint of found) { add(joint.body1()); add(joint.body2()); }
+    };
+    add(body);
+    return parts;
+  }
+
+  /** How far the hands went up from low down, because what they push is stuck. */
+  get heave() {
+    return clamp((this.stuckTime - PUSH.patience) * PUSH.heaveSpeed, 0, PUSH.high - PUSH.low);
+  }
+
+  /**
+   * Push something loose with the hands, straight into its surface. The player's flat chest would
+   * hold a crate upright on a slope, but at a single place low down it is free to tip onto it. Then
+   * its side leans too, and the push goes up along the slope. It never goes up steeper than what the
+   * thing rests on, or it would be thrown into the air. The feet push back on what is below.
+   * Returns how fast the pushed place moves ahead along the ground, relative to it.
+   */
+  push(dt, { body, point, normal, flat }, side, tangent) {
+    const { velocity: under, body: floor, point: feet } = this.ground;
+    const v = velocityAt(body, point);
+    const speed = side * ((v.x - under.x) * tangent.x + (v.y - under.y) * tangent.y);
+    this.stuckTime = Math.max(0, this.stuckTime + (speed < PUSH.stuckSpeed ? dt : -dt));
+
+    // Angles are up from the way they walk.
+    const rest = this.senses.restOf(body);
+    const slope = rest ? Math.atan2(-rest.x * side, rest.y) : Math.atan2(tangent.y * side, tangent.x);
+    const straight = Math.atan2(-normal.y, -normal.x * side);
+    // Lifting needs firm ground. On a car it would let them turn its wheels.
+    const lift = floor?.isDynamic() ? 0 : PUSH.lift * Math.min(1, this.heave / 0.4);
+    const angle = Math.min(straight, slope) + lift;
+    const way = { x: Math.cos(angle) * side, y: Math.sin(angle) };
+    const along = v.x * way.x + v.y * way.y;
+    const c = body.worldCom();
+    const arm = (point.x - c.x) * way.y - (point.y - c.y) * way.x;
+    const inverse = 1 / body.mass() + arm ** 2 / body.principalInertia();
+    const most = PUSH.force * dt * clamp(1 - along / PUSH.topSpeed, 0, 1);
+    const kick = clamp((MOVE.runSpeed - along) / inverse, 0, most);
+    body.applyImpulseAtPoint({ x: way.x * kick, y: way.y * kick }, point, true);
+    if (floor?.isDynamic()) floor.applyImpulseAtPoint({ x: -way.x * kick, y: -way.y * kick }, feet, true);
+    if (flat && rest && !this.heave) this.steady(dt, body, side, slope - straight);
+    return speed;
+  }
+
+  /**
+   * With a grip on a flat side, keep it from toppling over, and carry some of its weight. `lean` is
+   * how far it still has to tip back toward them for that side to be square to what it rests on.
+   */
+  steady(dt, body, side, lean) {
+    const { body: floor, point: feet } = this.ground;
+    const back = side * body.angvel();
+    const most = PUSH.tipping * Math.abs(lean);
+    const wrong = back - clamp(back, lean > 0 ? 0 : -most, lean > 0 ? most : 0);
+    const turn = -side * clamp(wrong * body.principalInertia(), -PUSH.steady * dt, PUSH.steady * dt);
+    const lift = Math.min(PUSH.carry * dt, PUSH.carryShare * body.mass() * this.weightSpeed(dt));
+    body.applyTorqueImpulse(turn, true);
+    body.applyImpulse({ x: 0, y: lift }, true);
+    if (!floor?.isDynamic()) return;
+    floor.applyTorqueImpulse(-turn, true);
+    floor.applyImpulseAtPoint({ x: 0, y: -lift }, feet, true);
   }
 
   /**

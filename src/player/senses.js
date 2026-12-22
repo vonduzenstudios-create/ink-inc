@@ -1,4 +1,4 @@
-import { BODY, MOVE } from './tuning.js';
+import { BODY, MOVE, PUSH } from './tuning.js';
 
 const SKIN = 0.04;
 const WALL_NORMAL = 0.9;
@@ -125,6 +125,65 @@ export class Senses {
     const from = { x: pos.x - side * 0.03, y: pos.y + this.chest };
     const hit = this.cast(this.torso, from, { x: side, y: 0 }, reach + 0.03);
     return hit && hit.normal.x * side < -WALL_NORMAL ? hit : null;
+  }
+
+  /**
+   * The best place within reach to push something loose, or null: where its surface faces the way
+   * the player walks, on a flat side rather than on a corner, and close to `height` above their
+   * feet. What they can step onto or walk up is no obstacle.
+   *
+   * `tangent` is along the ground to the right, and `own` has the handles of what they stand on and
+   * can't push. In the result, `y` is from the middle of the body, `nearest` is how far away the
+   * nearest part of the thing is, and `hands` is where to draw the hands, which is higher up if
+   * they would have to stoop.
+   */
+  hold(pos, side, tangent, height, own) {
+    const reach = (up) => {
+      const y = up - BODY.halfHeight;
+      const hit = this.ray({ x: pos.x, y: pos.y + y }, { x: side, y: 0 }, BODY.halfWidth + PUSH.stretch);
+      return hit?.body?.isDynamic() && hit.distance > 0 && !own.has(hit.body.handle) ? { ...hit, y } : null;
+    };
+    const hits = [];
+    for (let up = PUSH.low; up <= BODY.halfHeight * 2; up += PUSH.handsApart / 2) hits.push(reach(up));
+    const steep = (hit) => hit !== null && hit.normal.y < WALKABLE;
+    // The part that is nearest, such as a corner that hangs over, has to be within easy reach.
+    const nearest = (body) => Math.min(...hits.map((hit) => (hit?.body.handle === body.handle ? hit.distance : Infinity)));
+    const tall = new Set(hits.filter((hit) => steep(hit) && hit.y + BODY.halfHeight > MOVE.stepHeight + 0.05).map((hit) => hit.body.handle));
+    const goesOn = (a, b) => b?.body.handle === a.body.handle && a.normal.x * b.normal.x + a.normal.y * b.normal.y > PUSH.flat;
+    let best = null;
+    hits.forEach((hit, i) => {
+      if (!steep(hit) || !tall.has(hit.body.handle) || nearest(hit.body) > BODY.halfWidth + PUSH.reach) return;
+      const facing = -side * (hit.normal.x * tangent.x + hit.normal.y * tangent.y);
+      if (facing < PUSH.facing) return;
+      const flat = goesOn(hit, hits[i - 2]) || goesOn(hit, hits[i + 2]);
+      const score = facing + (flat ? 0.4 : 0) - Math.abs(hit.y + BODY.halfHeight - height) * 0.15;
+      if (!(best?.score >= score)) best = { ...hit, flat, score };
+    });
+    if (!best) return null;
+    const higher = best.y + BODY.halfHeight < PUSH.comfort ? reach(PUSH.comfort) : null;
+    const { distance, y } = higher?.body.handle === best.body.handle ? higher : best;
+    return { ...best, nearest: nearest(best.body), hands: { x: side * distance, y } };
+  }
+
+  /** The way up from what a body rests on, or null if it is in the air. The player doesn't count. */
+  restOf(body) {
+    const up = { x: 0, y: 0 };
+    for (let i = 0; i < body.numColliders(); i++) {
+      const mine = body.collider(i);
+      this.world.contactPairsWith(mine, (other) => {
+        const { handle } = other.parent() ?? {};
+        if (handle === this.body.handle || handle === body.handle) return;
+        this.world.contactPair(mine, other, (manifold, flipped) => {
+          if (!manifold.numSolverContacts()) return;
+          const { x, y } = manifold.normal();
+          const sign = flipped ? 1 : -1;
+          if (sign * y < 0.3) return; // a wall, or something on top of it
+          up.x += sign * x;
+          up.y += sign * y;
+        });
+      });
+    }
+    return up.y ? up : null;
   }
 
   /** True if something steep is right in front, even if it is only knee high. */

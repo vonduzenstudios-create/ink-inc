@@ -19,7 +19,8 @@
  *                x, y            middle of the body, 80 above the feet
  *                pose            see packPose
  *                speed           along the ground, in tenths of a metre per second
- *                ledgeX, ledgeY  the ledge they hang on, from the middle of the body
+ *                ledgeX, ledgeY  the ledge they hang on, or where their hands push something loose,
+ *                                from the middle of the body
  *                climb           how far up a ledge, in percent. On a rope, how far along it they hold
  *                                on, in centimetres. There, the ledge is the place they hold, and the
  *                                speed is how far they lean, in hundredths of a radian. Crouched on

@@ -18,6 +18,7 @@ class Puppet {
   crouching = false;
   surfaceSpeed = 0;
   rope = null;
+  hold = null;
 }
 
 /** The player in a replay: the same figure and animation, led by saved places. */
@@ -46,6 +47,8 @@ export class Ghost extends Player {
     motor.rope = ['rope', 'cross'].includes(motor.state)
       ? { point: motor.ledge.point, s: mix(player.climb) / 100, lean: mix(player.speed) / 100 }
       : null;
+    const hold = { x: player.ledgeX[i] / 100, y: player.ledgeY[i] / 100 };
+    motor.hold = motor.pushing && hold.x ? hold : null; // it is 0 against a wall, and in older runs
     motor.climbProgress = player.climb[i] / 100;
     motor.headroom = player.climb[i] / 100;
     motor.surfaceSpeed = motor.rope ? 0 : mix(player.speed) / 10;
