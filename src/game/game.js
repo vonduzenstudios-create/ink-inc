@@ -196,7 +196,7 @@ export class Game {
     const { paint } = this.weather;
     if (this.state === 'play') {
       const { x: vx, y: vy } = this.player.body.linvel();
-      paint.wade({ ...this.player.body.translation(), vx, vy, halfWidth: BODY.halfWidth, halfHeight: BODY.halfHeight });
+      paint.wade({ ...this.player.motor.box, vx, vy });
     }
     this.weather.flow(dt, this.#things);
     const feet = this.#feet;
@@ -268,7 +268,7 @@ export class Game {
   #check() {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
-    const rim = this.drawing.rimAround(this.player.body.translation());
+    const rim = this.drawing.rimAround(this.player.motor.box);
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
       this.#hurt();

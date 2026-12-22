@@ -3,6 +3,7 @@
 export const BODY = {
   halfWidth: 0.25,
   halfHeight: 0.8,
+  crouchHeight: 0.74, // from the feet to the top while crouched. Fits a hole as wide as the correction fluid's brush
   cornerRadius: 0.1,
   mass: 60,
 };
@@ -18,6 +19,12 @@ export const MOVE = {
   airAccel: 46,
   airBrake: 22,
   airTurn: 70,
+
+  crouchSpeed: 2.6,
+  crouchAccel: 40,
+  crouchSlide: 15, // braking while sliding, from crouching at a run
+  crouchSlideTurn: 45, // the same while steering against it
+  crouchHop: 0.2, // room above the head that a jump while crouched needs
 
   // Highest acceleration while leaning on something movable. Multiplied by the
   // player's mass, this is the strongest push the player can give.

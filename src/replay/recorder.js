@@ -143,7 +143,7 @@ export class Recorder {
       speed: rope ? Math.round(rope.lean * 100) : grounded ? Math.round(motor.surfaceSpeed * 10) : 0,
       ledgeX: cm(point.x - at.x),
       ledgeY: cm(point.y - at.y),
-      climb: rope ? cm(rope.s) : motor.state === 'climb' ? Math.round(motor.climbProgress * 100) : 0,
+      climb: rope ? cm(rope.s) : motor.state === 'climb' ? Math.round(motor.climbProgress * 100) : motor.crouching ? cm(motor.headroom) : 0,
       left: ground(-FOOT_REACH),
       right: ground(FOOT_REACH),
     };

@@ -637,8 +637,7 @@ export class Cords {
     }
     const motor = this.#getMotor();
     if (!motor || motor.grip || !['air', 'wall', 'ground'].includes(motor.state)) return;
-    const { x, y } = motor.body.translation();
-    const [w, h] = [BODY.halfWidth, BODY.halfHeight];
+    const { x, y, halfWidth: w, halfHeight: h } = motor.box;
     const points = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
     yield { key: 'player', motor, body: motor.body, radius: 0, points };
   }
