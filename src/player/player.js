@@ -4,7 +4,7 @@ import { Figure } from './figure.js';
 import { PlayerInput } from './input.js';
 import { Motor } from './motor.js';
 import { Puffs } from './puffs.js';
-import { BODY } from './tuning.js';
+import { BODY, MOVE } from './tuning.js';
 
 const DEPTH = 3; // drawn in front of the level and its crates
 
@@ -116,8 +116,12 @@ export class Player {
   trailPuffs(dt, feet) {
     this.puffTimer -= dt;
     if (this.puffTimer > 0) return;
-    const { state, facing, skidding, surfaceSpeed, velocity } = this.motor;
-    if (state === 'ground' && skidding && Math.abs(surfaceSpeed) > 2) {
+    const { state, facing, skidding, crouching, surfaceSpeed, velocity } = this.motor;
+    if (state === 'ground' && crouching && Math.abs(surfaceSpeed) > MOVE.crouchSpeed * 1.4) {
+      const way = Math.sign(surfaceSpeed);
+      this.puffs.add(feet.x - way * 0.2, feet.y + 0.05, -way * 0.8, 0.9, { size: 0.1 });
+      this.puffTimer = 0.05;
+    } else if (state === 'ground' && skidding && Math.abs(surfaceSpeed) > 2) {
       this.puffs.add(feet.x - facing * 0.4, feet.y + 0.06, -facing * 1.6, 1.1, { size: 0.11 });
       this.puffTimer = 0.04;
     } else if (state === 'wall' && velocity.y < -1) {

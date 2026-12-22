@@ -13,7 +13,7 @@ npm run dev
 
 ## Controls
 
-Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. Drawings move under your weight and the push of your feet, so running inside a loop rolls it like a hamster wheel. Scroll to zoom in toward the mouse or out, also while drawing or watching a replay. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
+Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. Hold Down or S to crouch, and move to crouch walk. Crouched, the player fits through gaps of 75 cm, such as one stroke of correction fluid, and stays down until there is room to stand. Crouching at a run slides, and a jump with Down held stays low. Drawings move under your weight and the push of your feet, so running inside a loop rolls it like a hamster wheel. Scroll to zoom in toward the mouse or out, also while drawing or watching a replay. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
 
 ## Pens
 

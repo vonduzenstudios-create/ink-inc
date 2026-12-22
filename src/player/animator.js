@@ -1,8 +1,10 @@
-import { MOVE } from './tuning.js';
-import { airborne, climb, crossing, hang, idle, mix, onRope, push, run, skid, smooth, strideLength, wallSlide } from './poses.js';
+import { BODY, MOVE } from './tuning.js';
+import { airborne, climb, crossing, crouch, crouchStride, crouchWalk, hang, idle, mix, onRope, push, run, skid, slide, smooth, strideLength, tuck, wallSlide } from './poses.js';
 
 const TURN_TIME = 0.1;
-const BLEND_TIME = { ground: 0.1, air: 0.13, wall: 0.12, hang: 0.12, climb: 0.1, rope: 0.12, cross: 0.12, skid: 0.08, push: 0.16 };
+const BLEND_TIME = { ground: 0.1, air: 0.13, wall: 0.12, hang: 0.12, climb: 0.1, rope: 0.12, cross: 0.12, skid: 0.08, push: 0.16, crouch: 0.11, slide: 0.1, tuck: 0.1 };
+const CROUCHED = new Set(['crouch', 'slide', 'tuck']);
+const ROOM_TO_CROUCH = 1.2; // metres. With less above them, crouched players hunch
 
 /** Clips in which the hands hold on to something, so they stay where they are. */
 const HOLDING = new Set(['hang', 'climb', 'wall', 'push', 'rope', 'cross']);
@@ -47,6 +49,8 @@ export class Animator {
     this.tilt = new Spring(190, 17);
     this.sway = new Spring(42, 3.2);
     this.head = new Spring(260, 15);
+    this.hunch = 0; // how far a low ceiling presses them down while crouched
+    this.low = 0; // 1 while crouched, for what the springs may do
     this.groundNear = 0;
     this.groundFar = 0;
     this.lastVelocity = { x: 0, y: 0 };
@@ -105,17 +109,28 @@ export class Animator {
   pose(dt, motor, root, speed) {
     const { state, velocity } = motor;
     let clip = state;
-    if (state === 'ground' && motor.skidding && speed < -1.2) clip = 'skid';
+    if (motor.crouching) {
+      const room = (ROOM_TO_CROUCH - motor.headroom) / (ROOM_TO_CROUCH - BODY.crouchHeight);
+      this.hunch += (Math.min(1, Math.max(0, room)) - this.hunch) * (1 - Math.exp(-22 * dt));
+    }
+    this.low += ((motor.crouching ? 1 : 0) - this.low) * (1 - Math.exp(-20 * dt));
+    const fast = Math.abs(speed) > MOVE.crouchSpeed * (this.clip === 'slide' ? 1.1 : 1.4);
+    if (motor.crouching && state === 'ground') clip = fast ? 'slide' : 'crouch';
+    else if (motor.crouching && state === 'air') clip = 'tuck';
+    else if (state === 'ground' && motor.skidding && speed < -1.2) clip = 'skid';
     else if (state === 'ground' && motor.pushing) clip = 'push';
 
     const pace = Math.abs(speed);
     if (state === 'ground') {
-      this.phase += (speed * dt) / strideLength(clip === 'push' ? pace * 0.7 : pace);
+      this.phase += (speed * dt) / (clip === 'crouch' ? crouchStride : strideLength(clip === 'push' ? pace * 0.7 : pace));
       this.stillTime = pace < 0.1 ? this.stillTime + dt : 0;
     } else this.stillTime = 0;
 
     let target;
-    if (clip === 'skid') target = skid(Math.min(1, pace / 4));
+    if (clip === 'crouch') target = mix(crouch(this.time, this.stillTime, this.hunch), crouchWalk(this.phase, this.hunch), smooth((pace - 0.1) / 0.9));
+    else if (clip === 'slide') target = slide(this.time, this.hunch);
+    else if (clip === 'tuck') target = tuck(Math.max(-1, Math.min(1, velocity.y / MOVE.jumpSpeed)), this.time);
+    else if (clip === 'skid') target = skid(Math.min(1, pace / 4));
     else if (clip === 'push') target = push(this.phase, pace, Math.min(1, this.clip === 'push' ? this.clipTime / 0.25 : 0));
     else if (clip === 'ground') {
       target = mix(idle(this.time, this.stillTime), run(this.phase, pace), smooth((pace - 0.15) / 1.6));
@@ -124,6 +139,8 @@ export class Animator {
       const { point } = motor.ledge;
       const ledge = { x: (point.x - root.x) * motor.facing, y: point.y - root.y };
       target = clip === 'hang' ? hang(ledge, this.sway.value, this.time) : climb(motor.climbProgress, ledge);
+      // Up into a gap that is too low to stand in.
+      if (motor.crouching) target = mix(target, crouch(this.time, 0, this.hunch), smooth((motor.climbProgress - 0.4) / 0.5));
     } else if (clip === 'rope' || clip === 'cross') {
       const { point, s, lean } = motor.rope;
       const at = { x: (point.x - root.x) * motor.facing, y: point.y - root.y };
@@ -131,6 +148,10 @@ export class Animator {
     } else target = airborne(Math.max(-1, Math.min(1, velocity.y / MOVE.jumpSpeed)), this.time, this.wallKick);
 
     if (clip !== this.clip) {
+      // Ducking down goes a little too deep and comes back, and getting up stretches.
+      const [was, is] = [CROUCHED.has(this.clip), CROUCHED.has(clip)];
+      if (is && !was && clip !== 'tuck') this.squash.speed -= 1.3;
+      if (was && clip === 'ground') this.squash.speed = 1.1;
       if (this.shown) {
         this.offset = {};
         for (const key in target) this.offset[key] = this.shown[key] - target[key];
@@ -143,7 +164,8 @@ export class Animator {
 
   layer(base, motor, dt, groundAt) {
     const pose = { ...base };
-    const squash = Math.max(-0.38, Math.min(0.06, this.squash.value));
+    // Crouched, there is little left to give.
+    const squash = Math.max(-0.38, Math.min(0.06, this.squash.value)) * (1 - this.low * (0.6 + this.hunch * 0.3));
     const planted = motor.state === 'ground';
     pose.hipY += planted ? squash : squash * 0.3;
     pose.lean += this.tilt.value - squash * 1.1;
