@@ -20,9 +20,10 @@ export const wheelCentre = ({ body, wheel }) => toWorld(body, wheel.centre);
  * What a new line does to a wheel that it touches. A line that goes through the middle and out
  * again is an axle, and gives back the point to pin. Anything else joins the wheel: null.
  */
-export function axlePoint(points, stroke) {
-  const centre = wheelCentre(stroke);
-  const { radius } = stroke.wheel;
+export const axlePoint = (points, stroke) => pointThrough(points, wheelCentre(stroke), stroke.wheel.radius);
+
+/** The same for a round shape that isn't in the world yet. */
+export function pointThrough(points, centre, radius) {
   let nearest = points[0];
   let furthest = 0;
   for (const p of points) {

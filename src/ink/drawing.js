@@ -7,11 +7,12 @@ import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { Cords } from './cords.js';
 import { Glue } from './glue.js';
-import { containsPoint, dist, lineMass, pathLength, signedArea, unfold } from './geometry.js';
+import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
-import { nearestOn, OVER_LENGTH, partMass, runsAlong, split, touches, weldsBetween } from './parts.js';
+import { byShape, isInside, nearestOn, OVER_LENGTH, runsAlong, split, touches, weightOf, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
+import { planWeights } from './plan.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
 import { createBody, loopOf, makePart, movePart, shapeStroke, updateMass } from './stroke.js';
@@ -31,6 +32,7 @@ const SKETCH_REACH = 0.28; // how near a sketch the pen must be held to ink it
 const END_REACH = 0.3; // how near the end of a line to start for the line to continue
 const SIDE_REACH = 0.1; // how near the edge of any other part of a drawing to start to join it
 const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
+const WEIGH_EVERY = 0.1; // real seconds between updates of what the sketches would weigh
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
 
@@ -64,6 +66,7 @@ export class Drawing {
   #using = null; // the tool that is on the page now
   #pouring = null; // the closed shape being filled
   #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
+  #sinceWeighed = 0; // real seconds
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
@@ -250,6 +253,7 @@ export class Drawing {
     if (this.#line?.changed) this.#redraw(this.#line);
     this.cords.render(alpha, realDt);
     this.#showRing();
+    this.#weighSketches(realDt);
     this.#showCosts();
     this.#showLift();
     this.#showStack();
@@ -542,6 +546,17 @@ export class Drawing {
     if (at) this.joinRing.position.set(at.x, at.y, 3);
   }
 
+  /** Tell each sketch what it would weigh in ink. What it touches can move, so this goes on after it is drawn. */
+  #weighSketches(realDt) {
+    this.#sinceWeighed += realDt;
+    if (this.#inking || this.#sinceWeighed < WEIGH_EVERY) return;
+    this.#sinceWeighed = 0;
+    const current = this.#line?.sketch;
+    const sketches = current?.raw ? [...this.sketches, current] : this.sketches;
+    const weights = planWeights(this.#physics, sketches, (line) => this.#meets(line).joins);
+    for (const sketch of sketches) sketch.weight = weights.get(sketch) ?? null;
+  }
+
   #showCosts() {
     for (const sketch of this.sketches) {
       // While it is being inked, its ink has already been taken out of the reserve.
@@ -568,7 +583,7 @@ export class Drawing {
     this.liftLabel.hidden = !ink?.lift;
     if (!ink?.lift) return;
     const lift = stroke.parts.reduce((sum, { fill }) => sum + (fill?.lift?.kg ?? 0), 0);
-    const spare = Math.round(lift - weightOf(stroke) - (stroke.cargo?.area ?? 0));
+    const spare = Math.round(lift - weightOf(stroke));
     this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
     this.#placeLiftLabel(spare > 0);
   }
@@ -1062,20 +1077,6 @@ function worldPoints({ body, bend }, part) {
 const inWorld = (stroke, part) => ({ ...part, points: worldPoints(stroke, part) });
 
 const isTouched = (stroke, points, ink) => stroke.parts.some((part) => touches(points, ink, inWorld(stroke, part)));
-
-/** Closed shapes from small to large, then open lines. */
-function byShape({ shape: a }, { shape: b }) {
-  if (!a.closed || !b.closed) return b.closed - a.closed;
-  return signedArea(a.points) - signedArea(b.points);
-}
-
-/** Whether a line lies inside a loop without touching it. */
-function isInside(line, { shape, ink }) {
-  if (!shape.closed || !line.points.every((p) => containsPoint(shape.points, p))) return false;
-  return !touches(line.points, line.ink, { ...shape, ink, cage: true });
-}
-
-const weightOf = ({ parts }) => parts.reduce((sum, part) => sum + partMass(part).area, 0);
 
 /** Welds from a new part to a drawing in the world. */
 function weldTo(stroke, part) {

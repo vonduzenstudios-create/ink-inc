@@ -1,4 +1,4 @@
-import { combineMass, containsPoint, dist, lineMass, pathLength } from './geometry.js';
+import { combineMass, containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
 
 /*
  * A drawing is made of parts, one for each stroke of the pen that joined it:
@@ -22,6 +22,9 @@ export function partMass({ points, closed, ink, fill }) {
   const inside = fill?.inside;
   return inside ? combineMass([outline, weigh(inside, fill.ink)]) : outline;
 }
+
+/** Weight in kg of a whole drawing, with the water in it. */
+export const weightOf = ({ parts, cargo }) => parts.reduce((sum, part) => sum + partMass(part).area, cargo?.area ?? 0);
 
 const weigh = ({ area, centre, inertia }, { density }) => ({ area: area * density, centre, inertia: inertia * density });
 
@@ -49,10 +52,40 @@ function gapTo(part, p, ink) {
   return { gap: solid ? -ink.width : d - (ink.width + part.ink.width) / 2, i };
 }
 
-export const touches = (points, ink, part) => points.some((p) => gapTo(part, p, ink).gap < 0);
+export function touches(points, ink, part) {
+  // Most lines are nowhere near each other, which is quick to see.
+  const a = boxOf(points);
+  const b = boxOf(part.points);
+  const reach = (ink.width + part.ink.width) / 2;
+  if (a.left > b.right + reach || b.left > a.right + reach || a.bottom > b.top + reach || b.bottom > a.top + reach) return false;
+  return points.some((p) => gapTo(part, p, ink).gap < 0);
+}
+
+function boxOf(points) {
+  const box = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+  for (const { x, y } of points) {
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.bottom = Math.min(box.bottom, y);
+    box.top = Math.max(box.top, y);
+  }
+  return box;
+}
+
+/** Whether a line lies inside a loop without touching it. */
+export function isInside(line, { shape, ink }) {
+  if (!shape.closed || !line.points.every((p) => containsPoint(shape.points, p))) return false;
+  return !touches(line.points, line.ink, { ...shape, ink, cage: true });
+}
 
 /** Whether a line runs along a part the whole way, instead of across it or beside it. */
 export const runsAlong = (points, ink, part) => !part.closed && points.every((p) => gapTo(part, p, ink).gap < 0);
+
+/** Closed shapes from small to large, then open lines. */
+export function byShape({ shape: a }, { shape: b }) {
+  if (!a.closed || !b.closed) return b.closed - a.closed;
+  return signedArea(a.points) - signedArea(b.points);
+}
 
 /** Fix a new part to an older one wherever they overlap. Returns a weld for each contact. */
 export function weldsBetween(a, b) {
