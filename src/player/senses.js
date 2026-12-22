@@ -100,6 +100,11 @@ export class Senses {
       { x: pos.x, y: hit.point.y - 0.05 }, { x: side, y: 0 }, BODY.halfWidth + 0.13,
     );
     if (!face) return null;
+    // The hands go up and then over. Inside a loop its rim is in the way, so the player can't
+    // grab the outside of what they stand in.
+    const over = hit.point.y + 0.06;
+    if (this.ray(pos, { x: 0, y: 1 }, over - pos.y)) return null;
+    if (this.ray({ x: pos.x, y: over }, { x: side, y: 0 }, Math.abs(face.point.x - pos.x))) return null;
     return { point: { x: face.point.x, y: hit.point.y }, body: hit.body, side };
   }
 
