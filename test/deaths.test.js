@@ -90,6 +90,36 @@ test('a boulder that presses the player against a wall squashes them on it', () 
   assert.equal(death.a, 1);
 });
 
+/** A plank on a pivot, with its right end on the floor, and the player at its raised end. */
+const seesaw = (density, load = () => {}) => (tools) => {
+  const { world, box } = tools;
+  const plank = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(6, 1.1).setRotation(-0.284).setCcdEnabled(true));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(2.7, 0.15).setTranslation(0.7, 0).setDensity(density).setFriction(0.9), plank);
+  world.createImpulseJoint(RAPIER.JointData.revolute({ x: 6, y: 1.6 }, { x: 0, y: 0 }), box(0, -0.5, 1, 1), plank, true);
+  load(tools);
+};
+
+test('running, jumping or crouching into the gap under a seesaw is safe, light or heavy', () => {
+  for (const density of [14, 150]) {
+    for (const keys of [
+      { x: 1 }, { x: 1, down: true }, { x: 1, jumpHeld: true, jumpPressed: true },
+      (t) => ({ x: 1, down: t % 1 > 0.5 }), (t) => ({ x: Math.sin(t * 9) > 0 ? 1 : -1, jumpHeld: true, jumpPressed: t % 0.5 < DT }),
+    ]) assert.equal(live(seesaw(density), { keys, seconds: 6 }), null, `${density} ${JSON.stringify(keys)}`);
+  }
+});
+
+test('a heavy weight that drops on the seesaw over the player still squashes them', () => {
+  const death = live(seesaw(14, ({ ball }) => ball(4.1, 9, 1.1, 300)), { keys: (t) => ({ x: t < 1.5 ? 1 : 0 }), seconds: 4 });
+  assert.equal(death?.kind, 'squash');
+});
+
+test('something heavy that is let down gently on the player squashes them, also while they run', () => {
+  for (const x of [0, 1]) {
+    const slab = ({ crate }) => crate(0, 1.95, 30, 0.6, 400).lockRotations(true, true);
+    assert.equal(live(slab, { keys: { x } })?.kind, 'squash');
+  }
+});
+
 test('running inside a loop and riding a cart with a heavy load are safe', () => {
   const loop = ({ world }) => {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 1.2));
