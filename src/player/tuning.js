@@ -40,15 +40,6 @@ export const MOVE = {
   stickSpeed: 4,
   throwSpeed: 5, // rising faster than this, the player leaves a moving object that stops
 
-  // Keeping balance on something round that rolls underfoot. Lengths are shares of its radius.
-  balanceReach: 0.8, // further from the middle than this, the player slips off
-  balanceLean: 0.5, // how far to lean ahead or back to change its speed
-  balanceMaxLean: 0.8, // the same in metres, for very big shapes
-  balanceGain: 0.35, // lean per metre per second of speed still missing
-  balanceSpeed: 7, // how quickly the player gets where they want to lean, per second
-  balanceTopSpeed: 16, // fastest the legs go
-  balancePatience: 1, // seconds of pushing something that won't roll before walking off it
-
   wallSlideSpeed: 2.2,
   wallSlideFastSpeed: 6.5, // holding down
   wallSlideBrake: 60,
