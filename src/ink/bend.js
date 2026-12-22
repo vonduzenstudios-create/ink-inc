@@ -1,11 +1,21 @@
 import { readContacts } from './contacts.js';
 import { dist } from './geometry.js';
+import { stackUp } from './inks.js';
 import { nearestOn, partMass, pieceAt, pieceCount } from './parts.js';
 
 const LOAD_SMOOTHING = 0.2; // seconds, so a landing counts for more than standing, but not endlessly
 const MAX_SPRING = 24; // how fast a short line springs to its bent shape, in radians per second
 const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
+
+// A long line sags under what it carries. Bent further than this between its two ends, in radians, it
+// soon gives way. That grows with the square of the length, so short lines are dependable.
+const MOST_BEND = 0.3;
+const TIRES_IN = 0.04; // seconds that a line bears being bent too far
+const TIRES_ON_AXLES_IN = 0.15; // the same for the frame of a car, which has to take jolts on its way
+const FAR_OVER = 0.25; // bent too far by less than this share, it bears that for longer
+const RESTS_IN = 0.5; // seconds that it then takes to recover
+const TIRED_SAG = 1.5; // how much further it has sagged by the time it breaks, as a share of the sag
 
 const REST_ROUNDS = 4; // how often to go over the places where a sagging line rests
 
@@ -48,6 +58,9 @@ export class Bend {
     this.spots = []; // places on the ink that move along as it bends: { x, y, rest, block }
     this.axles = []; // the spots where wheels hold the drawing up
     this.contacts = []; // forces on it in the last step
+    this.isCarrying = false; // whether anything loose, such as the player or a crate, pushed on it
+    this.load = 0; // how far its load bends it, where 1 is as far as it can take for long
+    this.tired = 0; // how close it is to giving way under that, from 0 to 1
     this.loads = new Map(); // what water and wind do to each block: { fx, fy, torque }, set from outside
     this.pulls = new Map(); // the same for ropes and elastic that are tied to it
 
@@ -123,7 +136,7 @@ export class Bend {
         const [i] = pairs.reduce((x, y) => (Math.abs(y[1] - hinge.point) < Math.abs(x[1] - hinge.point) ? y : x));
         const above = handed.get(i) ?? handed.get(i + 1);
         if (!above) continue;
-        hinge.stiffness += above.stiffness;
+        hinge.stiffness = stackUp([hinge.stiffness, above.stiffness]);
         hinge.strength += above.strength;
         hinge.over = [...(hinge.over ?? []), above.part, ...(above.over ?? [])];
       }
@@ -212,7 +225,11 @@ export class Bend {
   /** How close a part, or a line it was drawn over, is to snapping, from 0 to 1. */
   strainOf(part) {
     let most = 0;
-    for (const h of this.hinges) if (h.part === part || h.over?.includes(part)) most = Math.max(most, Math.abs(h.moment) / h.strength);
+    for (const h of this.hinges) {
+      if (h.part !== part && !h.over?.includes(part)) continue;
+      const share = curveOf(h) / (this.sharpest || 1);
+      most = Math.max(most, Math.abs(h.moment) / h.strength, share * this.load);
+    }
     return most;
   }
 
@@ -266,16 +283,18 @@ export class Bend {
     else this.#addAxleForces();
     this.#updateMoments(dt);
 
+    this.#tire(dt);
     let worst = 1;
     let snapped = null;
     let motion = 0;
     for (const h of this.hinges) {
       const strain = Math.abs(h.moment) / h.strength;
       if (strain > worst) [worst, snapped] = [strain, h];
-      const goal = clamp((h.moment * h.spacing) / h.stiffness, MAX_TURN);
+      const goal = clamp(((h.moment * h.spacing) / h.stiffness) * (1 + TIRED_SAG * this.tired), MAX_TURN);
       const pull = this.spring * this.spring * (goal - h.turn) - 2 * SPRING_DAMPING * this.spring * h.rate;
       h.rate += pull * dt;
     }
+    if (this.tired >= 1) snapped ??= this.hinges.reduce((a, b) => (curveOf(b) > curveOf(a) ? b : a));
     this.#restOnGround();
     for (const h of this.hinges) {
       h.turn += h.rate * dt;
@@ -290,14 +309,35 @@ export class Bend {
     return { changed: true, snapped: null };
   }
 
+  /** Get tired of being bent too far. However long a line is, its own weight alone never breaks it. */
+  #tire(dt) {
+    const angles = new Map([[this.order[0], 0]]);
+    let [low, high] = [0, 0];
+    for (const block of this.order.slice(1)) {
+      const { moment, spacing, stiffness } = block.up;
+      const angle = angles.get(block.base) + (moment * spacing) / stiffness;
+      angles.set(block, angle);
+      low = Math.min(low, angle);
+      high = Math.max(high, angle);
+    }
+    this.sharpest = Math.max(...this.hinges.map(curveOf));
+    this.load = (high - low) / MOST_BEND;
+    const isLoaded = this.isCarrying || this.pulls.size > 0 || this.loads.size > 0;
+    const over = isLoaded ? Math.min(1, (this.load - 1) / FAR_OVER) : 0;
+    const bears = this.axles.length ? TIRES_ON_AXLES_IN : TIRES_IN;
+    this.tired = Math.max(0, this.tired + (over > 0 ? (over * dt) / bears : -dt / RESTS_IN));
+  }
+
   /** Contact forces, in the body's own frame. */
   #readForces(dt) {
     this.contacts = [];
+    this.isCarrying = false;
     const pose = { ...this.body.translation(), angle: this.body.rotation() };
     const cos = Math.cos(pose.angle);
     const sin = Math.sin(pose.angle);
     for (const { collider: mine, block } of this.colliders) {
-      readContacts(this.world, mine, dt, (at, fx, fy) => {
+      readContacts(this.world, mine, dt, (at, fx, fy, other) => {
+        if (other.parent()?.isDynamic()) this.isCarrying = true;
         this.contacts.push({ block, ...moveBack(pose, at), fx: fx * cos + fy * sin, fy: fy * cos - fx * sin });
       });
     }
@@ -511,6 +551,9 @@ export class Bend {
     }
   }
 }
+
+/** How sharply the load bends the drawing at a hinge. */
+const curveOf = ({ moment, stiffness }) => Math.abs(moment) / stiffness;
 
 /** Welds in an order where every line comes before the ones that it was drawn over. */
 function topFirst(welds) {
