@@ -8,6 +8,7 @@ import { brushOf } from '../src/ink/cut.js';
 import { Glue } from '../src/ink/glue.js';
 import { dist, pathLength } from '../src/ink/geometry.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
+import { Reserves } from '../src/ink/reserves.js';
 import { cornersOf, tighten } from '../src/ink/route.js';
 import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
 import { Motor } from '../src/player/motor.js';
@@ -414,4 +415,56 @@ test('a trampoline that is cut is two slack ropes', () => {
   sim.run(3);
   assert.deepEqual(sim.cords.list.map(({ tight, ties }) => [tight, ...ties.map(Boolean)]), [[false, true, false], [false, false, true]]);
   assert.ok(sim.cords.list[0].points.at(-1).y < 2);
+});
+
+/** Glue from a brush that has 16 units. */
+function brush() {
+  const reserves = new Reserves({ glue: 16 });
+  const physics = createPhysics();
+  const glue = new Glue({ ink: { ...INKS.glue, id: 'glue' }, reserves, scene: new THREE.Scene(), physics, getStrokes: () => [] });
+  return {
+    glue,
+    used: () => 16 - reserves.left.glue,
+    stroke([from, ...rest], seconds = 0) {
+      glue.press(from);
+      for (const p of rest) glue.move(p);
+      for (let t = 0; t < seconds; t += DT) glue.hold(DT);
+      const { promise } = glue;
+      glue.release();
+      return promise;
+    },
+  };
+}
+
+test('painting over glue makes the same patch stronger, up to a limit', () => {
+  const { glue, used, stroke } = brush();
+  const at = { x: 0, y: 3 };
+  stroke([at]);
+  assert.deepEqual([glue.patches.length, glue.patches[0].strength, used()], [1, 20, 0.5]);
+  stroke([{ x: 0.1, y: 3 }]);
+  assert.deepEqual([glue.patches.length, glue.patches[0].strength, used()], [1, 40, 1]);
+  assert.ok(stroke([at], 6).isFull);
+  assert.equal(glue.patches.length, 1);
+  assert.ok(Math.abs(glue.patches[0].strength - 120) < 0.01 && Math.abs(used() - 3) < 0.001, `${glue.patches[0].strength} kg`);
+  stroke([at]);
+  assert.ok(Math.abs(used() - 3) < 0.001, 'a full patch takes no more');
+});
+
+test('a second pass along a line of glue doubles it, and going past its end adds a patch', () => {
+  const { glue, used, stroke } = brush();
+  const [a, b] = [{ x: 0, y: 3 }, { x: 2, y: 3 }];
+  stroke([a, b]);
+  assert.ok(Math.abs(used() - 2.5) < 0.01);
+  const once = glue.patches[0].strength;
+  stroke([a, b]);
+  assert.equal(glue.patches.length, 1);
+  assert.ok(Math.abs(glue.patches[0].strength / once - 2) < 0.15, `${once} to ${glue.patches[0].strength}`);
+  stroke([a, b, { x: 3, y: 3 }]);
+  assert.equal(glue.patches.length, 2);
+  const total = glue.patches.reduce((sum, { units }) => sum + units, 0);
+  assert.ok(Math.abs(total - used()) < 1e-6, 'all of the glue is on the page');
+  // Back and forth in one stroke counts as well.
+  const again = brush();
+  again.stroke([a, b, a]);
+  assert.ok(again.glue.patches[0].strength > once * 1.6 && again.glue.patches.length === 1);
 });

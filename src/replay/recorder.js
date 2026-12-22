@@ -246,7 +246,7 @@ export class Recorder {
   #onPaint(paint) {
     if (!this.#run) return;
     const { points, ink } = paint;
-    const saved = { at: this.#now, until: 0, ink: ink.id, width: cm(ink.width), points: savePoints(points), spent: this.#charge(ink) };
+    const saved = { at: this.#now, until: 0, ink: ink.id, width: cm(ink.width), points: savePoints(points), spent: this.#charge(ink, paint.spent), ...(paint.over && { over: true }) };
     this.#run.paints.push(saved);
     this.livePaints.set(paint, saved);
     if (paint.drops) this.#run.water.push({ at: saved.at, all: false, points: paint.drops.flatMap(({ x, y }) => [cm(x), cm(y)]) });
@@ -282,10 +282,10 @@ export class Recorder {
     this.quiet = 0;
   }
 
-  /** Thousandths of a unit that were used since the last time this was asked. */
-  #charge({ id }) {
+  /** Thousandths of a unit that were used since the last time this was asked, or the part of it that is known. */
+  #charge({ id }, known = Infinity) {
     const now = this.#game.drawing.reserves.left[id];
-    const spent = Math.max(0, Math.round((this.left[id] - now) * 1000));
+    const spent = Math.max(0, Math.round(Math.min(this.left[id] - now, known) * 1000));
     this.left[id] -= spent / 1000;
     return spent;
   }
