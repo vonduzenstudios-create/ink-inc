@@ -112,9 +112,8 @@ export class StrokeArt {
     }
   }
 
-  /** Fresh ink glistens, then dries. Returns false once it is dry. Pencil is never wet. */
+  /** Fresh ink glistens, then dries. Returns false once it is dry. */
   dry(dt) {
-    if (this.ink.icon === 'pencil') return false;
     this.#age += dt;
     const t = Math.min(1, this.#age / DRY_SECONDS);
     this.coreMaterial.uniforms.color.value.lerpColors(this.wetColor, this.dryColor, t * t);

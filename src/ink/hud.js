@@ -1,5 +1,5 @@
 import './hud.css';
-import { INKS } from './inks.js';
+import { INKS, PENCIL } from './inks.js';
 
 // Outlines of what each reserve looks like. The inside empties from top to bottom.
 const ICONS = {
@@ -10,18 +10,19 @@ const ICONS = {
   pencil: { outline: 'M14 14v28l10 14 10-14V14', level: '#f0b93a' },
 };
 
-/** One ink bottle per reserve, in the corner of the screen. */
+/** One ink bottle per reserve and a pencil, in the corner of the screen. */
 export class InkHud {
   constructor(reserves, onSelect) {
     this.reserves = reserves;
     this.root = document.createElement('div');
     this.root.className = 'ink-hud';
-    this.bottles = Object.keys(reserves.capacity).map((id, i, all) => {
-      const icon = ICONS[INKS[id].icon ?? 'bottle'];
+    this.bottles = [...Object.keys(reserves.capacity), 'pencil'].map((id, i) => {
+      const tool = INKS[id] ?? PENCIL;
+      const icon = ICONS[tool.icon ?? 'bottle'];
       const el = document.createElement('button');
       el.type = 'button';
-      el.title = INKS[id].name;
-      el.style.setProperty('--core', `#${INKS[id].core.toString(16).padStart(6, '0')}`);
+      el.title = tool.name;
+      el.style.setProperty('--core', `#${tool.core.toString(16).padStart(6, '0')}`);
       el.innerHTML = `
         <svg viewBox="0 0 48 60" aria-hidden="true">
           <clipPath id="ink-${id}"><path d="${icon.outline}z"/></clipPath>
@@ -32,7 +33,7 @@ export class InkHud {
           <path class="glass" d="${icon.outline}"/>
           <rect class="cap" x="14" y="4" width="20" height="10" rx="3"/>
         </svg>
-        <span></span>${all.length > 1 ? `<kbd>${i + 1}</kbd>` : ''}`;
+        <span>${id === 'pencil' ? 'free' : ''}</span><kbd>${i + 1}</kbd>`;
       // Keep keyboard focus on the game.
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -55,11 +56,12 @@ export class InkHud {
   update(selected, drawing) {
     this.veil.classList.toggle('on', drawing);
     for (const { id, el, level, label } of this.bottles) {
+      el.classList.toggle('selected', id === selected);
+      if (id === 'pencil') continue;
       const left = this.reserves.left[id];
       const share = left / this.reserves.capacity[id];
       level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
       label.textContent = left.toFixed(1);
-      el.classList.toggle('selected', id === selected);
       el.classList.toggle('low', share < 0.2);
     }
   }

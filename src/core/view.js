@@ -61,6 +61,14 @@ export class View {
     };
   }
 
+  /** World metres to window pixels. */
+  worldToScreen(x, y) {
+    return {
+      x: ((x - this.camera.position.x) / this.width + 0.5) * window.innerWidth,
+      y: (0.5 - (y - this.camera.position.y) / this.height) * window.innerHeight,
+    };
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
     this.overlay?.();

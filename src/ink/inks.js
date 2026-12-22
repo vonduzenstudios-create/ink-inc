@@ -11,7 +11,6 @@ export const LINE_WIDTH = 0.18;
  *
  * Bendy inks also have a stiffness (N·m²: higher bends less) and a strength (N·m: the most
  * bending they take before they snap). Their loops stay springy open lines that can't be filled.
- * Erasable inks can be rubbed out for a full refund. Ungraded ones don't affect the grade.
  */
 export const INKS = {
   black: {
@@ -23,20 +22,13 @@ export const INKS = {
     restitution: 0.1,
     cost: 1,
     fillCost: 2,
-    graded: true,
   },
-  pencil: {
-    name: 'Pencil (right-click a line to erase it)',
-    icon: 'pencil',
-    line: 0x6f727a,
-    core: 0xd3d5da,
-    density: 16,
-    friction: 0.8,
-    restitution: 0.05,
-    cost: 1,
-    // The player can stand on a 3 m span but not land hard on it. A 4.4 m span is too long.
-    bendy: { stiffness: 3000, strength: 2200 },
-    erasable: true,
-    graded: false,
-  },
+};
+
+/** Draws sketches, which are free and have no physics. */
+export const PENCIL = {
+  name: 'Pencil: sketch for free, right-click to erase. Hold the pen on a sketch to ink it',
+  icon: 'pencil',
+  line: 0x6f727a,
+  core: 0xd3d5da,
 };

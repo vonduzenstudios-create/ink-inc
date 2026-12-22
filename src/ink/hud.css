@@ -71,3 +71,36 @@
 .ink-veil.on {
   opacity: 1;
 }
+
+/* What a sketch would cost in ink. */
+.ink-cost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: #5d6068;
+  font: 700 16px/1 ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+
+.ink-cost svg {
+  width: 10px;
+  fill: currentcolor;
+}
+
+.ink-cost.short {
+  color: #d23b2e;
+}
+
+.ink-cost.refused {
+  animation: ink-refused 0.35s;
+}
+
+@keyframes ink-refused {
+  25%, 75% { margin-left: -8px; }
+  50% { margin-left: 8px; }
+}
