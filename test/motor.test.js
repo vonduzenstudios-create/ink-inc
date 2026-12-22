@@ -265,3 +265,89 @@ test('leaning on the front of a cart while riding it does not drive it', () => {
   s.run(3, { x: 1 });
   assert.ok(Math.abs(s.extra.linvel().x) < 1.5, `cart moves at ${s.extra.linvel().x}`);
 });
+
+/** A round thing standing on the floor. A hollow one has room for the player inside. */
+const rounded = (world, x, r, mass, hollow = false) => {
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, r).setAdditionalMassProperties(mass, { x: 0, y: 0 }, mass * r * r));
+  if (!hollow) world.createCollider(RAPIER.ColliderDesc.ball(r).setDensity(0).setFriction(0.8), body);
+  const n = hollow ? 48 : 0;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n) * Math.PI * 2;
+    const side = (r - 0.09) * Math.sin(Math.PI / n);
+    world.createCollider(
+      RAPIER.ColliderDesc.capsule(side, 0.09)
+        .setTranslation(Math.cos(a) * (r - 0.09), Math.sin(a) * (r - 0.09))
+        .setRotation(a).setDensity(0).setFriction(0.8),
+      body,
+    );
+  }
+  return body;
+};
+const onLog = (r = 0.9, mass = 40) =>
+  setup(({ world }) => rounded(world, 0, r, mass), { x: 0, y: 2 * r + REST + 0.02 });
+
+test('running inside a loop rolls it at a steady speed, and letting go stops it', () => {
+  const s = setup(({ world }) => rounded(world, 0, 1.5, 70, true), { x: 0, y: 0.18 + REST + 0.02 });
+  s.run(2, { x: 1 });
+  let slowest = Infinity;
+  let fastest = 0;
+  s.run(3, { x: 1 }, () => {
+    const v = s.extra.linvel().x;
+    slowest = Math.min(slowest, v);
+    fastest = Math.max(fastest, v);
+  });
+  assert.ok(slowest > MOVE.runSpeed * 0.6 && fastest < MOVE.runSpeed * 1.4, `${slowest} to ${fastest} m/s`);
+  s.run(2);
+  assert.ok(Math.abs(s.extra.linvel().x) < 0.5, `still rolls at ${s.extra.linvel().x}`);
+});
+
+test('running left on a log rolls it right, with the player on top', () => {
+  for (const [r, mass] of [[0.5, 25], [0.9, 40], [0.9, 110]]) {
+    const s = onLog(r, mass);
+    s.run(3, { x: -1 });
+    assert.ok(s.extra.translation().x > 1.5, `log at ${s.extra.translation().x}`);
+    assert.ok(s.pos.y > 2 * r + REST - 0.3 && s.motor.state === 'ground', `fell off, y ${s.pos.y}`);
+    assert.ok(s.motor.surfaceSpeed < 0, 'the legs run left');
+  }
+});
+
+test('stands still on a log, and stays on it after a jump', () => {
+  const s = onLog();
+  s.run(1);
+  s.run(1.5, JUMP);
+  assert.ok(s.pos.y > 1.8 + REST - 0.1, `y ${s.pos.y}`);
+  assert.ok(Math.abs(s.extra.translation().x) < 0.3);
+});
+
+test('walks off a log that something keeps from rolling', () => {
+  const s = setup(({ world, box }) => {
+    box(1.5, 1, 1, 2);
+    return rounded(world, 0, 0.99, 40);
+  }, { x: 0, y: 1.98 + REST + 0.02 });
+  s.run(4, { x: -1 });
+  assert.ok(s.pos.x < -2 && s.pos.y < 1, `at ${s.pos.x}, ${s.pos.y}`);
+});
+
+/** A light cart without friction on a 10 degree slope. Returns its speed after a while. */
+function coast(rides) {
+  const angle = Math.PI / 18;
+  const s = setup(({ world, box }) => {
+    box(0, 20, 400, 1, -angle);
+    const at = { x: 0.8 * Math.sin(angle), y: 20 + 0.8 * Math.cos(angle) };
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y).setRotation(-angle));
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(2, 0.25).setMass(30).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min), body,
+    );
+    return body;
+  }, { x: rides ? 0.4 : 60, y: rides ? 22.1 : 1 });
+  s.run(2);
+  if (rides) assert.equal(s.motor.ground?.body.handle, s.extra.handle, 'still aboard');
+  return Math.hypot(s.extra.linvel().x, s.extra.linvel().y);
+}
+
+test('a rider does not slow a cart that rolls downhill', () => {
+  const empty = coast(false);
+  const ridden = coast(true);
+  assert.ok(empty > 5, `empty ${empty}`);
+  assert.ok(Math.abs(ridden / empty - 1) < 0.1, `ridden ${ridden}, empty ${empty}`);
+});
