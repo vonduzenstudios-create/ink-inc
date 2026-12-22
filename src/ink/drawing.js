@@ -42,6 +42,7 @@ const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
 const WEIGH_EVERY = 0.1; // real seconds between updates of what the sketches would weigh
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
+const INKING_ALL_TIME = 0.7; // the same for every sketch at once, because the clock runs on
 
 /**
  * Drawing with the mouse. Ink lines use up a reserve and become physical when the button is
@@ -412,7 +413,7 @@ export class Drawing {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
       // Shift changes what the key types, but not its code.
       const id = toolsOf(this.reserves.capacity)[/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] - 1];
-      if (id && !e.repeat) {
+      if (id && !e.repeat && !this.drawing) {
         const isInHand = !e.shiftKey && id === this.#mouse.held.left;
         if (isInHand && this.#mouse.isPlanning) this.#stopPlanning();
         else this.select(id, e.shiftKey ? 'right' : 'left');
@@ -815,14 +816,16 @@ export class Drawing {
     return { cost, enough: cost <= this.reserves.left[this.#ink.id] + 1e-6 };
   }
 
-  /** Turn every sketch into ink at once. They all turn solid at the same moment, or none do. */
+  /**
+   * Turn every sketch into ink at once. They all turn solid at the same moment, or none do. In plan
+   * mode that is when time goes on. If they can't be inked, plan mode stays.
+   */
   inkAll() {
     if (!this.enabled || this.drawing || !this.sketches.length) return;
     if (!this.#sketched.enough) {
       this.hud.refuseInkAll();
       return;
     }
-    this.#stopPlanning();
     this.#beginInking(this.sketches, { all: true });
   }
 
@@ -838,7 +841,7 @@ export class Drawing {
     const held = new Map();
     const jobs = sketches.map((sketch) => ({ sketch, line: this.#lineFrom(sketch, held) }));
     const longest = Math.max(...sketches.map(({ length }) => length));
-    this.#inking = { jobs, held, all, progress: 0, seconds: Math.min(INKING_TIME, longest / INKING_SPEED) };
+    this.#inking = { jobs, held, all, progress: 0, seconds: Math.min(all ? INKING_ALL_TIME : INKING_TIME, longest / INKING_SPEED) };
   }
 
   /** The line that a sketch turns into. Whatever it touches is held still from now on. */
@@ -861,7 +864,7 @@ export class Drawing {
   }
 
   #inkMore(realDt) {
-    const { jobs, progress, seconds } = this.#inking;
+    const { jobs, progress, seconds, all } = this.#inking;
     const next = Math.min(1, progress + realDt / seconds);
     this.#inking.progress = next;
     for (const { sketch } of jobs) {
@@ -884,6 +887,8 @@ export class Drawing {
     const solid = lines.filter(({ ink }) => !ink.limp);
     if (solid.length) this.#solidifySoon(solid);
     for (const line of lines) if (line.ink.limp) this.#hang(line);
+    // In plan mode, time waits until all of it is on the page.
+    if (all) this.#stopPlanning();
   }
 
   /** Letting go early leaves the sketch as it was and gives the ink back. */

@@ -25,7 +25,7 @@ Each mouse button holds a tool. A number key puts one on the left button, and Sh
 
 ## Plan mode
 
-The pencil and the eraser only work on plans, so time stands still for as long as one of them is on the left mouse button. Pick another tool to go on, press the same key again to go back to the last tools, or press F to ink every sketch. On the right button they stop time only while that button is held down. The clock keeps running, as it does while time slows down for drawing. What is drawn in ink with the other button during plan mode hangs still until it ends. No level starts in plan mode.
+The pencil and the eraser only work on plans, so time stands still for as long as one of them is on the left mouse button. Pick another tool to go on, press the same key again to go back to the last tools, or press F to ink every sketch. Then the ink runs over all of them before time goes on, and they turn solid together. If there is too little ink, or something is in the way, plan mode stays. On the right button they stop time only while that button is held down. The clock keeps running, as it does while time slows down for drawing. What is drawn in ink with the other button during plan mode hangs still until it ends. No level starts in plan mode.
 
 Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the last one that was erased. It is one step only, and it is gone once ink is used or plan mode ends. Ink can't be undone.
 
