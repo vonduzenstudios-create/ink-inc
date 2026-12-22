@@ -51,8 +51,9 @@
  *   cords      [{ from, to, ink, brush, width, tight, x, y }]  ropes, and trampolines (tight), seen on frames from <= f < to.
  *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
- *   paints     [{ at, until, ink, width, points, spent }]  each stroke that was brushed onto the page with
- *              an ink that has a tool, seen until frame `until`. Can be left out
+ *   paints     [{ at, until, ink, width, points, spent, over }]  each stroke that was brushed onto the page with
+ *              an ink that has a tool, seen until frame `until`. `over` is true if it
+ *              only made glue thicker that was there. Can be left out
  *   water      [{ at, all, points, pools }]  drops of water. Either those that a watercolor stroke
  *              added, one entry for each such stroke in `paints`, or `all` there were at that
  *              moment, about once a second while water flows. Playback works out how it moves in
@@ -215,6 +216,7 @@ function readRun(run) {
       until: whole(paint.until, paint.at, frames),
       ink: text(paint.ink),
       width: whole(paint.width, 1, 200),
+      ...(paint.over === true && { over: true }),
       points: readPoints(paint.points, 1),
       spent: whole(paint.spent, 0, MAX_VALUE),
     }))),

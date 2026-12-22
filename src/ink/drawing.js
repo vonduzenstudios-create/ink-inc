@@ -731,7 +731,7 @@ export class Drawing {
     const { promise } = this.glue;
     if (promise) {
       this.liftLabel.hidden = false;
-      this.liftLabel.textContent = `holds ${promise.kg} kg`;
+      this.liftLabel.textContent = `holds ${promise.kg} kg${promise.isFull ? ', full' : ''}`;
       this.#placeLiftLabel(true);
       return;
     }
