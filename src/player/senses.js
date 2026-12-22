@@ -1,0 +1,113 @@
+import { BODY, MOVE } from './tuning.js';
+
+const SKIN = 0.04;
+const WALL_NORMAL = 0.9;
+export const WALKABLE = Math.cos(MOVE.maxSlope);
+
+/** Questions the player asks about the world around it. */
+export class Senses {
+  constructor(RAPIER, world, body) {
+    this.RAPIER = RAPIER;
+    this.world = world;
+    this.body = body;
+    const r = BODY.cornerRadius;
+    // Slightly slimmer than the real body, so walls never count as ground.
+    this.feet = new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, BODY.halfHeight - r, r);
+    // Hip to shoulder only: a line lying at the player's shins is not a wall.
+    this.torso = new RAPIER.RoundCuboid(BODY.halfWidth - r, 0.35 - r, r);
+    this.full = new RAPIER.RoundCuboid(BODY.halfWidth - r, BODY.halfHeight - r, r);
+    this.clear = new RAPIER.RoundCuboid(BODY.halfWidth - r - 0.02, BODY.halfHeight - r - 0.02, r);
+  }
+
+  cast(shape, from, dir, distance, accept) {
+    const hit = this.world.castShape(
+      from, 0, dir, shape, 0, distance, true,
+      this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, accept,
+    );
+    if (!hit) return null;
+    return {
+      collider: hit.collider,
+      distance: hit.time_of_impact,
+      normal: hit.normal1,
+      point: hit.witness1,
+      body: hit.collider.parent(),
+    };
+  }
+
+  ray(from, dir, distance) {
+    const ray = new this.RAPIER.Ray(from, dir);
+    const hit = this.world.castRayAndGetNormal(
+      ray, distance, true,
+      this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
+    );
+    if (!hit) return null;
+    return {
+      distance: hit.timeOfImpact,
+      normal: hit.normal,
+      point: ray.pointAt(hit.timeOfImpact),
+      body: hit.collider.parent(),
+    };
+  }
+
+  isFree(at) {
+    return !this.world.intersectionWithShape(
+      at, 0, this.clear,
+      this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
+    );
+  }
+
+  /** What the player stands on, looking down as far as `reach`. */
+  ground(pos, reach) {
+    const lift = 0.05;
+    const from = { x: pos.x, y: pos.y + lift };
+    const skipped = new Set();
+    // Something steep at the player's side can be hit first, such as a crate
+    // being pushed. Look past it for real ground.
+    for (let tries = 0; tries < 4; tries++) {
+      const hit = this.cast(this.feet, from, { x: 0, y: -1 }, reach + SKIN + lift, (c) => !skipped.has(c.handle));
+      if (!hit) return null;
+      if (hit.normal.y >= WALKABLE) {
+        hit.distance -= lift;
+        return hit;
+      }
+      skipped.add(hit.collider.handle);
+    }
+    return null;
+  }
+
+  /** A near-vertical surface at body height. `side` is -1 or 1. */
+  wall(pos, side, reach = 0.06) {
+    const from = { x: pos.x - side * 0.03, y: pos.y + 0.15 };
+    const hit = this.cast(this.torso, from, { x: side, y: 0 }, reach + 0.03);
+    return hit && hit.normal.x * side < -WALL_NORMAL ? hit : null;
+  }
+
+  /** The top edge of a wall within reach of the hands. */
+  ledge(pos, side) {
+    const x = pos.x + side * (BODY.halfWidth + 0.13);
+    const top = pos.y + MOVE.hangReach + MOVE.grabRangeUp;
+    const hit = this.ray({ x, y: top }, { x: 0, y: -1 }, MOVE.grabRangeUp + MOVE.grabRangeDown);
+    // Distance 0 means the ray began inside something: the wall goes on up.
+    if (!hit || hit.distance < 0.001 || hit.normal.y < 0.75) return null;
+    // Find the wall's face just below its top edge.
+    const face = this.ray(
+      { x: pos.x, y: hit.point.y - 0.05 }, { x: side, y: 0 }, BODY.halfWidth + 0.13,
+    );
+    if (!face) return null;
+    return { point: { x: face.point.x, y: hit.point.y }, body: hit.body, side };
+  }
+
+  /** The height of a small step just ahead that the player can walk up. */
+  step(pos, side, ahead) {
+    const blocked = this.cast(this.full, { x: pos.x, y: pos.y + 0.01 }, { x: side, y: 0 }, ahead);
+    if (!blocked || blocked.normal.y >= WALKABLE) return null;
+    const raised = { x: pos.x, y: pos.y + MOVE.stepHeight + 0.02 };
+    if (!this.isFree(raised)) return null;
+    if (this.cast(this.full, raised, { x: side, y: 0 }, ahead + 0.08)) return null;
+    const over = { x: pos.x + side * (ahead + 0.08), y: raised.y };
+    const landing = this.cast(this.full, over, { x: 0, y: -1 }, MOVE.stepHeight + 0.02);
+    if (!landing || landing.normal.y < WALKABLE) return null;
+    const height = raised.y - landing.distance - pos.y;
+    return height > 0.015 ? height : null;
+  }
+}

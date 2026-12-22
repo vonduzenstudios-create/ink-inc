@@ -1,0 +1,407 @@
+import { BODY, MOVE } from './tuning.js';
+import { Senses } from './senses.js';
+
+const approach = (value, target, amount) =>
+  value < target ? Math.min(value + amount, target) : Math.max(value - amount, target);
+const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+const still = { x: 0, y: 0 };
+
+/** Velocity of a body at a world point. Fixed ground has none. */
+function velocityAt(body, point) {
+  if (!body || body.isFixed()) return still;
+  const v = body.linvel();
+  const w = body.angvel();
+  const c = body.worldCom();
+  return { x: v.x - w * (point.y - c.y), y: v.y + w * (point.x - c.x) };
+}
+
+function toLocal(body, point) {
+  if (!body) return point; // a collider placed straight in the world
+  const p = body.translation();
+  const a = -body.rotation();
+  const x = point.x - p.x;
+  const y = point.y - p.y;
+  return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+}
+
+function toWorld(body, local) {
+  if (!body) return local;
+  const p = body.translation();
+  const a = body.rotation();
+  return {
+    x: p.x + local.x * Math.cos(a) - local.y * Math.sin(a),
+    y: p.y + local.x * Math.sin(a) + local.y * Math.cos(a),
+  };
+}
+
+/**
+ * The movement rules. The body is an ordinary dynamic one, so ink objects and
+ * the player push, carry and weigh on each other through the solver. Each step
+ * reads back the velocity the solver left, applies the rules, and sets it again.
+ *
+ * States: ground, air, wall (sliding), hang, climb.
+ */
+export class Motor {
+  constructor({ RAPIER, world, spawn }) {
+    this.world = world;
+    this.body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(spawn.x, spawn.y)
+        .lockRotations()
+        .setGravityScale(0) // gravity is part of the jump tuning
+        .setCanSleep(false)
+        .setCcdEnabled(true),
+    );
+    const r = BODY.cornerRadius;
+    this.collider = world.createCollider(
+      RAPIER.ColliderDesc.roundCuboid(BODY.halfWidth - r, BODY.halfHeight - r, r)
+        .setMass(BODY.mass)
+        .setFriction(0)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0)
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min),
+      this.body,
+    );
+    this.senses = new Senses(RAPIER, world, this.body);
+    this.reset(spawn);
+  }
+
+  reset(spawn) {
+    this.body.setTranslation(spawn, true);
+    this.body.setLinvel(still, true);
+    this.state = 'air';
+    this.stateTime = 0;
+    this.facing = 1;
+    this.velocity = { x: 0, y: 0 };
+    this.ground = null;
+    this.wall = null;
+    this.ledge = null;
+    this.pushing = false;
+    this.skidding = false;
+    this.surfaceSpeed = 0; // along the ground, relative to it
+    this.jumping = false; // rising from a jump that can still be cut short
+    this.sinceGround = Infinity;
+    this.sinceJumpPress = Infinity;
+    this.sinceWall = Infinity;
+    this.lastWallSide = 0;
+    this.lastWallJump = null; // { side, x } of the wall last jumped from
+    this.steerLock = 0;
+    this.grabCooldown = 0;
+    this.fallSpeed = 0;
+    this.stepLift = 0; // how far the last step-up moved the body
+    this.events = [];
+  }
+
+  enter(state) {
+    this.state = state;
+    this.stateTime = 0;
+  }
+
+  emit(type, data = {}) {
+    this.events.push({ type, ...data });
+  }
+
+  update(dt, input) {
+    const pos = this.body.translation();
+    const vel = { ...this.body.linvel() };
+    this.stateTime += dt;
+    this.sinceGround += dt;
+    this.sinceWall += dt;
+    this.sinceJumpPress = input.jumpPressed ? 0 : this.sinceJumpPress + dt;
+    this.steerLock = Math.max(0, this.steerLock - dt);
+    this.grabCooldown = Math.max(0, this.grabCooldown - dt);
+    this.stepLift = 0;
+    this.pushing = false;
+
+    if (this.state === 'hang') this.updateHang(dt, input, pos, vel);
+    else if (this.state === 'climb') this.updateClimb(dt, pos, vel);
+    else this.updateFree(dt, input, pos, vel);
+
+    this.velocity = vel;
+    this.body.setLinvel(vel, true);
+  }
+
+  updateFree(dt, input, pos, vel) {
+    this.senseGround(pos, vel);
+    if (this.state === 'ground') this.moveOnGround(dt, input, pos, vel);
+    else this.moveInAir(dt, input, pos, vel);
+  }
+
+  senseGround(pos, vel) {
+    const wasGrounded = this.state === 'ground';
+    const hit = this.senses.ground(pos, wasGrounded ? MOVE.stickDistance : 0);
+    const under = hit ? velocityAt(hit.body, hit.point) : still;
+    // Speed away from the surface. Rising off it means a jump, not standing.
+    const leaving = hit ? (vel.x - under.x) * hit.normal.x + (vel.y - under.y) * hit.normal.y : 0;
+    const grounded = hit && !(this.jumping && vel.y > under.y + 0.5) && (wasGrounded || leaving < 1);
+
+    if (grounded) {
+      this.ground = { ...hit, velocity: under };
+      this.sinceGround = 0;
+      this.jumping = false;
+      this.lastWallJump = null;
+      this.steerLock = 0;
+      this.wall = null;
+      if (!wasGrounded) {
+        this.enter('ground');
+        this.emit('land', { speed: this.fallSpeed });
+      }
+      this.fallSpeed = 0;
+    } else {
+      this.ground = null;
+      this.skidding = false;
+      if (wasGrounded) this.enter('air');
+      this.fallSpeed = Math.max(0, -vel.y);
+    }
+  }
+
+  moveOnGround(dt, input, pos, vel) {
+    const { normal, velocity: under, body, distance } = this.ground;
+    if (input.x) this.facing = input.x;
+
+    // Work along the surface, relative to whatever is being stood on.
+    const tangent = { x: normal.y, y: -normal.x };
+    const before = (vel.x - under.x) * tangent.x + (vel.y - under.y) * tangent.y;
+    this.surfaceSpeed = before;
+    const target = input.x * MOVE.runSpeed;
+    let rate = MOVE.groundAccel;
+    if (!input.x) rate = MOVE.groundBrake;
+    else if (before * input.x < 0) {
+      rate = MOVE.groundTurn;
+      if (Math.abs(before) > 4 && !this.skidding) this.emit('skid');
+    }
+    this.skidding = input.x !== 0 && before * input.x < 0;
+
+    if (input.x) {
+      const obstacle = this.senses.wall(pos, input.x);
+      if (obstacle) {
+        this.pushing = true;
+        if (obstacle.body?.isDynamic()) rate = MOVE.pushAccel;
+      }
+      const height = this.senses.step(pos, input.x, Math.abs(before) * dt + 0.03);
+      if (height) {
+        this.body.setTranslation({ x: pos.x, y: pos.y + height + 0.005 }, true);
+        this.stepLift = height;
+      }
+    }
+
+    const speed = approach(before, target, rate * dt);
+    // Feet push back on loose ground: running on a log makes it roll away.
+    if (body?.isDynamic()) {
+      const kick = clamp(before - speed, -0.6, 0.6) * BODY.mass;
+      body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, this.ground.point, true);
+    }
+
+    // A steady push into the surface carries the player's weight. The extra
+    // pull closes the small gap that opens where the ground bends away.
+    const press = this.weightSpeed(dt);
+    const gap = this.stepLift ? 0 : Math.max(0, distance - 0.01);
+    const pull = press + Math.min((gap * normal.y) / dt, MOVE.stickSpeed);
+    vel.x = under.x + tangent.x * speed - normal.x * pull;
+    vel.y = under.y + tangent.y * speed - normal.y * pull;
+
+    if (this.sinceJumpPress <= MOVE.jumpBuffer) this.jump(vel, under);
+  }
+
+  weightSpeed(dt) {
+    return Math.abs(this.world.gravity.y) * dt;
+  }
+
+  jump(vel, under = still) {
+    if (this.ground?.body?.isDynamic()) {
+      const kick = -MOVE.jumpSpeed * BODY.mass * 0.5;
+      this.ground.body.applyImpulseAtPoint({ x: 0, y: kick }, this.ground.point, true);
+    }
+    vel.y = MOVE.jumpSpeed + Math.max(0, under.y);
+    this.jumping = true;
+    this.ground = null;
+    this.sinceJumpPress = Infinity;
+    this.sinceGround = Infinity;
+    this.enter('air');
+    this.emit('jump');
+  }
+
+  moveInAir(dt, input, pos, vel) {
+    // Steering
+    if (!this.steerLock) {
+      const target = input.x * MOVE.runSpeed;
+      let rate = MOVE.airAccel;
+      if (!input.x) rate = MOVE.airBrake;
+      else if (vel.x * input.x < 0) rate = MOVE.airTurn;
+      else if (Math.abs(vel.x) > MOVE.runSpeed) rate = MOVE.airBrake; // keep extra speed for a while
+      vel.x = approach(vel.x, target, rate * dt);
+      if (input.x) this.facing = input.x;
+    }
+
+    // Gravity
+    if (this.jumping && vel.y <= 0) this.jumping = false;
+    if (this.jumping && !input.jumpHeld) {
+      vel.y *= MOVE.jumpCut;
+      this.jumping = false;
+    }
+    let gravity = MOVE.gravity;
+    if (Math.abs(vel.y) < MOVE.apexSpeed && input.jumpHeld) gravity *= MOVE.apexGravityScale;
+    else if (vel.y < 0) gravity *= MOVE.fallGravityScale;
+    vel.y = Math.max(vel.y - gravity * dt, -MOVE.maxFallSpeed);
+
+    // A jump pressed just after running off an edge still counts.
+    if (this.sinceJumpPress <= MOVE.jumpBuffer && this.sinceGround <= MOVE.coyoteTime) {
+      this.jump(vel);
+      return;
+    }
+
+    if (this.tryGrab(input, pos, vel)) return;
+    this.moveOnWall(dt, input, pos, vel);
+  }
+
+  moveOnWall(dt, input, pos, vel) {
+    const held = input.x ? this.senses.wall(pos, input.x) : null;
+    const near = held ? null : this.senses.wall(pos, -1, 0.12) ? -1 : this.senses.wall(pos, 1, 0.12) ? 1 : 0;
+    const side = held ? input.x : near;
+    if (side) {
+      this.sinceWall = 0;
+      this.lastWallSide = side;
+    }
+
+    if (this.sinceJumpPress <= MOVE.jumpBuffer && this.sinceWall <= MOVE.wallCoyoteTime) {
+      this.wallJump(pos, vel);
+      return;
+    }
+
+    if (held && vel.y <= 0 && !this.steerLock) {
+      if (this.state !== 'wall') this.enter('wall');
+      this.wall = { side, body: held.body };
+      this.facing = side;
+      const limit = input.down ? MOVE.wallSlideFastSpeed : MOVE.wallSlideSpeed;
+      const under = velocityAt(held.body, held.point).y;
+      if (vel.y < under - limit) vel.y = Math.min(vel.y + MOVE.wallSlideBrake * dt + MOVE.gravity * dt, under - limit);
+      this.fallSpeed = Math.max(0, -vel.y);
+    } else if (this.state === 'wall') {
+      this.wall = null;
+      this.enter('air');
+    }
+  }
+
+  wallJump(pos, vel) {
+    const side = this.lastWallSide;
+    const last = this.lastWallJump;
+    const repeat = last && last.side === side && Math.abs(last.x - pos.x) < 0.5;
+    vel.x = -side * MOVE.wallJumpX;
+    vel.y = MOVE.wallJumpY * (repeat ? MOVE.wallJumpRepeat : 1);
+    this.lastWallJump = { side, x: pos.x };
+    this.facing = -side;
+    this.steerLock = MOVE.wallJumpLock;
+    this.jumping = true;
+    this.wall = null;
+    this.sinceWall = Infinity;
+    this.sinceJumpPress = Infinity;
+    this.enter('air');
+    this.emit('wallJump', { side });
+  }
+
+  tryGrab(input, pos, vel) {
+    if (this.grabCooldown || vel.y > 1.5 || input.down) return false;
+    const side = input.x || this.facing;
+    if (input.x === 0 && vel.x * side < 0) return false;
+    const ledge = this.senses.ledge(pos, side);
+    if (!ledge) return false;
+    // Too close to the floor to hang: just land.
+    if (this.senses.ground(pos, 0.3)) return false;
+    this.ledge = { body: ledge.body, side, local: toLocal(ledge.body, ledge.point), point: ledge.point };
+    this.facing = side;
+    this.wall = null;
+    this.jumping = false;
+    this.lastWallJump = null;
+    this.enter('hang');
+    this.emit('grab', { speed: Math.max(0, -vel.y), vx: vel.x });
+    this.holdLedge(1 / 60, pos, vel);
+    return true;
+  }
+
+  /** Follow the ledge, which may be part of something that moves. */
+  holdLedge(dt, pos, vel) {
+    const { body, side, local } = this.ledge;
+    const point = toWorld(body, local);
+    this.ledge.point = point;
+    const goal = { x: point.x - side * (BODY.halfWidth + 0.01), y: point.y - MOVE.hangReach };
+    vel.x = clamp((goal.x - pos.x) / dt, -8, 8);
+    vel.y = clamp((goal.y - pos.y) / dt, -8, 8);
+    if (body?.isDynamic()) {
+      body.applyImpulseAtPoint({ x: 0, y: -this.weightSpeed(dt) * BODY.mass }, point, true);
+    }
+    return Math.hypot(goal.x - pos.x, goal.y - pos.y);
+  }
+
+  updateHang(dt, input, pos, vel) {
+    const { side, body } = this.ledge;
+    const away = input.x === -side;
+    if (body?.isValid() === false || this.holdLedge(dt, pos, vel) > 0.5 || input.down) {
+      this.letGo();
+      return;
+    }
+    if (this.sinceJumpPress <= MOVE.jumpBuffer && away) {
+      this.letGo();
+      this.lastWallSide = side;
+      this.wallJump(pos, vel);
+      return;
+    }
+    // A short hold first, so a jump pressed on the way in doesn't skip the grab.
+    if (this.stateTime < 0.08) return;
+    if (input.upPressed || this.sinceJumpPress <= MOVE.jumpBuffer || (input.x === side && this.stateTime > 0.22)) {
+      const { point } = this.ledge;
+      const stand = { x: point.x + side * (BODY.halfWidth + 0.05), y: point.y + BODY.halfHeight + 0.04 };
+      if (!this.senses.isFree(stand)) return;
+      this.sinceJumpPress = Infinity;
+      this.climbFrom = { x: pos.x - point.x, y: pos.y - point.y };
+      this.enter('climb');
+      this.emit('climb');
+    }
+  }
+
+  letGo() {
+    this.ledge = null;
+    this.grabCooldown = MOVE.grabCooldown;
+    this.sinceGround = Infinity;
+    this.enter('air');
+  }
+
+  get climbProgress() {
+    return this.state === 'climb' ? clamp(this.stateTime / MOVE.climbTime, 0, 1) : 0;
+  }
+
+  updateClimb(dt, pos, vel) {
+    const { body, side, local } = this.ledge;
+    if (body?.isValid() === false) {
+      this.letGo();
+      return;
+    }
+    const point = toWorld(body, local);
+    this.ledge.point = point;
+    const t = this.climbProgress;
+    // Up first, then over, so the body clears the corner.
+    const up = clamp(t / 0.7, 0, 1);
+    const over = clamp((t - 0.62) / 0.38, 0, 1);
+    const rise = 1 - (1 - up) ** 2;
+    const shift = over * over * (3 - 2 * over);
+    const to = { x: side * (BODY.halfWidth + 0.05), y: BODY.halfHeight + 0.02 };
+    const goal = {
+      x: point.x + this.climbFrom.x + (to.x - this.climbFrom.x) * shift,
+      y: point.y + this.climbFrom.y + (to.y - this.climbFrom.y) * rise,
+    };
+    vel.x = clamp((goal.x - pos.x) / dt, -10, 10);
+    vel.y = clamp((goal.y - pos.y) / dt, -10, 10);
+    if (body?.isDynamic()) {
+      body.applyImpulseAtPoint({ x: 0, y: -this.weightSpeed(dt) * BODY.mass }, point, true);
+    }
+    if (Math.hypot(goal.x - pos.x, goal.y - pos.y) > 0.6) {
+      this.letGo();
+    } else if (t >= 1) {
+      const under = velocityAt(body, point);
+      vel.x = under.x;
+      vel.y = under.y;
+      this.ledge = null;
+      this.surfaceSpeed = 0;
+      this.enter('ground');
+    }
+  }
+}

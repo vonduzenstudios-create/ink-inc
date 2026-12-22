@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import { INK as INK_HEX } from '../art/palette.js';
+import { BONES } from './poses.js';
+import { InkStrokes } from './inkStrokes.js';
+
+const INK = new THREE.Color(INK_HEX);
+const ACCENT = new THREE.Color(0xff5a36);
+const PAPER = new THREE.Color(0xfffdf6);
+
+const BOLD = 0.11;
+const INNER = 0.032;
+const THINNEST = 0.3; // never quite edge-on while turning round
+const BOIL_RATE = 7; // redraws per second, like hand-drawn animation
+
+const lerpPoint = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/** Two-bone reach from `a` to `b`. Returns the joint and the reachable end. */
+function reach(a, b, upper, lower, side) {
+  let dx = b.x - a.x;
+  let dy = b.y - a.y;
+  let distance = Math.hypot(dx, dy) || 1e-4;
+  dx /= distance;
+  dy /= distance;
+  const longest = (upper + lower) * 0.998;
+  const shortest = Math.abs(upper - lower) + 0.06;
+  distance = Math.min(Math.max(distance, shortest), longest);
+  const along = (upper ** 2 - lower ** 2 + distance ** 2) / (2 * distance);
+  const out = Math.sqrt(Math.max(0, upper ** 2 - along ** 2)) * side;
+  return {
+    joint: { x: a.x + dx * along - dy * out, y: a.y + dy * along + dx * out },
+    end: { x: a.x + dx * distance, y: a.y + dy * distance },
+  };
+}
+
+/** A smooth line through a joint, slightly rounded at the bend. */
+function limb(a, joint, b) {
+  const points = [];
+  const start = lerpPoint(a, joint, 0.68);
+  const stop = lerpPoint(joint, b, 0.32);
+  for (let i = 0; i < 4; i++) points.push(lerpPoint(a, start, i / 4));
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    points.push(lerpPoint(lerpPoint(start, joint, t), lerpPoint(joint, stop, t), t));
+  }
+  for (let i = 1; i <= 4; i++) points.push(lerpPoint(stop, b, i / 4));
+  return points;
+}
+
+/** Cheap repeatable noise between -1 and 1. */
+const noise = (n) => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return (s - Math.floor(s)) * 2 - 1;
+};
+
+/** The stick figure, drawn from a pose. */
+export class Figure {
+  constructor() {
+    this.strokes = new InkStrokes();
+    this.mesh = this.strokes.mesh;
+  }
+
+  draw(pose, turn, time) {
+    const { strokes } = this;
+    this.frame = Math.floor(time * BOIL_RATE);
+    this.seed = 0;
+    this.turn = Math.sign(turn || 1) * Math.max(Math.abs(turn), THINNEST);
+    strokes.begin();
+
+    const hip = { x: pose.hipX, y: pose.hipY };
+    const middle = {
+      x: hip.x + Math.sin(pose.lean - pose.bend * 0.5) * BONES.torso * 0.5,
+      y: hip.y + Math.cos(pose.lean - pose.bend * 0.5) * BONES.torso * 0.5,
+    };
+    const neck = {
+      x: middle.x + Math.sin(pose.lean + pose.bend * 1.5) * BONES.torso * 0.5,
+      y: middle.y + Math.cos(pose.lean + pose.bend * 1.5) * BONES.torso * 0.5,
+    };
+    const shoulders = lerpPoint(middle, neck, 0.78);
+    const headLean = pose.lean * 0.45 + pose.bend + pose.nod;
+    const head = {
+      x: neck.x + Math.sin(headLean) * (BONES.head + 0.02),
+      y: neck.y + Math.cos(headLean) * (BONES.head + 0.02),
+    };
+
+    this.arm(shoulders, pose.farHandX, pose.farHandY);
+    this.leg(hip, pose.farFootX, pose.farFootY, pose.farFootA);
+    this.leg(hip, pose.nearFootX, pose.nearFootY, pose.nearFootA);
+    this.stroke(limb(hip, middle, neck), 1, 1);
+    this.head(head);
+    this.arm(shoulders, pose.nearHandX, pose.nearHandY);
+    strokes.end();
+  }
+
+  arm(from, x, y) {
+    const { joint, end } = reach(from, { x, y }, BONES.upperArm, BONES.foreArm, -1);
+    this.stroke(limb(from, joint, end), 0.9, 0.78);
+  }
+
+  leg(from, x, y, angle) {
+    const { joint, end } = reach(from, { x, y }, BONES.thigh, BONES.shin, 1);
+    const points = limb(from, joint, end);
+    const toe = { x: end.x + Math.cos(angle) * BONES.foot, y: end.y + Math.sin(angle) * BONES.foot };
+    this.stroke(points, 1, 0.85);
+    this.stroke([end, lerpPoint(end, toe, 0.5), toe], 0.85, 0.75);
+  }
+
+  head({ x, y }) {
+    const points = [];
+    const wobble = this.frame * 3.7;
+    for (let i = 0; i <= 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const r = BONES.head * (1 + 0.018 * Math.sin(a * 2 + wobble) + 0.012 * Math.sin(a * 3 - wobble * 2));
+      points.push({ x: x * this.turn + Math.cos(a) * r, y: y + Math.sin(a) * r });
+    }
+    this.strokes.disc(x * this.turn, y, BONES.head, PAPER);
+    this.strokes.line(points, () => BOLD * 0.95, INK, true);
+    this.strokes.line(points, () => INNER, ACCENT, true);
+  }
+
+  /** A dark line with the coloured one inside. Sizes scale the width at each end. */
+  stroke(points, startSize, endSize) {
+    const seed = ++this.seed * 13 + this.frame * 31;
+    const flipped = points.map((p) => ({ x: p.x * this.turn, y: p.y }));
+    const thick = (t) =>
+      (startSize + (endSize - startSize) * t) * (1 + 0.07 * Math.sin(t * 5 + noise(seed) * 6));
+    this.strokes.line(flipped, (t) => BOLD * thick(t), INK);
+    this.strokes.line(flipped, (t) => INNER * thick(t), ACCENT);
+  }
+
+  dispose() {
+    this.strokes.dispose();
+  }
+}

@@ -1,0 +1,126 @@
+import { Animator } from './animator.js';
+import { Figure } from './figure.js';
+import { PlayerInput } from './input.js';
+import { Motor } from './motor.js';
+import { Puffs } from './puffs.js';
+import { BODY } from './tuning.js';
+
+const DEPTH = 3; // drawn in front of the level and its crates
+
+/**
+ * The stick figure. Call `fixedUpdate(dt)` just before every physics step and
+ * `render(alpha)` every frame, where alpha is how far the frame lies between
+ * the last two steps. Animation runs on physics time, so it slows down with it.
+ */
+export class Player {
+  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput() }) {
+    this.spawn = { ...spawn };
+    this.bottom = bottom; // falling below this starts the player over
+    this.input = input;
+    this.motor = new Motor({ RAPIER, world, spawn });
+    this.animator = new Animator();
+    this.figure = new Figure();
+    this.puffs = new Puffs();
+    this.scene = scene;
+    scene.add(this.figure.mesh, this.puffs.mesh);
+
+    this.previous = { ...spawn };
+    this.position = { ...spawn }; // body centre as drawn, for the camera
+    this.stepOffset = 0;
+    this.clock = 0;
+    this.dt = 0;
+    this.drawnTime = 0;
+    this.puffTimer = 0;
+  }
+
+  get body() {
+    return this.motor.body;
+  }
+
+  get collider() {
+    return this.motor.collider;
+  }
+
+  /** Back to the start. The level restart calls this. */
+  reset() {
+    this.motor.reset(this.spawn);
+    this.previous = { ...this.spawn };
+    this.stepOffset = 0;
+  }
+
+  fixedUpdate(dt) {
+    if (this.motor.body.translation().y < this.bottom) this.reset();
+    const { x, y } = this.motor.body.translation();
+    this.previous = { x, y };
+    this.motor.update(dt, this.input.read());
+    if (this.motor.stepLift) {
+      // The body hops up a small step at once; the drawing eases up after it.
+      this.previous.y += this.motor.stepLift;
+      this.stepOffset -= this.motor.stepLift;
+    }
+    this.clock += dt;
+    this.dt = dt;
+  }
+
+  render(alpha) {
+    const now = this.clock - this.dt * (1 - alpha);
+    const dt = Math.max(0, now - this.drawnTime);
+    this.drawnTime = Math.max(now, this.drawnTime);
+
+    const current = this.motor.body.translation();
+    this.stepOffset *= Math.exp(-dt * 20);
+    this.position.x = this.previous.x + (current.x - this.previous.x) * alpha;
+    this.position.y = this.previous.y + (current.y - this.previous.y) * alpha + this.stepOffset;
+    const feet = { x: this.position.x, y: this.position.y - BODY.halfHeight };
+
+    for (const event of this.motor.events.splice(0)) {
+      this.animator.handle(event);
+      this.addPuffs(event, feet);
+    }
+    this.trailPuffs(dt, feet);
+
+    const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
+    this.figure.draw(pose, this.animator.turn, this.animator.time);
+    this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
+    this.puffs.mesh.position.z = DEPTH - 0.2;
+    this.puffs.update(dt);
+  }
+
+  groundAt(feet, x) {
+    const up = 0.35;
+    const hit = this.motor.senses.ray({ x: feet.x + x, y: feet.y + up }, { x: 0, y: -1 }, up + 0.4);
+    if (!hit || hit.distance === 0 || hit.normal.y < 0.5) return null;
+    return { height: up - hit.distance, slope: Math.atan2(-hit.normal.x, hit.normal.y) };
+  }
+
+  addPuffs(event, feet) {
+    if (event.type === 'land' && event.speed > 4) this.puffs.burst(feet.x, feet.y, Math.min(event.speed / 14, 1.2));
+    if (event.type === 'jump') this.puffs.burst(feet.x, feet.y, 0.45);
+    if (event.type === 'wallJump') {
+      const x = feet.x + event.side * BODY.halfWidth;
+      this.puffs.add(x, feet.y + 0.3, -event.side * 1.2, 1.4);
+      this.puffs.add(x, feet.y + 0.1, -event.side * 1.6, -1.2);
+    }
+  }
+
+  trailPuffs(dt, feet) {
+    this.puffTimer -= dt;
+    if (this.puffTimer > 0) return;
+    const { state, facing, skidding, surfaceSpeed, velocity } = this.motor;
+    if (state === 'ground' && skidding && Math.abs(surfaceSpeed) > 2) {
+      this.puffs.add(feet.x - facing * 0.4, feet.y + 0.06, -facing * 1.6, 1.1, { size: 0.11 });
+      this.puffTimer = 0.04;
+    } else if (state === 'wall' && velocity.y < -1) {
+      this.puffs.add(feet.x + facing * (BODY.halfWidth - 0.04), feet.y + 0.35, -facing * 0.5, 1.2, { size: 0.08, life: 0.28 });
+      this.puffTimer = 0.09;
+    }
+  }
+
+  dispose() {
+    this.input.dispose?.();
+    this.scene.remove(this.figure.mesh, this.puffs.mesh);
+    this.figure.dispose();
+    this.puffs.dispose();
+    this.motor.world.removeRigidBody(this.motor.body);
+  }
+}

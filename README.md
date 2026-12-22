@@ -9,7 +9,11 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a production build to `dist/`.
+`npm run build` writes a production build to `dist/`. `npm test` runs the movement tests.
+
+## Controls
+
+Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
 
 ## Code layout
 
