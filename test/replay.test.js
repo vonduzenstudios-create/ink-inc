@@ -107,6 +107,17 @@ test('jumping to a time shows the same as playing up to it', async () => {
   assert.equal(jumped.inkLeft, played.inkLeft);
 });
 
+test('a replay tells which ink is inside a shape, also one from before there were several', async () => {
+  const { run } = play();
+  const [body] = run.bodies;
+  const saved = async (fill) => {
+    const parts = body.parts.map((part) => ({ ...part, fill }));
+    return (await decode(await encode({ ...run, bodies: [{ ...body, parts }] }))).bodies[0].parts[0].fill;
+  };
+  assert.equal(await saved('helium'), 'helium');
+  assert.equal(await saved(undefined), 'black');
+});
+
 test('waiting around takes no space', () => {
   const { run } = play();
   assert.ok(run.frames <= run.ticks);

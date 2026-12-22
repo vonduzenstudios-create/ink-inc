@@ -23,7 +23,8 @@
  *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to or that snaps ends, and new bodies start in its place
- *                parts  [{ ink, brush, width, closed, points, blots }]  relative to the body
+ *                parts  [{ ink, brush, width, closed, points, blots, fill }]  relative to the body.
+ *                       fill is the ink inside. Runs from before there were several have none
  *                hubs   [x, y, ...]  axles
  *                bends  { part: tracks }  how a part is bent. Open: how far each of BEND_POINTS
  *                       places along it moved, as x, y, x, y, ... Closed: x, y, angle
@@ -128,7 +129,7 @@ function readRun(run) {
     const parts = list(body.parts, 200, 1).map((part) => {
       check(typeof part.closed === 'boolean', 'part');
       const points = readPoints(part.points, part.closed ? 3 : 2);
-      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3) };
+      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3), fill: text(part.fill ?? part.ink) };
     });
     check(isObject(body.bends), 'bends');
     const bends = Object.fromEntries(

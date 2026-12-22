@@ -204,7 +204,7 @@ function savePart(part) {
   const half = points.length >> 1;
   // A loop is simplified in two halves, because its ends are the same place.
   const outline = closed ? [...savePoints(points.slice(0, half)), ...savePoints(points.slice(half))] : savePoints(points);
-  const saved = { ...saveInk(ink), closed, points: outline, blots: saveBlots(part) };
+  const saved = { ...saveInk(ink), closed, points: outline, blots: saveBlots(part), fill: part.fill?.ink?.id ?? ink.id };
   Object.defineProperty(saved, 'source', { value: part }); // hidden, so it isn't saved
   return saved;
 }

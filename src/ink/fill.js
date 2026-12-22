@@ -8,6 +8,8 @@ export const MAX_BLOTS = 8;
  * half-filled shape is heavier on the inked side.
  */
 export class Fill {
+  /** The ink inside, or null while it is empty. A shape holds only one kind. */
+  ink = null;
   /** Round patches of ink, {x, y, r}. A place is inked if any of them covers it. */
   blots = [];
 
@@ -28,6 +30,11 @@ export class Fill {
     return this.total ? this.inked.length / this.total : 1;
   }
 
+  /** True if some of this ink still fits in. */
+  takes(ink) {
+    return this.share < 1 && (!this.ink || this.ink.id === ink.id);
+  }
+
   /** Square metres that are still empty. */
   get areaLeft() {
     return Math.max(0, this.area * (1 - this.share) - this.owed);
@@ -41,8 +48,9 @@ export class Fill {
     for (const blot of this.blots) Object.assign(blot, to(blot));
   }
 
-  /** Choose where the ink comes in. */
-  pourAt(point) {
+  /** Choose which ink comes in, and where. */
+  pourAt(point, ink) {
+    this.ink ??= ink;
     this.source = this.blots.find((b) => dist(b, point) < 0.05);
     if (!this.source && this.blots.length < MAX_BLOTS) {
       this.source = { x: point.x, y: point.y, r: 0 };
@@ -67,11 +75,19 @@ export class Fill {
     if (!this.empty.length) this.source.r += 1;
   }
 
-  /** Area, centre and second moment of area of the outline and the ink inside it. */
-  get mass() {
-    const area = this.total ? this.area / this.total : 0;
-    const cells = this.inked.map((centre) => ({ area, centre, inertia: (area * area) / 6 }));
-    return combineMass([this.rim, ...cells]);
+  /** Area, centre and second moment of area of the ink inside, or null if there is none. */
+  get inside() {
+    if (!this.inked.length) return null;
+    const area = this.area / this.total;
+    return combineMass(this.inked.map((centre) => ({ area, centre, inertia: (area * area) / 6 })));
+  }
+
+  /** What the ink inside holds up: { kg, centre, spread }, or null. spread is how far from the centre it works. */
+  get lift() {
+    const inside = this.ink?.lift ? this.inside : null;
+    if (!inside) return null;
+    const { area, centre, inertia } = inside;
+    return { kg: area * this.ink.lift, centre, spread: Math.sqrt(inertia / area) };
   }
 }
 

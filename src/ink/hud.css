@@ -103,10 +103,6 @@
   color: #d23b2e;
 }
 
-.ink-hud .ink-all.refused {
-  animation: ink-refused 0.35s;
-}
-
 .ink-hud .glass,
 .ink-hud .cap {
   fill: none;
@@ -162,6 +158,15 @@
   color: #d23b2e;
 }
 
+.ink-cost[hidden] {
+  display: none;
+}
+
+.ink-cost.ink-lift.rises {
+  color: #c8306a;
+}
+
+.ink-hud button.refused,
 .ink-cost.refused {
   animation: ink-refused 0.35s;
 }

@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { dip } from '../src/ink/inks.js';
 import { weldsBetween } from '../src/ink/parts.js';
-import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
+import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke.js';
 import { AIR_DENSITY } from '../src/weather/air.js';
 import { drawnThing } from '../src/weather/things.js';
 import { Weather } from '../src/weather/weather.js';
@@ -20,7 +20,7 @@ const circle = (x, y, r) => Array.from({ length: 81 }, (_, i) => {
 });
 
 /** A basin from x = 0 to 40 with its water at y = 0, unless water is false. */
-function basin({ winds = [], water = true } = {}) {
+function basin({ winds = [], water = true, top = 20 } = {}) {
   const physics = createPhysics();
   const { RAPIER, world } = physics;
   const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -28,7 +28,7 @@ function basin({ winds = [], water = true } = {}) {
     world.createCollider(RAPIER.ColliderDesc.cuboid(w, h).setTranslation(x, y), ground);
   }
   const solids = [{ points: path([-5, -10], [45, -10], [45, 3], [40, 3], [40, BED], [0, BED], [0, 3], [-5, 3]) }];
-  const weather = new Weather({ water: water ? [{ x: 0, y: 0, w: 40 }] : [], winds, solids });
+  const weather = new Weather({ water: water ? [{ x: 0, y: 0, w: 40 }] : [], winds, solids, bounds: { top } });
   const strokes = [];
   return {
     physics,
@@ -182,4 +182,72 @@ test('things without a body, as in a recording, still stir the water', () => {
   assert.ok(Math.max(...weather.pools[0].surface) > 0.05, 'waves');
   weather.reset();
   assert.ok(Math.max(...weather.pools[0].surface) < 1e-9, 'calm after a reset');
+});
+
+/** Pour helium into every closed shape of a drawing, up to a share of its room. */
+function inflate(stroke, share = 1) {
+  for (const { fill } of stroke.parts) {
+    if (!fill) continue;
+    fill.pourAt(fill.rim.centre, dip('helium'));
+    fill.pour(fill.area * share);
+  }
+  updateMass(stroke);
+  return stroke;
+}
+
+const heightOf = ({ body }) => body.translation().y;
+
+test('helium lifts a shape by how much is in it, against how heavy the drawing is', () => {
+  const rise = (brush, share, lines = [circle(20, 3, 1)]) => {
+    const { draw, run } = basin({ water: false, top: 100 });
+    const stroke = inflate(draw(lines, brush), share);
+    const start = heightOf(stroke);
+    run(3);
+    return heightOf(stroke) - start;
+  };
+  const [empty, little, full] = [0, 0.2, 1].map((share) => rise('fine', share));
+  assert.ok(empty < -1 && little < -1, `${empty} and ${little}: too little helium falls`);
+  assert.ok(full > 5 && full < 15, `a full one floats up gently: ${full}`);
+  assert.ok(rise('medium', 1) < full - 2, 'a heavier outline rises more slowly');
+  assert.ok(rise('bold', 1) < 0, 'and can be too heavy');
+  const string = path([20, 2], [20, 0.5]);
+  const plank = path([18, 0.5], [22, 0.5]);
+  assert.ok(rise('medium', 1, [circle(20, 3, 1), string, plank]) < 0, 'so can its load');
+});
+
+test('a balloon comes to rest below the top of the page', () => {
+  const { draw, run } = basin({ water: false, top: 12 });
+  const stroke = inflate(draw([circle(20, 0, 1)], 'fine'));
+  run(12);
+  const y = heightOf(stroke);
+  run(3);
+  assert.ok(y > 8 && y < 12, `${y}`);
+  assert.ok(Math.abs(heightOf(stroke) - y) < 0.05, 'still moving');
+});
+
+test('a balloon keeps its load below it', () => {
+  const { draw, run } = basin({ water: false });
+  const stroke = inflate(draw([circle(20, 0, 1.4), path([20, 1.4], [20, 3.4])], 'fine')); // its string on top
+  stroke.body.setAngvel(0.3, true);
+  run(15);
+  assert.ok(Math.cos(stroke.body.rotation()) < -0.95, `turned ${stroke.body.rotation()}`);
+});
+
+test('wind carries a balloon along', () => {
+  const { draw, run } = basin({ water: false, top: 5, winds: [{ x: 0, y: -4, w: 40, h: 14, vx: 6 }] });
+  const stroke = inflate(draw([circle(6, 2, 1)], 'fine'));
+  run(4);
+  const { x } = stroke.body.linvel();
+  assert.ok(x > 2.5 && x < 6.5, `${x} m/s`);
+});
+
+test('helium brings up what would sink', () => {
+  const { draw, run } = basin();
+  const plank = path([18, -3], [22, -3]);
+  const weight = draw([circle(20, -1.9, 1), plank], 'bold');
+  run(1);
+  const deep = heightOf(weight);
+  inflate(weight);
+  run(6);
+  assert.ok(heightOf(weight) > deep + 0.3, `${deep} to ${heightOf(weight)}`);
 });
