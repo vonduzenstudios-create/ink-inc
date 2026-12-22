@@ -241,6 +241,23 @@ test('thicker lines hold heavier loads before they snap', () => {
   assert.notEqual(loadBridge('bold', 4.5, 1000), null);
 });
 
+test('a long line survives being dropped across several supports', () => {
+  for (const brush of Object.keys(BRUSHES)) {
+    const physics = createPhysics();
+    const { RAPIER, world } = physics;
+    for (const [left, right] of [[-6, 0], [5.2, 6.4], [13.8, 20]]) {
+      const bank = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((left + right) / 2, -1));
+      world.createCollider(RAPIER.ColliderDesc.cuboid((right - left) / 2, 1).setFriction(0.9), bank);
+    }
+    const line = shapeStroke([{ x: -0.6, y: 0.5 }, { x: 14.4, y: 0.5 }]);
+    const { bend } = createStrokeBody(physics, line, dip('black', brush));
+    for (let i = 0; i < 3 / DT; i++) {
+      physics.step(DT);
+      assert.equal(bend.update(DT).snapAt, -1, `${brush} snapped after ${(i * DT).toFixed(2)} s`);
+    }
+  }
+});
+
 test('round shapes take axles and others do not', () => {
   const radius = (path) => wheelRadius(shapeStroke(path).points);
   assert.ok(Math.abs(radius(ellipse(0, 0, 0.7, 0.7)) - 0.7) < 0.02);
