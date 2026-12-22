@@ -13,6 +13,7 @@ import { PAINT_ART, placesOf } from './paintArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
 import { Timeline } from './timeline.js';
+import { WaterTrack } from './waterTrack.js';
 
 const SNAP = EVENTS.indexOf('snap');
 const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
@@ -35,6 +36,7 @@ export class Playback {
   #frame = 0;
   #events = 0; // how many have been played
   #jumped = true;
+  #poses = new Map(); // where things were when the water was last worked out
 
   /** Builds everything out of sight. Throws if the run can't be shown. */
   constructor({ run, view, loop, visuals }) {
@@ -48,8 +50,9 @@ export class Playback {
     this.physics = createPhysics();
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
-    this.weather = run.level.water || run.level.winds ? new Weather(run.level, -world.gravity.y) : null;
+    this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
+    this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather.paint) : null;
     this.ghost = new Ghost({ run, scene: this.#root });
     this.bits = new Bits(this.#root);
     this.pen = penArt();
@@ -258,14 +261,29 @@ export class Playback {
     if (jumped) {
       this.weather?.reset();
       this.weatherArt?.reset();
+      this.#poses.clear();
     }
+    this.water?.show(this.time, frame, jumped);
     const steps = Math.min(CATCH_UP, Math.floor(frame) - Math.floor(this.#frame));
     if (this.weather && (steps > 0 || jumped)) {
       const drawn = [...this.#bodies.values()].filter(({ group }) => group.visible).map(({ thing }) => thing);
       const things = [...drawn, ...this.level.movers.map(levelScenery)];
-      for (let i = 0; i < Math.max(1, steps); i++) this.weather.update(1 / FRAME_RATE, things);
+      const count = Math.max(1, steps);
+      for (let i = 1; i <= count; i++) {
+        this.weather.update(1 / FRAME_RATE, things);
+        if (this.water) this.weather.flow(1 / FRAME_RATE, things.map((thing) => this.#onItsWay(thing, i / count)));
+      }
+      this.#poses = new Map(things.map(({ key, pose }) => [key, pose]));
     }
     this.weatherArt?.render(1, gameDt, this.view.camera.position, this.view);
+  }
+
+  /** A thing part of the way from where it was drawn last. Water would slip through one that jumps. */
+  #onItsWay(thing, share) {
+    const { pose } = thing;
+    const from = this.#poses.get(thing.key) ?? pose;
+    const mix = (k) => from[k] + (pose[k] - from[k]) * share;
+    return { ...thing, pose: { x: mix('x'), y: mix('y'), angle: mix('angle') } };
   }
 
   #showPen(stop, progress) {

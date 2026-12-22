@@ -15,6 +15,7 @@ import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
 import { Visuals } from '../visuals/index.js';
+import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
@@ -25,6 +26,7 @@ import { Report } from './report.js';
 
 const HURT_SECONDS = 0.45;
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
+const SOAKED = 0.3; // seconds the player can stand in painted water deeper than that, so a splash is harmless
 const FALL_ROOM = 3; // how far below the level the player can fall
 
 /** Runs one level at a time: loading, falling and thorns, reaching the exit, and grading. */
@@ -74,8 +76,8 @@ export class Game {
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
     const { bounds, ink, spawn } = this.level;
-    this.weather = data.water || data.winds || data.ink.helium ? new Weather(data, -world.gravity.y) : null;
-    this.weatherArt = data.water || data.winds || data.rain ? new WeatherArt(data, this.weather, this.level.root) : null;
+    this.weather = data.water || data.winds || data.ink.helium || data.ink.watercolor ? new Weather(data, -world.gravity.y) : null;
+    this.weatherArt = data.water || data.winds || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
     this.player = new Player({
       RAPIER, world, scene, spawn, bottom: -Infinity,
@@ -90,7 +92,10 @@ export class Game {
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
       solids: this.level.solids,
-      tools: { whiteout: whiteout(() => this.level.ground) },
+      tools: {
+        whiteout: whiteout(() => this.level.ground),
+        watercolor: (kit) => new Watercolor({ ...kit, view: this.view, getPaint: () => this.weather.paint }),
+      },
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
@@ -166,10 +171,11 @@ export class Game {
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
     this.#tick();
-    this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)]);
+    this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
     this.level.ground.settle();
+    if (this.weather?.paint) this.#flow(dt);
     const { stains } = this.level;
     if (stains.length) {
       this.drawing.dissolve(stains.map((stain) => stain.collider));
@@ -178,6 +184,23 @@ export class Game {
     this.visuals.fixedUpdate();
     if (this.state === 'play') this.#check();
     this.recorder.frame();
+  }
+
+  /** Everything that water and wind can push. */
+  get #things() {
+    return [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)];
+  }
+
+  /** Painted water flows around where everything is after the physics step. */
+  #flow(dt) {
+    const { paint } = this.weather;
+    if (this.state === 'play') {
+      const { x: vx, y: vy } = this.player.body.linvel();
+      paint.wade({ ...this.player.body.translation(), vx, vy, halfWidth: BODY.halfWidth, halfHeight: BODY.halfHeight });
+    }
+    this.weather.flow(dt, this.#things);
+    const feet = this.#feet;
+    this.soaked = paint.count && paint.fullnessAt(feet.x, feet.y + WADE) > 0.5 ? this.soaked + dt : 0;
   }
 
   render(alpha, realDt) {
@@ -221,6 +244,7 @@ export class Game {
     this.report.hide();
     this.scores?.leave();
     this.clock = 0;
+    this.soaked = 0;
     this.hasBegun = false;
     this.header.show(this.index);
     this.header.showTime(0);
@@ -247,7 +271,8 @@ export class Game {
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, Math.max(3, -this.player.motor.velocity.y));
       this.#hurt();
-    } else if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
+    } else if (this.soaked > SOAKED) this.#hurt();
+    else if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
 

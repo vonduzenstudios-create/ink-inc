@@ -63,6 +63,7 @@ export function levelScenery({ outline, art }) {
     outlines: () => [{ points: outline, closed: true, width: 0.1 }],
     pose: shownPose(art),
     art,
+    solid: true,
   };
 }
 
