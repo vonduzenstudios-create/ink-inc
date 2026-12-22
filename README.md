@@ -65,7 +65,7 @@ The player starts over after each death, while drawings and used ink stay. Any k
 - **Squashed:** something heavy falls on them, or presses them against a wall. They are flattened, and their ink splatters.
 - **Rolled over:** something heavy and round rolls over them and flattens them bit by bit.
 - **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
-- **Thorns and falling off the page:** they burst into flicks of ink.
+- **Thorns and falling off the page:** they burst into flicks of ink. Thorns poke through anything drawn, also a loop around the player, so only feet above the tips are safe.
 
 Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of, nor their own push when they run into a narrow gap, as under a seesaw. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.
 
