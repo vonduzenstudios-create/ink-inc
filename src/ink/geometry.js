@@ -269,6 +269,27 @@ export function lineMass(points, width, closed = false) {
   return combineMass(parts);
 }
 
+/** Area, centre and second moment of area about that centre, for the inside of a closed outline. */
+export function areaMass(points) {
+  const [o] = points; // measured from here, to stay exact far from the origin
+  let area = 0;
+  let x = 0;
+  let y = 0;
+  let inertia = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    const [ax, ay, bx, by] = [p.x - o.x, p.y - o.y, q.x - o.x, q.y - o.y];
+    const twice = ax * by - bx * ay;
+    area += twice / 2;
+    x += (twice * (ax + bx)) / 6;
+    y += (twice * (ay + by)) / 6;
+    inertia += (twice * (ax * ax + ax * bx + bx * bx + ay * ay + ay * by + by * by)) / 12;
+  });
+  x /= area;
+  y /= area;
+  return { area: Math.abs(area), centre: { x: o.x + x, y: o.y + y }, inertia: Math.abs(inertia - area * (x * x + y * y)) };
+}
+
 /** Several areas taken as one. */
 export function combineMass(parts) {
   const area = parts.reduce((s, p) => s + p.area, 0);

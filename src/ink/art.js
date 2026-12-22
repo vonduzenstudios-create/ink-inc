@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { blobGeometry } from '../art/blob.js';
 import { fillGeometry, inset, lineGeometry, lineMaterial } from '../art/lines.js';
 import { page } from '../art/page.js';
-import { MAX_BLOTS } from './fill.js';
 import { hatch, lineMass } from './geometry.js';
 
 const CORE_SHARE = 0.3; // width of the coloured core, compared to the line
@@ -12,8 +11,8 @@ const POOL_FULL = 1.1;
 const STRAINED = new THREE.Color(0xe0392b);
 
 /**
- * What was poured into a shape. It only shows inside a set of round, slightly ragged blots.
- * kind is one of three layers: the FLAT colour, the HATCH lines of heavy ink, or the GLARE that
+ * What was poured into a shape. It covers the whole inside, and gets darker as `share` goes
+ * from 0 to 1. kind is one of three layers: the FLAT colour, the HATCH lines of heavy ink, or the GLARE that
  * makes gas look like it is in a balloon. Gas also has bubbles, which always rise up the page.
  */
 const [FLAT, HATCH, GLARE] = [0, 1, 2];
@@ -21,13 +20,13 @@ const [FLAT, HATCH, GLARE] = [0, 1, 2];
 function fillMaterial(kind, uniforms) {
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, time: page.time },
+    transparent: true,
+    depthWrite: false,
     defines: { KIND: kind },
     vertexShader: /* glsl */ `
-      varying vec2 at;
-      varying vec2 upright; // the same place, but not turned along with the shape
+      varying vec2 upright; // the place on the shape, but not turned along with it
       void main() {
-        at = position.xy;
-        upright = mat2(modelMatrix) * at;
+        upright = mat2(modelMatrix) * position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -35,9 +34,7 @@ function fillMaterial(kind, uniforms) {
       uniform vec3 core;
       uniform bool gas;
       uniform float time;
-      uniform vec3 blots[${MAX_BLOTS}];
-      uniform vec2 middle;
-      varying vec2 at;
+      uniform float share;
       varying vec2 upright;
 
       float random(vec2 p) {
@@ -56,26 +53,23 @@ function fillMaterial(kind, uniforms) {
       }
 
       void main() {
-        bool inked = false;
-        for (int i = 0; i < ${MAX_BLOTS}; i++) {
-          vec2 d = at + middle - blots[i].xy;
-          float angle = atan(d.y, d.x);
-          float ragged = 1.0 + 0.05 * sin(angle * 7.0) + 0.04 * sin(angle * 12.0 + 1.0);
-          if (blots[i].z > 0.0 && length(d) < blots[i].z * ragged) inked = true;
-        }
-        if (!inked) discard;
+        if (share <= 0.0) discard;
         #if KIND == ${FLAT}
-          vec3 c = gas ? mix(line, vec3(1.0), 0.75 * bubbles()) : line;
+          vec3 c = gas ? mix(mix(line, core, 0.55 * share * share), vec3(1.0), 0.75 * bubbles()) : line;
+          float alpha = 0.1 + 0.9 * pow(share, 0.8);
         #elif KIND == ${HATCH}
           if (gas) discard;
+          // The marks of a pen that went over the same place again and again.
           vec3 c = core;
+          float alpha = smoothstep(0.55, 1.0, share);
         #else
           // Light comes from the upper left, however the shape is turned.
           float off = abs(atan(upright.y, upright.x) - 2.3);
           if (!gas || off > 0.62 || (off > 0.36 && upright.y > -upright.x)) discard;
           vec3 c = vec3(1.0);
+          float alpha = 0.3 + 0.7 * share;
         #endif
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c, alpha);
         #include <colorspace_fragment>
       }`,
   });
@@ -88,11 +82,10 @@ export class StrokeArt {
   #hubs = [];
   #pools = []; // ink that gathered where the pen paused
   #fill = {
-    blots: { value: Array.from({ length: MAX_BLOTS }, () => new THREE.Vector3()) },
+    share: { value: 0 },
     line: { value: new THREE.Color() },
     core: { value: new THREE.Color() },
     gas: { value: false },
-    middle: { value: new THREE.Vector2() }, // where the layer's own middle lies on the shape
   };
 
   constructor(ink) {
@@ -124,8 +117,7 @@ export class StrokeArt {
   #addGlare(points) {
     const { centre } = lineMass(points, this.ink.width, true);
     const around = inset(points, this.ink.width / 2 + 0.16).map(({ x, y }) => ({ x: x - centre.x, y: y - centre.y }));
-    const uniforms = { ...this.#fill, middle: { value: new THREE.Vector2(centre.x, centre.y) } };
-    const glare = this.#add(lineGeometry(around, 0.09, { closed: true }), fillMaterial(GLARE, uniforms), 0.01);
+    const glare = this.#add(lineGeometry(around, 0.09, { closed: true }), fillMaterial(GLARE, this.#fill), 0.01);
     glare.position.set(centre.x, centre.y, 0.01);
   }
 
@@ -146,9 +138,10 @@ export class StrokeArt {
     this.#hubs = [];
   }
 
-  showFill({ blots, ink }) {
+  /** @param share how full the shape is, from 0 to 1 */
+  showFill({ share, ink }) {
     const { line, core, gas } = this.#fill;
-    blots.forEach((b, i) => this.#fill.blots.value[i].set(b.x, b.y, b.r));
+    this.#fill.share.value = ink ? share : 0;
     if (!ink) return;
     line.value.set(ink.line);
     core.value.set(ink.core);

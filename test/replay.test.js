@@ -11,6 +11,7 @@ import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
 import { levels } from '../src/levels/index.js';
 import { Player } from '../src/player/player.js';
 import { decode, encode } from '../src/replay/format.js';
+import { shareOf } from '../src/replay/inkBody.js';
 import { Playback } from '../src/replay/playback.js';
 import { Recorder } from '../src/replay/recorder.js';
 
@@ -121,6 +122,22 @@ test('a replay tells which ink is inside a shape, also one from before there wer
   };
   assert.equal(await saved('helium'), 'helium');
   assert.equal(await saved(undefined), 'black');
+});
+
+test('a replay tells how full a shape is, also one from before ink spread evenly', async () => {
+  const { run } = play();
+  const [body] = run.bodies;
+  const read = async (saved) => {
+    const parts = body.parts.map((part) => ({ ...part, full: undefined, ...saved }));
+    return (await decode(await encode({ ...run, bodies: [{ ...body, parts }] }))).bodies[0].parts[0];
+  };
+  const square = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }];
+  assert.equal(shareOf(await read({ blots: [], full: 400 }), square), 0.4);
+  assert.equal(shareOf(await read({ blots: [] }), square), 0);
+  assert.equal(shareOf(await read({ blots: [0, 0, 1000] }), square), 1);
+  const corner = shareOf(await read({ blots: [0, 0, 100] }), square);
+  assert.ok(Math.abs(corner - Math.PI / 16) < 0.02, `a quarter of a circle covers ${corner}`);
+  await assert.rejects(read({ blots: [], full: 1001 }));
 });
 
 test('a replay from before time counted has no clock', async () => {

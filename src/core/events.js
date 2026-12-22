@@ -3,7 +3,7 @@
  *   land  {x, y, speed}   the player touches down
  *   snap  {x, y, color}   a line breaks
  *   line  {points, ink, art}   a line of ink is finished and paid for
- *   pour  {part, ink}     no more ink is being poured into a shape
+ *   pour  {part, ink, at} no more ink is being poured into a shape
  *   paint {points, ink, drops}   a tool has brushed ink onto the page (see `tools` in drawing.js).
  *                         drops are the places of painted water, if that is what it was
  *   paintGone             the same object as in `paint`, once it is no longer on the page

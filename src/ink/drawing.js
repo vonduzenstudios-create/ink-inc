@@ -621,7 +621,6 @@ export class Drawing {
       this.#beginInking([sketch]);
       return;
     }
-    inside.part.fill.pourAt(inside.local, inside.ink);
     this.#pouring = inside;
   }
 
@@ -735,7 +734,7 @@ export class Drawing {
     const { stroke, part, ink } = this.#pouring;
     const { fill, art } = part;
     const poured = Math.min(area, fill.areaLeft, this.reserves.areaLeft(ink));
-    fill.pour(poured);
+    fill.pour(poured, ink);
     this.reserves.spendOnFill(ink, poured);
     updateMass(stroke);
     art.showFill(fill);
@@ -754,7 +753,7 @@ export class Drawing {
     }
     if (this.#pouring || this.#pressed || this.#inking) {
       if (this.#inking) this.#stopInking();
-      if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink });
+      if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink, at: this.#pouring.local });
       this.#pouring = null;
       this.#pressed = null;
       this.#loop.targetTimeScale = 1;

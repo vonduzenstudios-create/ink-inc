@@ -64,8 +64,7 @@ test('hollow shapes float, while lines and filled shapes sink', () => {
   const loop = draw([circle(8, 1.5, 1.2)]);
   const line = draw([path([14, 0.5], [18, 0.5])]);
   const full = draw([circle(30, 1, 0.7)]);
-  full.parts[0].fill.pourAt({ x: 0, y: 0 });
-  full.parts[0].fill.pour(10);
+  full.parts[0].fill.pour(10, dip('black'));
   const mass = Math.PI * 0.79 ** 2 * 42;
   full.body.setAdditionalMassProperties(mass, { x: 0, y: 0 }, (mass * 0.79 ** 2) / 2, true);
   run(10);
@@ -188,8 +187,7 @@ test('things without a body, as in a recording, still stir the water', () => {
 function inflate(stroke, share = 1) {
   for (const { fill } of stroke.parts) {
     if (!fill) continue;
-    fill.pourAt(fill.rim.centre, dip('helium'));
-    fill.pour(fill.area * share);
+    fill.pour(fill.area * share, dip('helium'));
   }
   updateMass(stroke);
   return stroke;

@@ -87,23 +87,23 @@ test('weight comes from the amount of ink, in a line or poured into a loop', asy
   const hollow = body.mass();
   assert.ok(Math.abs(hollow / (Math.PI * line.mass()) - 1) < 0.03, `hollow loop weighs ${hollow}`);
 
-  // Pour in half, off to the right: heavier, and out of balance.
+  // Pour in half: heavier, and still in balance.
   const area = fill.areaLeft;
-  fill.pourAt({ x: 0.4, y: 0 }, ink);
-  fill.pour(area / 2);
+  fill.pour(area / 2, ink);
   updateMass(drawing);
   physics.step(DT);
   assert.ok(Math.abs(body.mass() - hollow - (area / 2) * ink.density) < 0.5);
-  assert.ok(body.localCom().x > 0.05, `balance point ${body.localCom().x}`);
+  assert.ok(Math.abs(fill.share - 0.5) < 1e-6);
+  assert.ok(Math.hypot(body.localCom().x, body.localCom().y) < 0.02, `balance point ${body.localCom().x}`);
 
-  fill.pour(fill.areaLeft);
+  fill.pour(fill.areaLeft, ink);
   updateMass(drawing);
   physics.step(DT);
   assert.equal(fill.share, 1);
   const disc = Math.PI * 0.59 ** 2 * ink.density;
   assert.ok(Math.abs(body.mass() / disc - 1) < 0.05, `${body.mass()} vs ${disc}`);
   assert.ok(Math.abs(body.principalInertia() / body.mass() - 0.59 ** 2 / 2) < 0.02, 'disc inertia');
-  assert.ok(Math.abs(body.localCom().x) < 0.02, 'balanced again');
+  assert.ok(Math.abs(body.localCom().x) < 0.02, 'still balanced');
 });
 
 test('a shape holds one kind of ink', async () => {
@@ -113,8 +113,7 @@ test('a shape holds one kind of ink', async () => {
   const hollow = body.mass();
   assert.ok(fill.takes(ink) && fill.takes(helium));
   assert.equal(fill.lift, null);
-  fill.pourAt({ x: 0, y: 0 }, helium);
-  fill.pour(fill.areaLeft / 2);
+  fill.pour(fill.areaLeft / 2, helium);
   assert.ok(fill.takes(helium) && !fill.takes(ink));
   updateMass({ body, fill, ...rest });
   assert.ok(body.mass() < hollow + 2, 'helium weighs next to nothing');
