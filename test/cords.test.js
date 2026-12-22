@@ -440,9 +440,9 @@ test('painting over glue makes the same patch stronger, up to a limit', () => {
   const { glue, used, stroke } = brush();
   const at = { x: 0, y: 3 };
   stroke([at]);
-  assert.deepEqual([glue.patches.length, glue.patches[0].strength, used()], [1, 20, 0.5]);
-  stroke([{ x: 0.1, y: 3 }]);
   assert.deepEqual([glue.patches.length, glue.patches[0].strength, used()], [1, 40, 1]);
+  stroke([{ x: 0.1, y: 3 }]);
+  assert.deepEqual([glue.patches.length, glue.patches[0].strength, used()], [1, 80, 2]);
   assert.ok(stroke([at], 6).isFull);
   assert.equal(glue.patches.length, 1);
   assert.ok(Math.abs(glue.patches[0].strength - 120) < 0.01 && Math.abs(used() - 3) < 0.001, `${glue.patches[0].strength} kg`);
@@ -454,7 +454,7 @@ test('a second pass along a line of glue doubles it, and going past its end adds
   const { glue, used, stroke } = brush();
   const [a, b] = [{ x: 0, y: 3 }, { x: 2, y: 3 }];
   stroke([a, b]);
-  assert.ok(Math.abs(used() - 2.5) < 0.01);
+  assert.ok(Math.abs(used() - 5) < 0.01);
   const once = glue.patches[0].strength;
   stroke([a, b]);
   assert.equal(glue.patches.length, 1);
@@ -467,4 +467,19 @@ test('a second pass along a line of glue doubles it, and going past its end adds
   const again = brush();
   again.stroke([a, b, a]);
   assert.ok(again.glue.patches[0].strength > once * 1.6 && again.glue.patches.length === 1);
+});
+
+test('a line drawn close to glue snaps to it, and stays straight', () => {
+  const sim = setup();
+  for (const x of [0, 5]) sim.glue.make([{ x, y: 5 }], PLENTY);
+  const [a, b] = [{ x: 0.2, y: 4.4 }, { x: 5.1, y: 4.4 }];
+  assert.equal(sim.cords.tieAt(a, CORD), null);
+  const ties = [sim.cords.tieAt(a, { ...CORD, snap: true })];
+  ties.push(sim.cords.tieAt(b, { ...CORD, snap: true, from: ties[0].at }));
+  assert.deepEqual(ties.map(({ at }) => at), [{ x: 0, y: 5 }, { x: 5, y: 5 }]);
+  const points = sim.cords.snapped([a, { x: 2.5, y: 4.4 }, b], ties);
+  assert.ok(sim.cords.add({ points, ink: CORD, art, ties }).tight);
+  // Not from far away, and a short rope isn't pulled back to where it started.
+  assert.equal(sim.cords.tieAt({ x: 2, y: 5 }, { ...CORD, snap: true }), null);
+  assert.equal(sim.cords.tieAt({ x: 0.3, y: 4.4 }, { ...CORD, snap: true, from: { x: 0, y: 5 } }), null);
 });
