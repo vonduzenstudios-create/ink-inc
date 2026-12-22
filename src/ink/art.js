@@ -142,10 +142,11 @@ export class StrokeArt {
   showFill({ share, ink }) {
     const { line, core, gas } = this.#fill;
     this.#fill.share.value = ink ? share : 0;
-    if (!ink) return;
-    line.value.set(ink.line);
-    core.value.set(ink.core);
-    gas.value = Boolean(ink.lift);
+    if (ink) {
+      line.value.set(ink.line);
+      core.value.set(ink.core);
+    }
+    gas.value = Boolean(ink?.lift);
     // The outline of a balloon takes on the colour of its gas.
     this.dryColor.set(gas.value ? ink.core : this.ink.core);
     if (this.#age >= DRY_SECONDS) this.coreMaterial.uniforms.color.value.copy(this.dryColor);

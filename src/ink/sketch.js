@@ -44,6 +44,13 @@ export class Sketch {
     this.#add(lineGeometry(second, 0.025, { closed }), this.#lead);
   }
 
+  /** Put it back on the page after it was disposed of, or give it back an earlier shape. */
+  restore(scene, raw, shape) {
+    scene.add(this.#group);
+    document.body.append(this.label);
+    this.set(raw, shape);
+  }
+
   /** Units of ink it takes to ink this. */
   get cost() {
     return (this.length * this.ink.cost) / METRES_PER_UNIT;

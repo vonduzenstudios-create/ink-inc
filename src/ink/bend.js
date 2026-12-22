@@ -232,6 +232,20 @@ export class Bend {
     return (part, piece) => far.has(this.blocks[this.blockOf(part, piece)]);
   }
 
+  /** How far it is bent at each hinge. */
+  save() {
+    return this.hinges.map(({ turn, rate, moment }) => ({ turn, rate, moment }));
+  }
+
+  /** Bend it like it was when this was saved, also if it was taken apart and put together again since. */
+  restore(saved) {
+    if (saved.length !== this.hinges.length || this.hinges.every((hinge, i) => hinge.turn === saved[i].turn && hinge.moment === saved[i].moment)) return;
+    this.hinges.forEach((hinge, i) => Object.assign(hinge, saved[i]));
+    this.#shape();
+    for (const block of this.blocks) block.before = { ...block.now };
+    this.#placeColliders();
+  }
+
   /** A wheel turns around this point of the body. */
   addAxle(anchor) {
     let nearest = { d: Infinity };

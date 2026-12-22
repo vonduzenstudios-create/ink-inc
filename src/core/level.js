@@ -74,6 +74,11 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       for (const seesaw of seesaws) seesaw.reset();
       exit?.reset();
     },
+    /** Remember where everything is. Returns a function that puts it back. */
+    save() {
+      const putBack = [ground.save(), ...movable.map(({ body }) => physics.save(body)), ...seesaws.map(({ body }) => physics.save(body))];
+      return () => putBack.forEach((put) => put());
+    },
     /** Remove the artwork. The bodies go away with the physics world. */
     dispose() {
       ground.dispose();

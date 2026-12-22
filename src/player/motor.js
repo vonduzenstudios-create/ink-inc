@@ -110,6 +110,28 @@ export class Motor {
     this.events = [];
   }
 
+  /**
+   * Remember where the player is and everything they are doing. Returns a function that puts them
+   * back. That can be told which body has taken the place of one that is gone.
+   */
+  save() {
+    const { body, world, colliders, senses, findRope, isAfloat, ...state } = this;
+    const copy = { ...state, events: [] };
+    for (const key of ['velocity', 'ground', 'carrier', 'wall', 'ledge', 'grip', 'rope']) copy[key] = state[key] && { ...state[key] };
+    if (copy.grip) copy.grip.offset = { ...copy.grip.offset };
+    if (copy.ledge) copy.ledge.point = toWorld(copy.ledge.body, copy.ledge.local);
+    const at = { ...body.translation() };
+    const speed = { ...body.linvel() };
+    return (bodyNow = (other) => other) => {
+      this.setCrouch(copy.crouching);
+      Object.assign(this, copy);
+      body.setTranslation(at, true);
+      body.setLinvel(speed, true);
+      for (const key of ['ground', 'carrier', 'wall', 'ledge']) if (this[key]?.body) this[key].body = bodyNow(this[key].body);
+      if (this.ledge) this.ledge.local = toLocal(this.ledge.body, this.ledge.point);
+    };
+  }
+
   setCrouch(crouched) {
     this.crouching = crouched;
     this.sliding = false; // on after crouching at a run

@@ -82,6 +82,21 @@ export class Cord {
     return Array.from({ length: count }, (_, k) => this.pointAt((this.length * k) / (count - 1)));
   }
 
+  /** Returns a function that puts it back to how it hangs now. */
+  save() {
+    const { route, path, wasHeld, age, before, chain } = this;
+    const wobble = this.wobble && { ...this.wobble };
+    const { length } = chain;
+    const nodes = chain.nodes.map((node) => ({ ...node }));
+    const ties = this.ties.map((tie) => tie && { ...tie });
+    const met = new Map(Array.from(this.met, ([piece, known]) => [piece, new Map(Array.from(known, ([key, how]) => [key, { ...how }]))]));
+    return () => {
+      Object.assign(this, { route, path, wobble, wasHeld, age, before, ties, met, gone: false, shown: null });
+      chain.setLength(length);
+      chain.nodes.forEach((node, i) => Object.assign(node, nodes[i]));
+    };
+  }
+
   /** Tied at both ends. */
   get span() {
     return Boolean(this.ties[0] && this.ties[1]);
@@ -151,6 +166,7 @@ export class Cord {
 export class Cords {
   list = [];
   #physics;
+  #scene;
   #getStrokes;
   #getMovers;
   #getMotor;
@@ -167,8 +183,9 @@ export class Cords {
    * @param solids the ground of the level: [{ points }]
    * @param glue the Glue that lines can be tied to
    */
-  constructor({ physics, getStrokes, getMovers = () => [], getMotor = () => null, getWeather = () => null, solids = [], glue = null }) {
+  constructor({ physics, scene = null, getStrokes, getMovers = () => [], getMotor = () => null, getWeather = () => null, solids = [], glue = null }) {
     this.#physics = physics;
+    this.#scene = scene;
     this.#getStrokes = getStrokes;
     this.#getMovers = getMovers;
     this.#getMotor = getMotor;
@@ -239,6 +256,19 @@ export class Cords {
     cord.gone = true;
     cord.art.dispose();
     this.list = this.list.filter((c) => c !== cord);
+  }
+
+  /** Remember every line. Returns a function that puts them back, tied to what they were tied to. */
+  save() {
+    const saved = this.list.map((cord) => ({ cord, putBack: cord.save() }));
+    return () => {
+      for (const cord of this.list) if (!saved.some((s) => s.cord === cord)) this.remove(cord);
+      this.list = saved.map(({ cord, putBack }) => {
+        putBack();
+        this.#scene.add(cord.art.group);
+        return cord;
+      });
+    };
   }
 
   /**

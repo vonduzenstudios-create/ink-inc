@@ -55,12 +55,17 @@ export class Game {
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
+      onUndo: () => this.undo(),
       onRestart: () => this.restart(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (!e.repeat) this.undo();
+      }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR') this.restart();
       if (e.code === 'Enter' && this.report.isOpen) {
@@ -104,6 +109,7 @@ export class Game {
       },
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
+      saveWorld: () => this.#saveWorld(),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
     this.#start();
@@ -125,6 +131,37 @@ export class Game {
     this.weatherArt?.reset();
     this.visuals.reset();
     this.#start();
+  }
+
+  /** Take back the last thing that was drawn, see Drawing.undo. */
+  undo() {
+    if (this.#canUndo) this.drawing.undo();
+  }
+
+  get #canUndo() {
+    return !this.watching && this.state === 'play' && this.drawing.canUndo;
+  }
+
+  /**
+   * Remember this moment. Returns a function that goes back to it: the drawings, the ink, the
+   * player and everything that moves. Only the clock runs on, unless it hadn't started yet.
+   */
+  #saveWorld() {
+    const { state, hasBegun, soaked } = this;
+    const [level, drawing, player, weather, recorder] = [this.level, this.drawing, this.player, this.weather, this.recorder].map((each) => each?.save());
+    return () => {
+      level();
+      const bodyNow = drawing();
+      if (state === 'play') player(bodyNow);
+      else this.player.reset(); // it was drawn while they were dead, and they have started over since
+      weather?.(new Set(this.#things.map(({ key }) => key)));
+      recorder();
+      this.soaked = soaked;
+      if (hasBegun) return;
+      this.hasBegun = false;
+      this.clock = 0;
+      this.header.showTime(0);
+    };
   }
 
   next() {
@@ -218,10 +255,12 @@ export class Game {
     if (this.watching) {
       this.watching.render(realDt);
       this.controls.update();
+      this.header.showUndo(false);
       this.visuals.render(alpha, realDt);
       return;
     }
     this.physics.render(alpha);
+    this.header.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
@@ -325,6 +364,7 @@ export class Game {
    */
   #hurt(kind, a = 0, b = 0) {
     this.state = 'hurt';
+    this.drawing.forgetUndo(); // or it would bring them back to life
     this.hurtTime = 0;
     this.hurtSeconds = DEATHS[kind].seconds;
     this.heldX = this.input.read().x;

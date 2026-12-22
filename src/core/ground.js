@@ -3,7 +3,7 @@ import { toLocal } from '../ink/axle.js';
 import { signedArea } from '../ink/geometry.js';
 import { ANGLE } from '../replay/format.js';
 import {
-  areaFrom, boundsOf, boxesMeet, brushArea, holdsPoint, intersect, piecesLeft, ringsOf, seamed, sizeOf,
+  areaFrom, boundsOf, boxesMeet, brushArea, holdsPoint, intersect, piecesLeft, ringsOf, seamed, sizeOf, subtract,
 } from './clip.js';
 import { emit } from './events.js';
 import { GroundArt, looseArt, permanentArt } from './groundArt.js';
@@ -109,14 +109,10 @@ export class Ground {
 
   /** Cut a loose piece. The biggest part that is left stays the same body, and others come off it. */
   #cut(loose, erased) {
-    const { world } = this.#physics;
     const { mover, color, falls } = loose;
     const { body } = mover;
     const pieces = piecesLeft(loose.piece, erased).filter((piece) => sizeOf(piece) > CRUMB).sort((a, b) => sizeOf(b) - sizeOf(a));
-    const colliders = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
-    for (const collider of colliders) world.removeCollider(collider, true);
-    disposeOf(mover.art);
-    mover.art.removeFromParent();
+    this.#undress(mover);
     if (!pieces.length) {
       // It keeps its place in the list of movers, which replays go by.
       Object.assign(mover, { gone: true, outline: [] });
@@ -134,6 +130,20 @@ export class Ground {
       other.setAngvel(spin, true);
     }
     this.#shape(loose, biggest);
+  }
+
+  /** Take the shape and the artwork off a loose piece. */
+  #undress({ body, art }) {
+    const colliders = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
+    for (const collider of colliders) this.#physics.world.removeCollider(collider, true);
+    disposeOf(art);
+    art.removeFromParent();
+  }
+
+  #removeLoose({ body, art }) {
+    this.#physics.physics.remove(body);
+    art.removeFromParent();
+    disposeOf(art);
   }
 
   /** Make a piece that came loose fall. */
@@ -196,11 +206,7 @@ export class Ground {
   reset() {
     const changed = this.#terrain.reset();
     if (!changed.length) return; // without a hole there are no loose pieces
-    for (const { mover } of this.#loose) {
-      this.#physics.physics.remove(mover.body);
-      mover.art.removeFromParent();
-      disposeOf(mover.art);
-    }
+    for (const { mover } of this.#loose) this.#removeLoose(mover);
     if (this.#loose.length) this.#movers.splice(-this.#loose.length);
     this.#loose = [];
     for (const part of changed) {
@@ -212,6 +218,51 @@ export class Ground {
     }
     this.#clearStale();
     this.#changed(boundsOf(changed.flatMap(({ whole }) => whole)));
+  }
+
+  /** Remember what is left, and where the loose pieces are. Returns a function that puts it back. */
+  save() {
+    const { physics } = this.#physics;
+    const parts = this.#terrain.parts.map(({ pieces }) => pieces);
+    const pieces = this.#loose.map((loose) => ({
+      loose, piece: loose.piece, falls: loose.falls, gone: Boolean(loose.mover.gone), putBack: physics.save(loose.mover.body),
+    }));
+    return () => this.#restore(parts, pieces);
+  }
+
+  #restore(parts, pieces) {
+    const extra = this.#loose.splice(pieces.length); // new ones always come last
+    if (extra.length) this.#movers.splice(-extra.length);
+    for (const { mover } of extra) this.#removeLoose(mover);
+    let hasChanged = extra.length > 0;
+    for (const { loose, piece, falls, gone, putBack } of pieces) {
+      const { mover } = loose;
+      if (loose.piece !== piece) {
+        hasChanged = true;
+        this.#undress(mover);
+        Object.assign(mover, { gone });
+        mover.body.setEnabled(!gone);
+        this.#shape(loose, piece);
+      }
+      loose.falls = falls;
+      putBack();
+    }
+    this.#terrain.parts.forEach((part, i) => {
+      if (part.pieces === parts[i]) return;
+      part.pieces = parts[i];
+      const built = this.#built.get(part);
+      this.#stale.push(...built.colliders);
+      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
+      built.art.reset();
+      built.glue?.reset();
+      const gone = subtract(part.whole, part.pieces.flat());
+      if (gone.length) {
+        built.art.cut(part.pieces, gone);
+        built.glue?.cut(part.pieces);
+      }
+      hasChanged = true;
+    });
+    if (hasChanged) this.#changed(boundsOf(this.#terrain.parts.flatMap(({ whole }) => whole)));
   }
 
   dispose() {

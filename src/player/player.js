@@ -52,6 +52,18 @@ export class Player {
     this.stepOffset = 0;
   }
 
+  /** Returns a function that puts the player back to where they are and what they do now, see Motor.save. */
+  save() {
+    const putBack = this.motor.save();
+    const { stepOffset } = this;
+    return (bodyNow) => {
+      putBack(bodyNow);
+      const { x, y } = this.body.translation();
+      this.previous = { x, y };
+      this.stepOffset = stepOffset;
+    };
+  }
+
   /** Die in one of the ways in src/deaths. What it leaves behind stays on the page after they are back. */
   die(kind, a = 0, b = 0) {
     const { x, y } = this.motor.body.translation();

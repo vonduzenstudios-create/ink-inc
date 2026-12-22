@@ -83,6 +83,33 @@ export class Weather {
     this.paint?.reset();
   }
 
+  /**
+   * Remember all water and wind. Returns a function that puts it back, which has to be told the
+   * keys of all objects that are there by then.
+   */
+  save() {
+    const pools = [...this.pools, ...(this.air ? [this.air] : []), ...(this.paint ? [this.paint] : [])].map((each) => each.save());
+    const afloat = [...this.#afloat];
+    const shapes = Array.from(this.#shapes, ([key, { silhouette, bent, object, laden, last }]) => {
+      return { key, state: { silhouette, bent, object, laden, last }, area: silhouette.water, putBack: silhouette.save() };
+    });
+    return (keys) => {
+      for (const putBack of pools) putBack();
+      this.#afloat = new Set(afloat);
+      this.splashes = [];
+      this.#shapes = new Map();
+      for (const { key, state, area, putBack } of shapes) {
+        // A drawing that was built again gets its water back from the pool.
+        if (!keys.has(key)) {
+          this.#give(state.object.pose, area);
+          continue;
+        }
+        putBack();
+        this.#shapes.set(key, { ...state, sides: undefined, laden: true });
+      }
+    };
+  }
+
   /** Let drops of water flow. Call it after the physics step, with objects where they are now. */
   flow(dt, objects) {
     const { paint } = this;

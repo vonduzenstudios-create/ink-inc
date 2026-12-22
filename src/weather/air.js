@@ -53,6 +53,20 @@ export class Air {
     this.solidV = this.#mask(cols, rows + 1, 0.5, 0, solids, this.pools);
   }
 
+  /** Returns a function that lets the wind blow like it does now. */
+  save() {
+    const { clock } = this;
+    const [u, v, pressure] = [this.u, this.v, this.pressure].map((list) => list.slice());
+    return () => {
+      this.clock = clock;
+      this.u.set(u);
+      this.v.set(v);
+      this.pressure.set(pressure);
+      this.openU.set(this.solidU);
+      this.openV.set(this.solidV);
+    };
+  }
+
   /** Start with the wind already blowing. */
   reset() {
     this.clock = 0;

@@ -65,6 +65,31 @@ export class Recorder {
     this.#run = null;
   }
 
+  /**
+   * Returns a function that forgets everything since now, for when it is undone. The run then goes
+   * on as if it had never happened, so what was undone costs no ink. Only `ticks` still counts it.
+   */
+  save() {
+    const run = this.#run;
+    if (!run) return () => {};
+    const { frames } = run;
+    const counts = ['movers', 'bodies', 'lines', 'pours', 'paints', 'water', 'cords', 'events'].map((name) => [name, run[name].length]);
+    const maps = ['live', 'liveCords', 'livePaints', 'unborn'].map((name) => [name, [...this[name]]]);
+    const { full, drops } = this;
+    const left = { ...this.left };
+    return () => {
+      if (this.#run !== run) return;
+      run.frames = frames;
+      for (const [name, count] of counts) run[name].length = count;
+      for (const [name, entries] of maps) this[name] = new Map(entries);
+      for (const tracks of [run.player, ...run.movers]) cut(Object.values(tracks), frames);
+      for (const { body } of this.live.values()) cut([body.x, body.y, body.angle, ...Object.values(body.bends).flat()], frames - body.from);
+      for (const cord of this.liveCords.values()) cut([...cord.x, ...cord.y], Math.ceil((frames - cord.from) / CORD_STEP));
+      // Look at all the water again.
+      Object.assign(this, { full, drops, left, quiet: 0, flowed: true, lookedAt: -WATER_STEP });
+    };
+  }
+
   /** The player has reached the exit, after this many steps on the level's clock. */
   markExit(share, clock) {
     if (!this.#run) return;
@@ -287,6 +312,10 @@ export class Recorder {
     this.left[id] -= spent / 1000;
     return spent;
   }
+}
+
+function cut(tracks, length) {
+  for (const track of tracks) track.length = length;
 }
 
 const emptyTracks = (names) => Object.fromEntries(names.map((name) => [name, []]));

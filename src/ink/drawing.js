@@ -67,6 +67,9 @@ export class Drawing {
   #pouring = null; // the closed shape being filled
   #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
   #sinceWeighed = 0; // real seconds
+  #saveWorld;
+  #before = null; // how everything was when the pen was put down: { left, sketches, putBack }
+  #undo = null; // puts everything back to before the last thing that was drawn, or null
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
@@ -80,16 +83,20 @@ export class Drawing {
    *   release()       the button is let go. Emits 'paint' if something was brushed on (see events.js)
    * and if it needs them reset(), dispose(), fixedUpdate(dt), render(alpha, realDt), and
    * `slow: false` if time should run on while it is used. It takes its ink from the reserves.
+   * save() returns a function that puts back what the tool had on the page.
+   * @param saveWorld remembers the whole world for undo(), this drawing included. Returns a
+   * function that puts it back
    */
   constructor({
     physics, view, loop, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
-    getMotor, getWeather, getMovers, solids, tools = {},
+    getMotor, getWeather, getMovers, solids, tools = {}, saveWorld = () => this.save(),
   }) {
     this.#physics = physics;
     this.#view = view;
     this.#loop = loop;
     this.#getPlayerCollider = getPlayerCollider;
     this.#stepPlayerOver = stepPlayerOver;
+    this.#saveWorld = saveWorld;
     this.#pens = Object.fromEntries(Object.entries(BRUSHES).map(([id, { width }]) => [id, new Pen(physics, width)]));
     this.killY = killY;
     this.onSelect = onSelect;
@@ -111,7 +118,7 @@ export class Drawing {
       ]),
     );
     this.#selected = this.#ink.id;
-    this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
+    this.hud = new InkHud(this.reserves, brushes);
     this.joinRing = this.#makeJoinRing();
     this.liftLabel = makeLabel('ink-lift');
     this.stackLabel = makeLabel('ink-stack');
@@ -166,8 +173,197 @@ export class Drawing {
     for (const sketch of this.sketches) sketch.ink = this.#ink;
   }
 
+  /** True if there is something to undo. */
+  get canUndo() {
+    this.#noteStep();
+    return Boolean(this.#undo) && !this.drawing;
+  }
+
+  /**
+   * Take back the last thing that was drawn, whatever it was drawn with. For ink that puts the whole
+   * world back to the moment before. Giving back only the ink would make bridges free, once crossed.
+   * Pencil sketches are free anyway, so those just go. Returns false if there is nothing to undo.
+   */
+  undo() {
+    if (!this.canUndo) return false;
+    const putBack = this.#undo;
+    this.forgetUndo();
+    putBack();
+    return true;
+  }
+
+  /** From now on, nothing that was drawn before can be undone. */
+  forgetUndo() {
+    this.#before = this.#undo = null;
+  }
+
+  /** The pen is about to be used. */
+  #startStep() {
+    this.#noteStep();
+    this.#before = { left: { ...this.reserves.left }, sketches: this.#saveSketches(), putBack: this.#saveWorld() };
+  }
+
+  /** Once the pen is up, see whether it did anything that can be undone. */
+  #noteStep() {
+    if (!this.#before || this.drawing) return;
+    const { left, sketches, putBack } = this.#before;
+    this.#before = null;
+    const hasSpent = Object.keys(left).some((id) => Math.abs(left[id] - this.reserves.left[id]) > 1e-6);
+    const isSame = ({ sketch, raw }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length;
+    if (hasSpent) this.#undo = putBack;
+    else if (sketches.length !== this.sketches.length || !sketches.every(isSame)) this.#undo = () => this.#restoreSketches(sketches);
+  }
+
+  #saveSketches() {
+    return this.sketches.map((sketch) => ({ sketch, raw: sketch.raw, shape: sketch.shape }));
+  }
+
+  #restoreSketches(saved) {
+    const now = this.sketches;
+    for (const sketch of now) if (!saved.some((s) => s.sketch === sketch)) sketch.dispose();
+    this.sketches = saved.map(({ sketch, raw, shape }) => {
+      if (!now.includes(sketch) || sketch.raw !== raw) sketch.restore(this.#view.scene, raw, shape);
+      sketch.ink = this.#ink;
+      return sketch;
+    });
+  }
+
+  /**
+   * Remember everything that was drawn, how it moves, and the ink that is left. Returns a function
+   * that puts it back. That gives a function that tells, for a body from back then, which one it is now.
+   */
+  save() {
+    const saved = {
+      left: { ...this.reserves.left },
+      sketches: this.#saveSketches(),
+      strokes: this.strokes.map((stroke) => this.#saveStroke(stroke)),
+      axles: this.axles.map((axle) => ({
+        axle, at: toWorld(axle.frame.body, axle.anchor), wheelAt: toWorld(axle.wheel.body, axle.wheelAnchor),
+      })),
+      waiting: this.#waiting.map((lines) => lines.map((line) => ({ line, held: [...line.held] }))),
+      tools: Object.values(this.#tools).map((tool) => tool.save?.()),
+      cords: this.cords.save(),
+    };
+    return () => this.#restore(saved);
+  }
+
+  #saveStroke(stroke) {
+    const { body, bend, parts, welds, glue } = stroke;
+    return {
+      stroke,
+      putBack: this.#physics.save(body),
+      pose: { ...body.translation(), angle: body.rotation() },
+      motion: { velocity: { ...body.linvel() }, spin: body.angvel(), origin: { ...body.worldCom() }, mass: 1 },
+      bent: bend?.save(),
+      parts: parts.map((part) => ({ part, state: { ...part }, fill: part.fill?.save(), poured: part.fill?.poured })),
+      welds: [...welds],
+      glue: [...(glue ?? [])],
+    };
+  }
+
+  #restore({ left, sketches, strokes, axles, waiting, tools, cords }) {
+    for (const putBack of tools) putBack?.();
+    const stays = this.#unchanged(strokes, axles);
+    // Art that is still needed is used again, because it knows how dry its ink is.
+    const needed = new Set([...strokes.flatMap(({ parts }) => parts.map(({ state }) => state.art)), ...waiting.flat().map(({ line }) => line.art)]);
+    const putAway = ({ art }) => (needed.has(art) ? art.group.removeFromParent() : art.dispose());
+    for (const line of this.#waiting.flat()) putAway(line);
+    for (const stroke of this.strokes.filter((s) => !stays.has(s))) {
+      this.#forget(stroke);
+      stroke.parts.forEach(putAway);
+    }
+
+    const now = new Map(strokes.map((saved) => [saved.stroke, stays.has(saved.stroke) ? this.#putBack(saved) : this.#rebuild(saved)]));
+    this.strokes = [...now.values()];
+    for (const { axle, at, wheelAt } of axles) {
+      if (!this.axles.includes(axle)) this.#attach(now.get(axle.frame), now.get(axle.wheel), at, wheelAt);
+    }
+    this.#waiting = waiting.map((lines) => lines.map(({ line, held }) => this.#hangUp(line, held, now)));
+    cords();
+    this.#restoreSketches(sketches);
+    Object.assign(this.reserves.left, left);
+    const bodies = new Map(Array.from(now, ([was, is]) => [was.body.handle, is.body]));
+    return (body) => bodies.get(body.handle) ?? body;
+  }
+
+  /** The drawings that are still made of the same parts and turn on the same axles. The others have to be built again. */
+  #unchanged(strokes, axles) {
+    const wereOn = axles.map(({ axle }) => axle);
+    const on = (list, stroke) => list.filter(({ frame, wheel }) => frame === stroke || wheel === stroke);
+    const stays = new Set(strokes.map(({ stroke }) => stroke).filter((stroke) => {
+      const [was, is] = [on(wereOn, stroke), on(this.axles, stroke)];
+      return this.strokes.includes(stroke) && was.length === is.length && was.every((axle) => is.includes(axle));
+    }));
+    // Building one again takes it off its axles, so whatever it was pinned to has to be built again too.
+    for (let count = -1; count !== stays.size;) {
+      count = stays.size;
+      for (const { frame, wheel } of wereOn) if (!stays.has(frame) || !stays.has(wheel)) [frame, wheel].forEach((stroke) => stays.delete(stroke));
+    }
+    return stays;
+  }
+
+  /** Move a drawing back to where it was, with the ink that it had inside. */
+  #putBack({ stroke, putBack, bent, parts, glue }) {
+    putBack();
+    if (parts.some(({ part, poured }) => part.fill && part.fill.poured !== poured)) {
+      this.#restoreFills(parts);
+      updateMass(stroke);
+    }
+    stroke.bend?.restore(bent);
+    stroke.flexing = stroke.wasFlexing = true; // so that it is drawn again
+    const had = stroke.glue ?? new Set();
+    if (had.size !== glue.length || !glue.every((patch) => had.has(patch))) {
+      this.glue.stick(stroke, glue);
+      putBack();
+    }
+    return stroke;
+  }
+
+  /** Build a drawing again that was joined to something, that broke, or that is gone. */
+  #rebuild({ pose, motion, bent, parts, welds, glue }) {
+    for (const { part, state } of parts) Object.assign(part, state);
+    this.#restoreFills(parts);
+    for (const { part } of parts) movePart(part, (p) => moveBy(pose, p));
+    const stroke = this.#build({ parts: parts.map(({ part }) => part), welds: [...welds] });
+    stroke.bend?.restore(bent);
+    stroke.flexing = stroke.wasFlexing = true;
+    setMotion(stroke, [motion]);
+    if (glue.length) this.glue.stick(stroke, glue);
+    return stroke;
+  }
+
+  #restoreFills(parts) {
+    for (const { part, fill } of parts) {
+      if (!fill) continue;
+      fill();
+      part.art.showFill(part.fill);
+    }
+  }
+
+  /** Put a finished line back that hung in the air because the player was in its way. */
+  #hangUp(line, held, now) {
+    const { art, shape, points } = line;
+    art.clearHubs();
+    art.group.position.set(0, 0, 2);
+    art.group.rotation.z = 0;
+    line.continues &&= now.get(line.continues) ?? line.continues;
+    line.start &&= now.get(line.start) ?? line.start;
+    art.setShape(line.continues ? { points, closed: false } : shape);
+    this.#view.scene.add(art.group);
+    // Several lines can share this list.
+    line.held.clear();
+    for (const [stroke, motion] of held) {
+      const is = now.get(stroke);
+      if (!is) continue;
+      line.held.set(is, motion);
+      is.body.setBodyType(this.#physics.RAPIER.RigidBodyType.Fixed, true);
+    }
+    return line;
+  }
+
   /** Clear the page and refill every reserve. */
   reset() {
+    this.forgetUndo();
     this.#dropHeld(this.#line ?? this.#inking);
     this.#line?.art?.dispose();
     this.#line?.sketch?.dispose();
@@ -267,7 +463,7 @@ export class Drawing {
     }
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
-    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing, sketched: this.#sketched });
+    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, sketched: this.#sketched, pen: this.drawing ? this.#cursor ?? this.#hover ?? { x: -1, y: -1 } : null });
   }
 
   #listen(canvas) {
@@ -276,11 +472,15 @@ export class Drawing {
     on(canvas, 'pointerdown', (e) => {
       if (!this.enabled) return;
       this.#hover = { x: e.clientX, y: e.clientY };
-      if (e.button === 2 && !this.drawing) this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
+      if (e.button === 2 && !this.drawing) {
+        this.#startStep();
+        this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
+      }
       if (e.button !== 0 || !e.isPrimary || this.drawing) return;
       canvas.setPointerCapture(e.pointerId);
       this.#cursor = { x: e.clientX, y: e.clientY };
       const at = this.#view.screenToWorld(e.clientX, e.clientY);
+      this.#startStep();
       if (this.#tool) this.#use(at);
       else if (!this.#press(at)) this.#begin(at);
     });
@@ -303,6 +503,7 @@ export class Drawing {
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     on(window, 'blur', () => this.#finish());
     on(window, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
       const id = [...Object.keys(this.reserves.capacity), 'pencil'][Number(e.key) - 1];
       if (id) this.select(id);
       if (e.code === 'KeyQ') this.#stepBrush(-1);
@@ -653,6 +854,7 @@ export class Drawing {
       this.hud.refuseInkAll();
       return;
     }
+    this.#startStep();
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     this.#beginInking(this.sketches, { all: true });
   }

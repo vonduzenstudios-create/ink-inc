@@ -224,6 +224,18 @@ export class Pool {
     this.before.set(this.surface);
   }
 
+  /** Returns a function that puts the water back to how it is now. The ground must have the same shape then. */
+  save() {
+    const { clock } = this;
+    const lists = ['depth', 'filled', 'surface', 'before', 'calm', 'flow'].map((name) => [name, this[name].slice()]);
+    return () => {
+      this.clock = clock;
+      for (const [name, list] of lists) if (list.length === this[name].length) this[name].set(list);
+      this.taken.fill(0);
+      this.#measure();
+    };
+  }
+
   /** The cells that have water from the start. */
   #seeds() {
     const seeds = [];
