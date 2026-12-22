@@ -219,7 +219,7 @@ export class Game {
     exit?.update(realDt, this.player.position);
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
-    if (!this.drawing.drawing) this.view.follow(this.player.position, this.level.bounds, realDt);
+    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing });
   }
 
   /** Part of the ground was erased, or all of it is back. */

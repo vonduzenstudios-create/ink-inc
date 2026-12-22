@@ -77,6 +77,7 @@ export class Visuals {
     this.knocks.update(dt);
     this.splats.update(dt);
     this.page.update(realDt);
+    this.cursor.update();
     this.sketch.update(realDt);
     this.doodles.update(dt, this.#getPlayer().position);
   }
