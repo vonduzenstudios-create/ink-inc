@@ -18,7 +18,7 @@ export const rainyDay = {
   exit: { x: FAR + 6, y: BANK },
   ink: { black: 30 },
   brushes: ['pen'],
-  time: 90,
+  time: 135,
   bounds: { left: -2, right: FAR + 11, bottom: -6.5, top: 11 },
   rain: 0.8,
   // It reaches over the banks on both sides, so that waves can run up them and drain back.

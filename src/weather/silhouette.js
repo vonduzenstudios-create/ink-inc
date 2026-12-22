@@ -172,19 +172,6 @@ export class Silhouette {
     return spilled;
   }
 
-  /** Returns a function that tilts it like it is now, with the same water in it. */
-  save() {
-    const { angle } = this;
-    const waters = this.hollows.map(({ water }) => water);
-    return () => {
-      if (Number.isNaN(angle)) return;
-      this.hollows = [];
-      this.angle = NaN;
-      this.tilt(angle);
-      this.hollows.forEach((hollow, i) => (hollow.water = waters[i] ?? 0));
-    };
-  }
-
   /** Whether each side of a facet lies open to the outside: [front, back]. */
   sidesOf({ front, back }) {
     const open = (cell) => cell < 0 || (this.kind[cell] === OPEN && this.hollowOf[cell] < 0);

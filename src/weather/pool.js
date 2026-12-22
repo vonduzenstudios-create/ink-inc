@@ -9,7 +9,7 @@ const FASTEST = 6; // metres per second
 const SMOOTHING = 0.03; // evens out ripples too short to draw
 const SEEP = 0.25; // share of the width that water still gets through beside something in the way
 const STEEPEST = 0.35; // slope of a wave that floating things still feel; steeper ones break
-const FILM = 0.02; // metres; a thinner layer of water counts as dry
+export const FILM = 0.02; // metres; a thinner layer of water counts as dry
 const UNDER = 0.1; // metres into the ground that still count as in the pool, because things sink in a little
 const LEAST = 0.08; // metres; water doesn't get into lower spaces
 const GIVE = 0.008; // how much water a space takes that is already full, for each metre of its height
@@ -224,18 +224,6 @@ export class Pool {
     this.before.set(this.surface);
   }
 
-  /** Returns a function that puts the water back to how it is now. The ground must have the same shape then. */
-  save() {
-    const { clock } = this;
-    const lists = ['depth', 'filled', 'surface', 'before', 'calm', 'flow'].map((name) => [name, this[name].slice()]);
-    return () => {
-      this.clock = clock;
-      for (const [name, list] of lists) if (list.length === this[name].length) this[name].set(list);
-      this.taken.fill(0);
-      this.#measure();
-    };
-  }
-
   /** The cells that have water from the start. */
   #seeds() {
     const seeds = [];
@@ -252,6 +240,15 @@ export class Pool {
     const spans = this.samples[Math.floor((x - this.x) / this.detail)];
     const space = y === Infinity ? spans?.at(-1) : this.spaceAt(x, y);
     return space ? this.surfaceIn(space.cell, x, alpha) : -Infinity;
+  }
+
+  /**
+   * How deep the water is at x, in the space at y. Ask this before surfaceAt to know if there is any:
+   * the surface of a dry place is its ground, which bends up to the top of a wall beside it.
+   */
+  depthAt(x, y) {
+    const space = this.spaceAt(x, y);
+    return space ? this.depth[space.cell] : 0;
   }
 
   /** The same for a cell, as seen from x. */

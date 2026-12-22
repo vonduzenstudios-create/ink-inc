@@ -8,6 +8,7 @@ import { decode, encode } from '../src/replay/format.js';
 import { Timeline } from '../src/replay/timeline.js';
 import { WaterTrack } from '../src/replay/waterTrack.js';
 import { levels } from '../src/levels/index.js';
+import { playground } from '../src/levels/playground.js';
 import { DROP, DROP_AREA } from '../src/weather/paint.js';
 import { WATER_DENSITY } from '../src/weather/pool.js';
 import { drawnThing } from '../src/weather/things.js';
@@ -119,6 +120,40 @@ test('water that runs into a pool becomes part of it', () => {
   run(2);
   assert.equal(paint.count, 0);
   assert.ok(Math.abs(weather.pools[0].volume - before - area) < 1e-6);
+});
+
+test('water painted in a dry pit stays there, also in a level that has a pond', () => {
+  const ground = [[-40, -9], [30, -9], [30, 3], [6, 3], [6, 0], [4, 0], [4, 7], [3, 7], [3, 0], [0, 0], [0, 3], [-20, 3], [-24, -3], [-36, -3], [-40, 3]];
+  const { paint, pour, run, weather } = page(ground, [{ x: -40, y: 0, w: 17 }]);
+  const { volume } = weather.pools[0];
+  pour(0.2, 0.2, 2.7, 4.5);
+  const { count } = paint;
+  run(4);
+  assert.equal(paint.count, count);
+  assert.ok(Math.abs(weather.pools[0].volume - volume) < 1e-6, 'the pond gets none of it');
+  assert.equal(weather.poolAt(1.5, -0.05), undefined, 'the bed of the pit is dry');
+});
+
+test('dry land is dry in every level, also beside walls and on slopes', () => {
+  for (const level of [playground, ...levels]) {
+    const weather = new Weather(level, 20);
+    const ponds = [level.water ?? []].flat();
+    for (let x = level.bounds.left; x < level.bounds.right; x += 0.1) {
+      if (ponds.some((pond) => x > pond.x - 0.2 && x < pond.x + pond.w + 0.2)) continue;
+      for (let y = level.bounds.bottom; y < 12; y += 0.1) assert.ok(!weather.isUnderWater({ x, y }), `${level.name} is wet at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+    }
+  }
+});
+
+test('a little water that falls far slumps instead of bursting', () => {
+  const { paint, pour, run } = page(PIT);
+  pour(2.5, 3.5, 1, 1);
+  let up = 0;
+  run(3, () => {
+    for (let i = 0; i < paint.count; i++) up = Math.max(up, paint.vy[i]);
+  });
+  assert.ok(up < 5, `it shoots up at ${up.toFixed(1)} m/s`);
+  assert.ok(!paint.isMoving, 'it is at rest after three seconds');
 });
 
 test('calm water wakes up when the ground is erased', () => {

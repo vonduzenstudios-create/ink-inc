@@ -17,11 +17,11 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 Pick a pen with the number keys and a brush with Q and E. F inks all sketches. The pens at the top left only show what is picked: the pen draws right through them, and they fade while it does.
 
-## Undo
+## Plan mode
 
-Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last thing that was drawn, with any pen. It is one step only. The whole page goes back to the moment before: the ink, the drawings, the player and everything that moved. Giving back only the ink would let players cross a bridge and then get it for free. Only the clock runs on. What is undone isn't in the replay either. Undoing a pencil sketch leaves the rest of the page alone. There is no undo after dying or reaching the exit.
+The pencil only makes plans, so time stands still for as long as it is in hand. Pick a pen to go on, press the pencil's key again to go back to the last one, or press F to ink every sketch. The clock keeps running, as it does while time slows down for drawing.
 
-Whatever can change on the page has a `save()`, which returns a function that puts it back, and `Game` calls them all when the pen goes down. Anything new that moves or changes needs one too.
+Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the last one that was erased. It is one step only, and only works in plan mode. Ink can't be undone.
 
 ## Pens
 
@@ -65,7 +65,7 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 ## Scores
 
-A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock starts with the first move or ink, and runs on game time, so it nearly stands still while the player draws. Pencil sketches made before that are free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
+A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
 ## Code layout
 

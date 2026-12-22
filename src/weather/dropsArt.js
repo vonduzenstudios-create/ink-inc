@@ -29,7 +29,7 @@ export class DropsArt {
 
   /** Something hit the water here. */
   splash({ x, y, speed, size }) {
-    const count = Math.min(26, Math.round(3 + size * speed * 2.2));
+    const count = Math.min(26, Math.round(Math.min(3, size * 8) + size * speed * 2.2));
     for (let i = 0; i < count; i++) {
       const side = i % 2 ? 1 : -1;
       const up = speed * (0.45 + 0.75 * Math.random());

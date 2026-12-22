@@ -107,11 +107,12 @@ export class InkHud {
   }
 
   /**
+   * @param planning whether time stands still, which it tells for as long as that lasts
    * @param sketched what inking every sketch would cost: { cost, enough }, or null without sketches
    * @param pen where on the screen the pen is drawing, or null
    */
-  update({ selected, brush, sketched, pen }) {
-    this.#explain(selected, brush);
+  update({ selected, planning, brush, sketched, pen }) {
+    this.#explain(selected, brush, planning);
     this.root.classList.toggle('faded', Boolean(pen) && this.#isNear(pen));
     this.inkAll.hidden = !sketched;
     if (sketched) {
@@ -119,7 +120,7 @@ export class InkHud {
       if (this.inkAllCost.textContent !== text) this.inkAllCost.textContent = text;
       this.inkAll.classList.toggle('short', !sketched.enough);
     }
-    this.veil.classList.toggle('on', Boolean(pen));
+    this.veil.classList.toggle('on', planning || Boolean(pen));
     for (const { id, el } of this.brushes) el.classList.toggle('selected', id === brush);
     for (const { id, el, level, label } of this.bottles) {
       el.classList.toggle('selected', id === selected);
@@ -133,7 +134,7 @@ export class InkHud {
   }
 
   /** Tell for a moment what was just picked. */
-  #explain(selected, brush) {
+  #explain(selected, brush, planning) {
     const now = performance.now() / 1000;
     const picked = `${selected} ${brush}`;
     if (this.#told !== null && this.#told !== picked) {
@@ -141,7 +142,7 @@ export class InkHud {
       this.#tellUntil = now + EXPLAINED;
     }
     this.#told = picked;
-    this.name.classList.toggle('on', now < this.#tellUntil);
+    this.name.classList.toggle('on', planning || now < this.#tellUntil);
   }
 
   #isNear({ x, y }) {

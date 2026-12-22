@@ -42,24 +42,6 @@ export function createPhysics({ gravity = -20 } = {}) {
       if (t) t.prev = t.next = readPose(body);
     },
 
-    /** Remember where a body is and how it moves. Returns a function that puts it back like that. */
-    save(body) {
-      const pose = { ...body.translation(), angle: body.rotation() };
-      const type = body.bodyType();
-      const velocity = { ...body.linvel() };
-      const spin = body.angvel();
-      return () => {
-        if (body.bodyType() !== type) body.setBodyType(type, true);
-        const { x, y } = body.translation();
-        const hasMoved = Math.abs(x - pose.x) + Math.abs(y - pose.y) + Math.abs(body.rotation() - pose.angle) > 1e-5;
-        // What lies still is best left alone.
-        if (!hasMoved && body.isSleeping()) return;
-        if (hasMoved) this.place(body, pose);
-        body.setLinvel(velocity, true);
-        body.setAngvel(spin, true);
-      };
-    },
-
     step(dt) {
       world.timestep = dt;
       world.step();

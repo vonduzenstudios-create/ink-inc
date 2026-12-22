@@ -9,6 +9,7 @@ import { playground } from './levels/playground.js';
 await loadPhysics();
 const view = new View();
 const loop = new Loop({
+  beginFrame: (realDt) => game.beginFrame(realDt),
   fixedUpdate: (dt) => game.fixedUpdate(dt),
   render(alpha, realDt) {
     game.render(alpha, realDt);

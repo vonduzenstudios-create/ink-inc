@@ -33,13 +33,6 @@ export class Fill {
     return this.share < 1 && (!this.ink || this.ink.id === ink.id);
   }
 
-  /** Returns a function that puts it back to how it is now. */
-  save() {
-    const { rim, space } = this;
-    const now = { ...this, rim: { ...rim }, space: { ...space } };
-    return () => Object.assign(this, now);
-  }
-
   /** Move along with the outline. `to` maps an old place to the new one. */
   move(to) {
     this.rim.centre = to(this.rim.centre);

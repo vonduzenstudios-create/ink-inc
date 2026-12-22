@@ -83,14 +83,6 @@ class Whiteout {
     for (const art of this.#patches) art.dry(realDt);
   }
 
-  /** Returns a function that takes away the fluid that was brushed on since. The ground puts itself back. */
-  save() {
-    const count = this.#patches.length;
-    return () => {
-      for (const art of this.#patches.splice(count)) art.dispose();
-    };
-  }
-
   reset() {
     this.#stroke?.art.dispose();
     this.#stroke = null;

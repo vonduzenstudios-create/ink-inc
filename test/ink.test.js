@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
-import { axlePoint, pin, wheelRadius } from '../src/ink/axle.js';
+import { axlePoint, movePin, pin, toWorld, wheelRadius } from '../src/ink/axle.js';
 import { unfold } from '../src/ink/geometry.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
 import { partMass, split, weldsBetween } from '../src/ink/parts.js';
@@ -389,15 +389,15 @@ async function rollCar(rx, ry, offCentre = 0) {
   const path = [{ x: a.x, y: a.y + offCentre }, { x: b.x, y: b.y + offCentre }];
   const shape = shapeStroke(path);
   const at = wheels.map((w) => axlePoint(shape.points, w));
-  const frame = createStroke(physics, shape, ink, wheels.map((w) => w.body)).body;
-  wheels.forEach((w, i) => pin(physics, frame, w.body, at[i]));
-  const start = frame.translation().x;
+  const frame = createStroke(physics, shape, ink, wheels.map((w) => w.body));
+  wheels.forEach((w, i) => pin(physics, frame, w, at[i]));
+  const start = frame.body.translation().x;
   run(physics, 4);
   const gap = Math.hypot(
     wheels[0].body.translation().x - wheels[1].body.translation().x,
     wheels[0].body.translation().y - wheels[1].body.translation().y,
   );
-  return { distance: frame.translation().x - start, gap, spin: wheels[0].body.angvel() };
+  return { distance: frame.body.translation().x - start, gap, spin: wheels[0].body.angvel() };
 }
 
 test('a car rolls downhill, and round wheels beat oval ones', async () => {
@@ -408,6 +408,52 @@ test('a car rolls downhill, and round wheels beat oval ones', async () => {
   assert.ok(round.distance > 9, `round: ${round.distance} m`);
   assert.ok(oval.distance < round.distance * 0.3, `oval: ${oval.distance} m`);
   assert.ok(lopsided.distance > 5 && lopsided.gap < 2.6, `off-centre axles hold: ${lopsided.gap}`);
+});
+
+/** Join two wheels on flat ground with a long line and let it sag. Returns how it went. */
+async function sagCar(length, kg = 0) {
+  const physics = await worldWithFloor();
+  const { RAPIER, world } = physics;
+  const wheels = [0, length].map((x) => {
+    const stroke = createStroke(physics, shapeStroke(ellipse(x, 1.2, 1.1, 1.1)));
+    return { ...stroke, wheel: { radius: wheelRadius(stroke.part.points), centre: { x: 0, y: 0 } } };
+  });
+  const [a, b] = wheels.map(({ body }) => body.translation());
+  const frame = createStroke(physics, shapeStroke([a, b]), ink, wheels.map((w) => w.body));
+  const axles = wheels.map((w, i) => pin(physics, frame, w, [a, b][i]));
+  if (kg) {
+    const load = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(length / 2, 1.8).lockRotations());
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.3).setMass(kg), load);
+  }
+  const out = { drift: 0, sag: 0, hop: 0, snapped: false, wheels };
+  for (let i = 0; i < 480; i++) {
+    physics.step(DT);
+    const { changed, snapped } = frame.bend.update(DT);
+    if (snapped) return { ...out, snapped: true };
+    if (changed) axles.forEach(movePin);
+    const points = frame.bend.pointsOf(frame.part).map((p) => toWorld(frame.body, p));
+    const hubs = wheels.map(({ body }) => body.translation());
+    [points[0], points.at(-1)].forEach((p, k) => (out.drift = Math.max(out.drift, Math.hypot(p.x - hubs[k].x, p.y - hubs[k].y))));
+    out.sag = Math.max(out.sag, hubs[0].y - Math.min(...points.map(({ y }) => y)));
+    if (i > 360) out.hop = Math.max(out.hop, hubs[0].y - 1.19, hubs[1].y - 1.19);
+    out.gap = hubs[1].x - hubs[0].x;
+  }
+  return out;
+}
+
+test('the ends of a sagging line stay on the wheels, and pull them together', async () => {
+  const loaded = await sagCar(9, 60);
+  assert.ok(loaded.sag > 0.5, `sags ${loaded.sag} m`);
+  assert.ok(loaded.drift < 0.03, `ends drift ${loaded.drift} m`);
+  assert.ok(loaded.gap < 8.95, `wheels are ${loaded.gap} m apart`);
+  assert.ok((await sagCar(9, 2000)).snapped, 'snaps under too much weight');
+});
+
+test('a car does not hop when its line sags down to the ground', async () => {
+  const { sag, drift, hop } = await sagCar(16);
+  assert.ok(sag > 0.9, `sags ${sag} m`);
+  assert.ok(drift < 0.03, `ends drift ${drift} m`);
+  assert.ok(hop < 0.04, `wheels hop ${hop} m`);
 });
 
 /** Straight back and forth between these places, as shaky as a hand. */

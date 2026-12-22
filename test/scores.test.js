@@ -94,6 +94,11 @@ test('a quick run beats one with a little less ink', async () => {
   assert.equal((await post('Ann', makeRun(3000, { frames: 240 }))).you.rank, 1);
 });
 
+test('the clock runs on while the game stands still, so it can be longer than the steps', async () => {
+  const run = { ...makeRun(3000), clock: 900 };
+  assert.equal((await post('Ann', run)).you.seconds, 15);
+});
+
 test('less ink ranks higher, and equal runs keep the order they came in', async () => {
   await post('Ann', makeRun(3000));
   await post('Bob', makeRun(2000));
@@ -148,7 +153,7 @@ test('the score comes from the replay, and broken or impossible ones are refused
     'more ink than there is': change((run) => (run.lines[0].spent = 15000)),
     'no clock': change((run) => delete run.clock),
     'a clock that is too fast': change((run) => (run.clock = 100)),
-    'a clock that is longer than the run': change((run) => (run.clock = 400)),
+    'a clock that ran for days': change((run) => (run.clock = 1e7)),
     'unknown ink': change((run) => (run.lines[0].ink = 'gold')),
     'never reaching the exit': change((run) => (run.exit = 100)),
     'starting elsewhere': change((run) => (run.player.x[0] = 2500)),

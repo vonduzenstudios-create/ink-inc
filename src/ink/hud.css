@@ -120,6 +120,7 @@
 
 /* Shows up once there are sketches. */
 .ink-hud .ink-all {
+  align-self: flex-start;
   display: flex;
   gap: 5px;
   align-items: center;

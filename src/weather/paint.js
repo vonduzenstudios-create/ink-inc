@@ -6,8 +6,6 @@ export const DROP = 0.14; // metres between neighbouring drops at rest
 export const DROP_AREA = DROP ** 2; // square metres of water that each one stands for
 export const MOST_DROPS = 1800;
 
-/** What is known of each drop. */
-const DROP_LISTS = ['x', 'y', 'vx', 'vy', 'beforeX', 'beforeY', 'tint'];
 const RADIUS = DROP / 2;
 // Closer to drawings, because ink is only a little heavier than water, and lines would float on the gap.
 const CLOSE = RADIUS * 0.5;
@@ -20,7 +18,9 @@ const CROWDED = 1 - (0.75 * DROP) / REACH; // drops nearer than three quarters o
 const COHESION = 0.05; // how much drops pull together where water is thin, which keeps a falling blob whole
 const MOST_OVER = 0.4; // how much too full counts, so that squeezed water swells back instead of bursting
 const CROWD_PUSH = 0.25;
-const THICKNESS = 0.06; // share of the difference in speed that neighbours lose in a step
+const GENTLE = 0.4; // m/s; changes of speed in one substep up to this are flow, not a hit
+const IMPACT = 0.2; // how much speed harder hits take away
+const THICKNESS = 0.12; // share of the difference in speed that neighbours lose in a step
 const GRIP = 0.015; // the same for a drop that slides along something
 const FASTEST = 15; // metres per second
 const CARRIED = 1.5; // see #weigh
@@ -105,24 +105,6 @@ export class Paint {
     this.#shells.clear();
   }
 
-  /** Returns a function that puts every drop back to where it is now. */
-  save() {
-    const { count } = this;
-    const lists = DROP_LISTS.map((name) => [name, this[name].slice(0, count)]);
-    const shells = Array.from(this.#shells, ([key, { to, pushes, felt }]) => {
-      return [key, { from: to, to, pushes: pushes.map((push) => ({ ...push })), felt: new Map(Array.from(felt, ([owner, push]) => [owner, { ...push }])) }];
-    });
-    return () => {
-      this.count = count;
-      this.hanging = [];
-      for (const [name, list] of lists) this[name].set(list);
-      // Objects that weren't there yet, or were built again, are met like new ones.
-      const now = this.#shells;
-      this.#shells = new Map(shells.filter(([key]) => now.has(key)).map(([key, state]) => [key, Object.assign(now.get(key), state)]));
-      this.#calm = 0;
-    };
-  }
-
   /** Add a drop. Returns false if there are too many already. */
   add(x, y, vx = 0, vy = 0, tint = 0.5) {
     if (this.count >= MOST_DROPS) return false;
@@ -151,7 +133,7 @@ export class Paint {
   /** Take a drop away. The last one gets its number. */
   remove(i) {
     const last = --this.count;
-    for (const name of DROP_LISTS) this[name][i] = this[name][last];
+    for (const list of [this.x, this.y, this.vx, this.vy, this.beforeX, this.beforeY, this.tint]) list[i] = list[last];
   }
 
   isInGround(x, y) {
@@ -237,8 +219,13 @@ export class Paint {
         this.#keepOut(s, h);
       }
       for (let i = 0; i < count; i++) {
-        vx[i] = (x[i] - this.#fromX[i]) / h;
-        vy[i] = (y[i] - this.#fromY[i]) / h;
+        const nx = (x[i] - this.#fromX[i]) / h;
+        const ny = (y[i] - this.#fromY[i]) / h;
+        // A hard hit takes speed away, so that water slumps instead of bursting.
+        const hit = Math.sqrt((nx - vx[i]) ** 2 + (ny - vy[i]) ** 2) - GENTLE;
+        const keep = hit > 0 ? 1 / (1 + hit * IMPACT) : 1;
+        vx[i] = nx * keep;
+        vy[i] = ny * keep;
         const square = vx[i] * vx[i] + vy[i] * vy[i];
         if (square > FASTEST * FASTEST) {
           vx[i] *= FASTEST / Math.sqrt(square);

@@ -42,7 +42,7 @@ const TICKS = 60; // of the game's clock in a second
  * What a run is worth: {ink, time, total} in points, from the share of the level's ink and of its
  * time that is left. A run may take longer than the level's time, but gets no points for time then.
  * @param used thousandths of a unit of ink
- * @param seconds on the game's clock, which nearly stands still while the player draws
+ * @param seconds on the game's clock, which runs on real time, also while the player draws or plans
  */
 export function scoreOf({ used, seconds }, level) {
   // Whole numbers all the way, so that this and scoreSql never round differently.

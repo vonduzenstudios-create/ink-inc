@@ -18,7 +18,7 @@ export class Header {
     const restart = this.#button('Start this page over (R)', onRestart);
     restart.className = 'restart';
     restart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M4.5 4v4.5H9"/></svg>';
-    this.undo = this.#button('Undo the last thing you drew (Ctrl+Z)', onUndo);
+    this.undo = this.#button('Undo your last pencil sketch, while the pencil is in hand (Ctrl+Z)', onUndo);
     this.undo.className = 'undo';
     this.undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10H8.5"/></svg>';
     this.pages.append(...this.tabs, this.undo, restart);

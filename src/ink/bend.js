@@ -7,6 +7,8 @@ const MAX_SPRING = 24; // how fast a short line springs to its bent shape, in ra
 const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
 
+const REST_ROUNDS = 4; // how often to go over the places where a sagging line rests
+
 const HOLD_WIDTH = 0.15; // metres. How well one spot of glue keeps a line from turning in it
 
 const REST = { x: 0, y: 0, angle: 0 };
@@ -43,7 +45,8 @@ export class Bend {
     this.world = world;
     this.body = body;
     this.parts = parts;
-    this.axles = []; // where wheels hold the drawing up
+    this.spots = []; // places on the ink that move along as it bends: { x, y, rest, block }
+    this.axles = []; // the spots where wheels hold the drawing up
     this.contacts = []; // forces on it in the last step
     this.loads = new Map(); // what water and wind do to each block: { fx, fy, torque }, set from outside
     this.pulls = new Map(); // the same for ropes and elastic that are tied to it
@@ -232,28 +235,23 @@ export class Bend {
     return (part, piece) => far.has(this.blocks[this.blockOf(part, piece)]);
   }
 
-  /** How far it is bent at each hinge. */
-  save() {
-    return this.hinges.map(({ turn, rate, moment }) => ({ turn, rate, moment }));
-  }
-
-  /** Bend it like it was when this was saved, also if it was taken apart and put together again since. */
-  restore(saved) {
-    if (saved.length !== this.hinges.length || this.hinges.every((hinge, i) => hinge.turn === saved[i].turn && hinge.moment === saved[i].moment)) return;
-    this.hinges.forEach((hinge, i) => Object.assign(hinge, saved[i]));
-    this.#shape();
-    for (const block of this.blocks) block.before = { ...block.now };
-    this.#placeColliders();
-  }
-
-  /** A wheel turns around this point of the body. */
-  addAxle(anchor) {
+  /** A spot on the ink nearest to a point of the body. Its x and y change as the drawing bends. */
+  follow({ x, y }) {
     let nearest = { d: Infinity };
     for (const part of this.parts) {
-      const { d, i } = nearestOn(part, anchor);
+      const { d, i } = nearestOn({ points: this.pointsOf(part), closed: part.closed }, { x, y });
       if (d < nearest.d) nearest = { d, block: this.blockOf(part, pieceAt(part, i)) };
     }
-    this.axles.push({ ...anchor, block: nearest.block });
+    const { block } = nearest;
+    const spot = { x, y, rest: moveBack(this.blocks[block].now, { x, y }), block };
+    this.spots.push(spot);
+    return spot;
+  }
+
+  /** Stop following a spot, which no longer holds the drawing up. */
+  release(spot) {
+    this.spots = this.spots.filter((s) => s !== spot);
+    this.axles = this.axles.filter((s) => s !== spot);
   }
 
   /**
@@ -277,6 +275,9 @@ export class Bend {
       const goal = clamp((h.moment * h.spacing) / h.stiffness, MAX_TURN);
       const pull = this.spring * this.spring * (goal - h.turn) - 2 * SPRING_DAMPING * this.spring * h.rate;
       h.rate += pull * dt;
+    }
+    this.#restOnGround();
+    for (const h of this.hinges) {
       h.turn += h.rate * dt;
       motion = Math.max(motion, Math.abs(h.rate));
     }
@@ -284,6 +285,7 @@ export class Bend {
     this.#shape();
     if (this.anchors) this.#stayInGlue();
     else this.#stayOnSupports();
+    for (const spot of this.spots) Object.assign(spot, moveBy(this.blocks[spot.block].now, spot.rest));
     this.#placeColliders();
     return { changed: true, snapped: null };
   }
@@ -325,7 +327,46 @@ export class Bend {
     const gap = along(b) - along(a);
     const onB = Math.abs(gap) < 0.1 ? 0 : (turning - load * along(a)) / gap;
     for (const [axle, force] of [[a, load - onB], [b, onB]]) {
-      this.contacts.push({ ...axle, fx: force * up.x, fy: force * up.y });
+      this.contacts.push({ ...axle, axle, fx: force * up.x, fy: force * up.y });
+    }
+  }
+
+  /**
+   * Wheels hold their axles in place, so a line between them can sag no further once its middle
+   * rests on something. Without this it would push itself off the ground and make the car hop.
+   */
+  #restOnGround() {
+    if (this.anchors || this.axles.length < 2) return;
+    const angle = this.body.rotation();
+    const up = { x: Math.sin(angle), y: Math.cos(angle) };
+    const along = (p) => p.x * up.y - p.y * up.x;
+    /** How fast a point rises for each unit of a hinge's rate, times a share, added to `sums`. */
+    const addRise = (sums, p, share) => {
+      for (let block = this.blocks[p.block]; block.up; block = block.base) {
+        const { up: hinge, base } = block;
+        sums.set(hinge, (sums.get(hinge) ?? 0) + share * (along(p) - along(moveBy(base.now, hinge.at))));
+      }
+    };
+    const [a, b] = [this.axles[0], this.axles.at(-1)];
+    const gap = along(b) - along(a);
+    if (Math.abs(gap) < 0.1) return;
+    const held = this.contacts
+      .filter((c) => !c.axle && c.fx * up.x + c.fy * up.y > 0)
+      .map((c) => {
+        const t = (along(c) - along(a)) / gap;
+        const rises = new Map();
+        addRise(rises, c, 1);
+        addRise(rises, a, t - 1);
+        addRise(rises, b, -t);
+        const list = Array.from(rises, ([hinge, rise]) => ({ hinge, rise, give: (rise * hinge.spacing) / hinge.stiffness }));
+        return { list, total: list.reduce((sum, { rise, give }) => sum + rise * give, 0) };
+      })
+      .filter(({ total }) => total > 0);
+    for (let round = 0; round < REST_ROUNDS; round++) {
+      for (const { list, total } of held) {
+        const speed = list.reduce((sum, { hinge, rise }) => sum + rise * hinge.rate, 0);
+        if (speed < 0) for (const { hinge, give } of list) hinge.rate -= (give * speed) / total;
+      }
     }
   }
 

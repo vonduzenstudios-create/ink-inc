@@ -12,8 +12,9 @@
  *   share      share of ink left at the exit, from 0 to 1, as the game counted it
  *   frames     how many physics steps are kept, 60 for each second. Long waits are cut short
  *   ticks      how many steps the run really took, with the waits
- *   clock      how many steps the run is timed at: from the first move or ink to the exit, with the
- *              waits. Runs from before time counted have none
+ *   clock      the time from the first move, ink or plan to the exit, in steps of 1/60 of a real second,
+ *              with the waits. At first it was game time, which nearly stood still while the
+ *              player drew. Runs from before time counted have none
  *   exit       the frame on which the player reached the exit
  *   player     a value for each frame of each of these:
  *                x, y            middle of the body, 80 above the feet

@@ -28,7 +28,7 @@ import { Progress } from './progress.js';
 import { Report } from './report.js';
 
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
-const SOAKED = 0.3; // seconds the player can stand in painted water deeper than that, so a splash is harmless
+const SOAKED = 0.5; // seconds the player can stand in painted water deeper than that, so a splash is harmless
 const DEEP = 3; // metres of water under the player that make a difference to how they sink
 const FALL_ROOM = 3; // how far below the level the player can fall
 
@@ -109,7 +109,6 @@ export class Game {
       },
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
-      saveWorld: () => this.#saveWorld(),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
     this.#start();
@@ -133,35 +132,13 @@ export class Game {
     this.#start();
   }
 
-  /** Take back the last thing that was drawn, see Drawing.undo. */
+  /** Take back the last sketch, in plan mode. */
   undo() {
     if (this.#canUndo) this.drawing.undo();
   }
 
   get #canUndo() {
-    return !this.watching && this.state === 'play' && this.drawing.canUndo;
-  }
-
-  /**
-   * Remember this moment. Returns a function that goes back to it: the drawings, the ink, the
-   * player and everything that moves. Only the clock runs on, unless it hadn't started yet.
-   */
-  #saveWorld() {
-    const { state, hasBegun, soaked } = this;
-    const [level, drawing, player, weather, recorder] = [this.level, this.drawing, this.player, this.weather, this.recorder].map((each) => each?.save());
-    return () => {
-      level();
-      const bodyNow = drawing();
-      if (state === 'play') player(bodyNow);
-      else this.player.reset(); // it was drawn while they were dead, and they have started over since
-      weather?.(new Set(this.#things.map(({ key }) => key)));
-      recorder();
-      this.soaked = soaked;
-      if (hasBegun) return;
-      this.hasBegun = false;
-      this.clock = 0;
-      this.header.showTime(0);
-    };
+    return !this.watching && this.drawing.canUndo;
   }
 
   next() {
@@ -207,6 +184,22 @@ export class Game {
     if (bytes) await this.watch(bytes, { name: 'Your run' });
   }
 
+  /**
+   * Call at the start of every drawn frame. The clock runs on real time, so it doesn't slow down
+   * while the player draws or stand still while they plan. It starts with the first move, ink or
+   * plan, so looking at the level is free.
+   */
+  beginFrame(realDt) {
+    if (this.watching) return;
+    const { isPlanning, reserves } = this.drawing;
+    if (isPlanning) this.input.read(); // or a jump would wait until time goes on
+    if (this.state !== 'play' && this.state !== 'hurt') return;
+    this.hasBegun ||= isPlanning || reserves.share < 1;
+    if (!this.hasBegun) return;
+    this.clock += realDt;
+    this.header.showTime(this.clock);
+  }
+
   /** Just before each physics step. */
   fixedUpdate(dt) {
     if (this.watching) return;
@@ -217,7 +210,7 @@ export class Game {
       else this.player.wait(dt);
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
-    this.#tick();
+    if (this.hasBegun) this.steps++;
     this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
     if (this.state === 'play') this.crush.before(this.physics.world);
@@ -294,7 +287,8 @@ export class Game {
     this.player.figure.mesh.visible = true;
     this.report.hide();
     this.scores?.leave();
-    this.clock = 0;
+    this.clock = 0; // real seconds
+    this.steps = 0; // of the physics, since the clock began
     this.soaked = 0;
     this.crush.reset();
     this.hasBegun = false;
@@ -302,18 +296,6 @@ export class Game {
     this.header.showTime(0);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
-  }
-
-  /**
-   * The clock starts with the first move or ink, so looking at the level and planning in pencil
-   * are free. It counts steps, so it nearly stands still while the player draws.
-   */
-  #tick() {
-    if (this.state !== 'play' && this.state !== 'hurt') return;
-    this.hasBegun ||= this.drawing.reserves.share < 1;
-    if (!this.hasBegun) return;
-    this.clock++;
-    this.header.showTime(this.clock * FIXED_DT);
   }
 
   #check(dt) {
@@ -364,7 +346,6 @@ export class Game {
    */
   #hurt(kind, a = 0, b = 0) {
     this.state = 'hurt';
-    this.drawing.forgetUndo(); // or it would bring them back to life
     this.hurtTime = 0;
     this.hurtSeconds = DEATHS[kind].seconds;
     this.heldX = this.input.read().x;
@@ -396,7 +377,9 @@ export class Game {
     this.state = 'leaving';
     this.drawing.enabled = false;
     this.share = this.drawing.reserves.share;
-    this.recorder.markExit(this.share, this.clock);
+    // The move that starts the clock comes in the middle of a frame, so it can be a little behind.
+    this.clock = Math.max(Math.round(this.clock / FIXED_DT), this.steps) * FIXED_DT;
+    this.recorder.markExit(this.share, Math.round(this.clock / FIXED_DT));
   }
 
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
@@ -412,7 +395,7 @@ export class Game {
     const { id } = level;
     // Counted like the server does. A run that is too long to save never gets there.
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
-    const result = { used, seconds: this.clock * FIXED_DT };
+    const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
     const isRecord = this.progress.record(id, score.total);
     this.header.show(this.index);
