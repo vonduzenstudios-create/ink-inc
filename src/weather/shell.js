@@ -101,8 +101,9 @@ export class Shell {
    * that time, so it can't slip through even if it is fast or the object is. The answer is in `touch`.
    */
   keepOut(fromX, fromY, x, y, radius) {
+    if (this.solid) return this.#keepOutOfSolid(x, y, radius);
     touch.hit = false;
-    const { pieces, near, starts, solid } = this;
+    const { pieces, near, starts } = this;
     for (let pass = 0; pass < 3; pass++) {
       const cell = this.#cellAt(x, y);
       if (cell < 0) break;
@@ -124,9 +125,7 @@ export class Shell {
         const was = (fromY - ay) * ex - (fromX - ax) * ey;
         const is = (y - ay) * ex - (x - ax) * ey;
         let side = 0;
-        if (solid) {
-          if (is > 0 && along > 0 && along < 1 && gap < DEEPEST) side = -1;
-        } else if (was * is < 0) {
+        if (was * is < 0) {
           const u = was / (was - is);
           const at = ((fromX + (x - fromX) * u - ax) * ex + (fromY + (y - fromY) * u - ay) * ey) / square;
           if (at >= 0 && at <= 1) side = Math.sign(was);
@@ -147,9 +146,55 @@ export class Shell {
       if (!moved) break;
     }
     // Squeezed between two lines, one can push it through the other. Then it stays where it was.
-    if (touch.hit && !solid && this.#crosses(fromX, fromY, x, y)) {
+    if (touch.hit && this.#crosses(fromX, fromY, x, y)) {
       x = fromX;
       y = fromY;
+    }
+    touch.x = x;
+    touch.y = y;
+    return touch.hit;
+  }
+
+  /** The nearest piece tells if a drop is inside. The others may be the far side of thin ground. */
+  #keepOutOfSolid(x, y, radius) {
+    touch.hit = false;
+    const { pieces, near, starts } = this;
+    for (let pass = 0; pass < 4; pass++) {
+      const cell = this.#cellAt(x, y);
+      if (cell < 0) break;
+      let best = -1;
+      let nearest = DEEPEST;
+      let isInside = false;
+      let [qx, qy] = [0, 0];
+      for (let n = starts[cell]; n < starts[cell + 1]; n++) {
+        const k = near[n] * 5;
+        const ax = pieces[k];
+        const ay = pieces[k + 1];
+        const ex = pieces[k + 2] - ax;
+        const ey = pieces[k + 3] - ay;
+        const along = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey);
+        const t = along < 0 ? 0 : along > 1 ? 1 : along;
+        const gap = Math.sqrt((x - ax - ex * t) ** 2 + (y - ay - ey * t) ** 2);
+        const inside = (y - ay) * ex - (x - ax) * ey > 0 && along > 0 && along < 1;
+        if (gap >= nearest) continue;
+        [best, nearest, isInside] = [n, gap, inside];
+        [qx, qy] = [ax + ex * t, ay + ey * t];
+      }
+      if (best < 0) break;
+      const k = near[best] * 5;
+      const reach = pieces[k + 4] + radius;
+      if (isInside) {
+        const ex = pieces[k + 2] - pieces[k];
+        const ey = pieces[k + 3] - pieces[k + 1];
+        const length = Math.sqrt(ex * ex + ey * ey);
+        x = qx + (ey / length) * reach;
+        y = qy - (ex / length) * reach;
+      } else if (nearest < reach - 1e-9 && nearest > 1e-9) {
+        x = qx + ((x - qx) / nearest) * reach;
+        y = qy + ((y - qy) / nearest) * reach;
+      } else break;
+      touch.hit = true;
+      touch.owner = this.owners[near[best]];
     }
     touch.x = x;
     touch.y = y;

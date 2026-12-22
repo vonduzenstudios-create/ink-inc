@@ -4,7 +4,9 @@ const DEEPEST = 4; // waves in deeper water go no faster than this deep, which k
 const FRICTION = 0.3; // share of the flow lost per second
 const SMOOTHING = 0.03; // evens out ripples too short to draw
 const SEEP = 0.25; // share of the width that water still gets through beside something in the way
+const DETAIL = 0.05; // metres between the places where the ground under it is measured
 const FILM = 0.02; // metres; a thinner layer of water counts as dry
+const UNDER = 0.1; // metres below the bed that still count as in the pool, because things sink in a little
 const SWELL = [ // waves that wind raises: length in metres, and how much of the push they take
   { length: 5.3, share: 0.5, phase: 0 },
   { length: 3.1, share: 0.32, phase: 2 },
@@ -34,6 +36,9 @@ export class Pool {
     this.step = w / this.count;
     const make = (n = this.count) => new Float64Array(n);
     this.bed = make();
+    /** The same as `bed`, but every `detail` metres, so that it follows the walls of a hole. */
+    this.floor = make(Math.round(w / DETAIL));
+    this.detail = w / this.floor.length;
     this.setGround(solids);
     this.depth = make(); // of the water itself
     this.taken = make(); // height that objects take up in each column, set from outside
@@ -48,6 +53,17 @@ export class Pool {
   /** The ground has another shape now. The water stays as much as it was, and runs into any hole. */
   setGround(solids) {
     this.bed.forEach((_, i) => (this.bed[i] = bedAt(this.columnX(i), this.level, solids)));
+    this.floor.forEach((_, i) => (this.floor[i] = bedAt(this.x + (i + 0.5) * this.detail, this.level, solids)));
+  }
+
+  /** Height of the ground under the pool at x. */
+  floorAt(x) {
+    return this.floor[Math.min(this.floor.length - 1, Math.max(0, Math.floor((x - this.x) / this.detail)))];
+  }
+
+  /** True if a place is over the bed of the pool, and not in a hole below it. Its water can be lower or higher. */
+  holds(x, y) {
+    return x >= this.x && x <= this.right && y > this.floorAt(x) - UNDER;
   }
 
   columnX(i) {
@@ -119,6 +135,16 @@ export class Pool {
       moved += change * this.step;
     }
     return moved;
+  }
+
+  /** Raise or lower the surface everywhere, until there is this much water. */
+  setVolume(area) {
+    for (let pass = 0; pass < 4; pass++) {
+      const wet = this.depth.reduce((n, depth) => n + (depth > FILM), 0);
+      const change = (area - this.volume) / this.step / (wet || this.count);
+      this.depth.forEach((depth, i) => (this.depth[i] = depth > FILM || !wet ? Math.max(0, depth + change) : depth));
+    }
+    this.#measure();
   }
 
   /** Push the surface down here and up beside it, as something fast going in does. */

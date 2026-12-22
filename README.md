@@ -39,6 +39,8 @@ These are only in the test area so far, `?playground`. A level gets the rope bru
 
 Brush it over walls and ground to erase them. Letting go leaves a real hole. One unit erases one square metre, and brushing past the ground costs nothing. A block that is cut out all around comes loose and falls; the rest of a wall stays on the page. Levels get it by listing `whiteout` in their `ink`. Only the test area has it so far.
 
+A hole beside or under a pond fills up: the pond runs into it as the same flowing drops that watercolor is made of, and its surface drops by what left. `src/weather/gates.js` does that.
+
 Shaded ground is permanent. That is always so under the start, the exit, seesaws and thorns. A level can protect more with `permanent: true` on a solid, or with a list of boxes, `permanent: [{ x, y, w, h }]`. Ground outside the level's `bounds` can't be erased either.
 
 ## Scores

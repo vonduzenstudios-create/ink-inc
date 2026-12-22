@@ -1,4 +1,5 @@
 import { Air, AIR_DENSITY } from './air.js';
+import { gatesOf } from './gates.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
 import { Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
@@ -51,8 +52,9 @@ export class Weather {
     this.gravity = gravity;
     this.pools = water.map((spec) => new Pool(spec, solids, gravity));
     this.air = winds.length ? new Air(winds, solids, this.pools) : null;
-    /** Water that the player paints, in levels that have the ink for it. */
-    this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
+    /** Drops of water: what the player paints, and what runs out of a pool into a hole beside it. */
+    this.paint = ink?.watercolor || (water.length && ink?.whiteout) ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
+    this.#findGates();
   }
 
   /** Part of the level's ground was erased, or put back. */
@@ -60,6 +62,12 @@ export class Weather {
     for (const pool of this.pools) pool.setGround(solids);
     this.air?.setGround(solids);
     this.paint?.setGround(solids);
+    this.#findGates();
+  }
+
+  #findGates() {
+    const { paint } = this;
+    if (paint) paint.gates = this.pools.flatMap((pool) => gatesOf(pool, (x, y) => !paint.isInGround(x, y)));
   }
 
   /** The shapes in the water and wind now: [{ silhouette, object }]. */
@@ -77,10 +85,11 @@ export class Weather {
     this.paint?.reset();
   }
 
-  /** Let painted water flow. Call it after the physics step, with objects where they are now. */
+  /** Let drops of water flow. Call it after the physics step, with objects where they are now. */
   flow(dt, objects) {
     const { paint } = this;
     if (!paint) return;
+    for (const gate of paint.gates) gate.update(paint);
     paint.update(dt, objects);
     if (!this.pools.length) return;
     // What falls into a pool becomes part of it.
@@ -124,9 +133,9 @@ export class Weather {
     return this.#afloat.has(body.handle);
   }
 
-  /** The pool at x whose water is above y, or undefined. */
+  /** The pool that has water at (x, y), or undefined. */
   poolAt(x, y) {
-    return this.pools.find((pool) => pool.surfaceAt(x) > y);
+    return this.pools.find((pool) => pool.surfaceAt(x) > y && pool.holds(x, y));
   }
 
   /** True if a point is under water, and not in a dry space such as the inside of a boat. */
@@ -199,7 +208,7 @@ export class Weather {
     if (!pool) return;
     eachCell(shape, (rx, ry, x, y) => {
       const share = Math.min(1, (pool.mean - y) / CELL + 0.5);
-      if (share > 0) pool.displace(x, share * CELL ** 2);
+      if (share > 0 && pool.holds(x, y)) pool.displace(x, share * CELL ** 2);
     });
   }
 
@@ -231,7 +240,7 @@ export class Weather {
       const lip = toWorld(pose, hollow.lip.x, hollow.lip.y);
       const over = pool.surfaceAt(lip.x) - (pose.y + hollow.spill);
       const room = hollow.capacity - hollow.water;
-      if (over <= 0 || room <= 1e-6) continue;
+      if (over <= 0 || !pool.holds(lip.x, lip.y) || room <= 1e-6) continue;
       const wanted = Math.min(room, POUR_IN * over ** 1.5 * dt);
       hollow.water += -pool.pour(lip.x, -wanted);
       changed = true;
@@ -254,7 +263,7 @@ export class Weather {
     const lift = WATER_DENSITY * this.gravity * CELL ** 2;
     eachCell(shape, (rx, ry, x, y, owner) => {
       const share = Math.min(1, (pool.surfaceAt(x) - y) / CELL + 0.5);
-      if (share > 0) push.force(rx, ry, -lift * share * pool.slopeAt(x), lift * share, owner);
+      if (share > 0 && pool.holds(x, y)) push.force(rx, ry, -lift * share * pool.slopeAt(x), lift * share, owner);
     });
     if (push.lifted) this.#afloat.add(push.body.handle);
   }
@@ -316,7 +325,7 @@ export class Weather {
       const y = pose.y + ry;
       const [front, back] = sides[i];
       const v = push.speedAt(rx, ry);
-      const surface = pool ? pool.surfaceAt(x) : -Infinity;
+      const surface = pool?.holds(x, y) ? pool.surfaceAt(x) : -Infinity;
       const wet = surface > y;
       if (wet) {
         const flowing = pool.speedAt(x);

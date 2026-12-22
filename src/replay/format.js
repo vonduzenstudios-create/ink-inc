@@ -42,10 +42,11 @@
  *              value for every CORD_STEP frames. Can be left out
  *   paints     [{ at, until, ink, width, points, spent }]  each stroke that was brushed onto the page with
  *              an ink that has a tool, seen until frame `until`. Can be left out
- *   water      [{ at, all, points }]  drops of painted water. Either those that a watercolor stroke
+ *   water      [{ at, all, points, pools }]  drops of water. Either those that a watercolor stroke
  *              added, one entry for each such stroke in `paints`, or `all` there were at that
  *              moment, about once a second while water flows. Playback works out how it moves in
- *              between, and these keep it true. Can be left out
+ *              between, and these keep it true. `pools` is how much water each of the level's
+ *              pools held, in square centimetres, if some ran into a hole. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
@@ -207,7 +208,7 @@ function readRun(run) {
       const points = readPoints(drops.points, 0);
       budget.left -= points.length;
       check(points.length <= MAX_DROPS * 2 && budget.left >= 0, 'water');
-      return { at: frame(drops.at), all: drops.all, points };
+      return { at: frame(drops.at), all: drops.all, points, ...(drops.pools && { pools: list(drops.pools, 10).map((area) => whole(area, 0, 1e9)) }) };
     })),
     events: list(run.events, 20000).map((event) => {
       const [at, type, a, b] = list(event, 4, 4);

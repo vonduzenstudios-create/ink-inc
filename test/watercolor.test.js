@@ -102,9 +102,12 @@ test('a bowl floats in painted water, and a plain line sinks', () => {
   run(2);
   const bowl = draw(path([0.8, 2.8], [0.9, 2], [2.7, 2], [2.8, 2.8]));
   const line = draw(path([4, 2.4], [5.4, 3.2]), 'pen');
-  run(8);
+  run(7);
+  // It bobs, so look at a whole second.
+  let afloat = 0;
+  run(1, () => (afloat += weather.isAfloat(bowl.body)));
   assert.ok(bowl.body.translation().y > 1.7, 'the bowl stays up');
-  assert.ok(weather.isAfloat(bowl.body));
+  assert.ok(afloat > 45, `held up in ${afloat} of 60 steps`);
   assert.ok(line.body.translation().y < 1.6, `the line is at ${line.body.translation().y.toFixed(2)}`);
 });
 
@@ -130,6 +133,63 @@ test('calm water wakes up when the ground is erased', () => {
   assert.ok(heightsOf(paint)[0] < -0.8, 'it runs into the hole');
 });
 
+// A pond 8 m wide and 2 m deep, in ground that goes down to -8.
+const POND_AT = { x: 0, y: 0, w: 8 };
+const BANKS = [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, 1], [-20, 1]];
+const cut = (weather, ...outlines) => weather.setGround(outlines.map((points) => ({ points: path(...points) })));
+const all = ({ pools: [pool], paint }) => pool.volume + paint.area;
+
+test('a pond fills a hole in its bank, and drops by what ran out', () => {
+  const { weather, paint, run } = page(BANKS, [POND_AT]);
+  const [pool] = weather.pools;
+  assert.equal(paint.gates.length, 0, 'nothing leaks from a whole pond');
+  const before = all(weather);
+  // A tunnel out to the left, with a shaft at its end that goes up to 0.5 m over the pond.
+  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [0, -1.8], [-3, -1.8], [-3, 0.5], [-3.8, 0.5], [-3.8, 1], [-20, 1]], [[-2.2, -1], [0, -1], [0, 1], [-2.2, 1]]);
+  assert.equal(weather.isWet({ x: -1, y: -1.5 }), false);
+  run(8);
+  assert.ok(Math.abs(all(weather) - before) < 1e-6, 'no water is made or lost');
+  assert.ok(paint.area > 2.5, `only ${paint.area} m² ran out`);
+  assert.ok(Math.abs(pool.mean - (16 - paint.area) / 8 + 2) < 0.02, `the pond is at ${pool.mean}`);
+  const top = heightsOf(paint).at(-5);
+  assert.ok(Math.abs(top - pool.mean) < 0.25, `water stands at ${top} in the shaft, and at ${pool.mean} in the pond`);
+  assert.equal(paint.isMoving, false);
+  const { count } = paint;
+  run(2);
+  assert.equal(paint.count, count, 'it stays as it is');
+});
+
+test('a hole under the bed of a pond fills up, and is dry before', () => {
+  const { weather, paint, run } = page(BANKS, [POND_AT]);
+  // Down at x = 2 to 3, then to the right under the bed.
+  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [3, -2], [3, -2.6], [6, -2.6], [6, -3.4], [2, -3.4], [2, -2], [0, -2], [0, 1], [-20, 1]]);
+  assert.equal(weather.isWet({ x: 5, y: -3 }), false);
+  assert.equal(weather.isWet({ x: 5, y: -1 }), true);
+  run(5);
+  assert.ok(Math.abs(paint.area - 2.4) < 0.3, `${paint.area} m² in a hole of 2.4`);
+  assert.ok(paint.fullnessAt(5, -3) > 0.8);
+});
+
+test('water in a hole runs back when it stands higher than the pond', () => {
+  const { weather, paint, run } = page(BANKS, [POND_AT]);
+  cut(weather, [[-20, -8], [20, -8], [20, 1], [8, 1], [8, -2], [0, -2], [-3, -2], [-3, 1], [-20, 1]], [[-2, -1.2], [0, -1.2], [0, 1], [-2, 1]]);
+  run(5);
+  const before = all(weather);
+  const { count } = paint;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) paint.add(-2.8 + i * DROP, 0.2 + j * DROP);
+  run(10);
+  assert.ok(paint.count < count + 20, `${paint.count - count} of 40 drops stayed`);
+  assert.ok(Math.abs(all(weather) - before - 40 * DROP_AREA) < 1e-6);
+});
+
+test('drops don\'t pass through thin ground', () => {
+  const { paint, run } = page([[-20, -2], [20, -2], [20, 0], [-20, 0]]);
+  paint.setGround([{ points: path([-3, 0], [3, 0], [3, 0.15], [-3, 0.15]) }]);
+  for (let i = 0; i < 20; i++) paint.add(-1.4 + i * DROP, -0.1, 0, 6);
+  run(0.1);
+  assert.ok(Math.max(...paint.y.subarray(0, 20)) < 0, 'they bounce off its underside');
+});
+
 test('drops are saved in a replay and put back where they were', async () => {
   const drops = Array.from({ length: 300 }, (_, i) => [((i % 20) * 14) + 100, Math.floor(i / 20) * 14 + 50]).flat();
   const still = (names, value = 0) => Object.fromEntries(names.map((name) => [name, new Array(200).fill(value)]));
@@ -138,15 +198,15 @@ test('drops are saved in a replay and put back where they were', async () => {
     player: still(['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right']),
     movers: [], bodies: [], lines: [], pours: [], events: [],
     paints: [{ at: 50, until: 200, ink: 'watercolor', width: 40, points: [100, 50], spent: 2000 }],
-    water: [{ at: 50, all: false, points: drops }, { at: 120, all: true, points: drops.map((v, i) => (i % 2 ? v : v + 300)) }],
+    water: [{ at: 50, all: false, points: drops }, { at: 120, all: true, points: drops.map((v, i) => (i % 2 ? v : v + 300)), pools: [50000] }],
   };
   delete run.level.name;
   delete run.level.hint;
   const { water, paints } = await decode(await encode(run));
   assert.deepEqual(water, run.water);
-  const { paint } = page(FLAT);
+  const { paint, weather } = page(FLAT);
   const timeline = new Timeline({ ...run, paints });
-  const track = new WaterTrack({ water }, timeline, paint);
+  const track = new WaterTrack({ water }, timeline, weather);
   const [stop] = timeline.stops;
   track.show(stop.start - 0.1, 40, true);
   assert.equal(paint.count, 0);
