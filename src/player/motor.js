@@ -44,7 +44,8 @@ function toWorld(body, local) {
  * States: ground, air, wall (sliding), hang, climb.
  */
 export class Motor {
-  constructor({ RAPIER, world, spawn }) {
+  constructor({ RAPIER, world, spawn, isAfloat = () => false }) {
+    this.isAfloat = isAfloat; // tells whether water holds up a body
     this.world = world;
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
@@ -275,8 +276,15 @@ export class Motor {
     const gap = this.stepLift ? 0 : Math.max(0, distance - 0.01);
     const pull = press + Math.min((gap * normal.y) / dt, MOVE.stickSpeed);
     const along = speed + carry.taken - carry.change;
+    const away = vel.x * normal.x + vel.y * normal.y; // speed off the surface before this step
     vel.x = under.x + tangent.x * along - normal.x * pull;
     vel.y = under.y + tangent.y * along - normal.y * pull;
+    if (body?.isDynamic() && this.isAfloat(body)) {
+      // Whatever draws the feet back to the ground, beyond their weight, draws the ground up as
+      // much. Without that the player would press a boat far deeper than they weigh.
+      const drawn = Math.max(0, away - press - (vel.x * normal.x + vel.y * normal.y)) * BODY.mass;
+      body.applyImpulseAtPoint({ x: normal.x * drawn, y: normal.y * drawn }, point, true);
+    }
 
     if (this.sinceJumpPress <= MOVE.jumpBuffer) this.jump(vel, under);
   }

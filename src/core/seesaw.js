@@ -33,6 +33,7 @@ export class Seesaw {
     );
     world.createImpulseJoint(RAPIER.JointData.revolute(pivot, { x: 0, y: 0 }), fixed, this.body, true);
 
+    this.outline = [{ x: -left, y: -half }, { x: right, y: -half }, { x: right, y: half }, { x: -left, y: half }];
     const e = half - 0.07;
     this.plank = outlinedShape(
       [{ x: -left + 0.07, y: -e }, { x: right - 0.07, y: -e }, { x: right - 0.07, y: e }, { x: -left + 0.07, y: e }],

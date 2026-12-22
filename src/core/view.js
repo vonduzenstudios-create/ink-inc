@@ -10,7 +10,7 @@ export class View {
   overlay = null;
 
   constructor() {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
     document.body.appendChild(this.renderer.domElement);
     this.canvas = this.renderer.domElement;
 

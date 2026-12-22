@@ -42,6 +42,7 @@ export class Bend {
     this.parts = parts;
     this.axles = []; // where wheels hold the drawing up
     this.contacts = []; // forces on it in the last step
+    this.loads = new Map(); // what water and wind do to each block: { fx, fy, torque }, set from outside
 
     this.first = new Map(); // the number of each part's first piece
     let count = 0;
@@ -53,7 +54,7 @@ export class Bend {
     this.updateMass();
     this.colliders = parts.flatMap((part) =>
       colliders.get(part).flatMap((list, i) => {
-        const block = this.#blockOf(part, i);
+        const block = this.blockOf(part, i);
         return list.map((collider) => ({
           collider,
           block,
@@ -68,7 +69,8 @@ export class Bend {
     return this.first.get(part) + i;
   }
 
-  #blockOf(part, i) {
+  /** The number of the rigid block that a piece of a part belongs to. */
+  blockOf(part, i) {
     return this.blockOfPiece[this.#piece(part, i)];
   }
 
@@ -138,7 +140,7 @@ export class Bend {
     for (const part of this.parts) {
       const whole = partMass(part);
       if (part.closed) {
-        this.blocks[this.#blockOf(part, 0)].list.push(whole);
+        this.blocks[this.blockOf(part, 0)].list.push(whole);
         continue;
       }
       const lengths = part.points.slice(1).map((p, i) => dist(p, part.points[i]));
@@ -147,7 +149,7 @@ export class Bend {
         const [p, q] = [part.points[i], part.points[i + 1]];
         const mass = (whole.area * length) / total;
         const centre = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-        this.blocks[this.#blockOf(part, i)].list.push({ area: mass, centre, inertia: (mass * length * length) / 12 });
+        this.blocks[this.blockOf(part, i)].list.push({ area: mass, centre, inertia: (mass * length * length) / 12 });
       });
     }
     for (const block of this.blocks) {
@@ -192,7 +194,7 @@ export class Bend {
 
   /** Where a part is now, or between the last two steps, compared to its place at rest. */
   poseOf(part, alpha = 1, piece = 0) {
-    const { before, now } = this.blocks[this.#blockOf(part, piece)];
+    const { before, now } = this.blocks[this.blockOf(part, piece)];
     const mix = (key) => before[key] + (now[key] - before[key]) * alpha;
     return { x: mix('x'), y: mix('y'), angle: mix('angle') };
   }
@@ -206,7 +208,7 @@ export class Bend {
   sidesOf(hinge) {
     const far = new Set();
     for (const block of this.order) if (block.up && (block.up === hinge || far.has(block.base))) far.add(block);
-    return (part, piece) => far.has(this.blocks[this.#blockOf(part, piece)]);
+    return (part, piece) => far.has(this.blocks[this.blockOf(part, piece)]);
   }
 
   /** A wheel turns around this point of the body. */
@@ -214,7 +216,7 @@ export class Bend {
     let nearest = { d: Infinity };
     for (const part of this.parts) {
       const { d, i } = nearestOn(part, anchor);
-      if (d < nearest.d) nearest = { d, block: this.#blockOf(part, pieceAt(part, i)) };
+      if (d < nearest.d) nearest = { d, block: this.blockOf(part, pieceAt(part, i)) };
     }
     this.axles.push({ ...anchor, block: nearest.block });
   }
@@ -284,6 +286,10 @@ export class Bend {
     const along = (p) => (p.x - this.centre.x) * up.y - (p.y - this.centre.y) * up.x; // horizontal distance
     let load = this.weight;
     let turning = 0;
+    for (const { fx, fy, torque } of this.#ownLoads()) {
+      load -= fx * up.x + fy * up.y;
+      turning -= torque;
+    }
     for (const contact of this.contacts) {
       const lift = contact.fx * up.x + contact.fy * up.y;
       load -= lift;
@@ -297,6 +303,18 @@ export class Bend {
     }
   }
 
+  /** The loads from outside, turned into the body's own frame, with torques about its balance point. */
+  #ownLoads() {
+    const angle = this.body.rotation();
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return Array.from(this.loads, ([block, load]) => {
+      const fx = load.fx * cos + load.fy * sin;
+      const fy = load.fy * cos - load.fx * sin;
+      return { block, fx, fy, torque: load.torque - (this.centre.x * fy - this.centre.y * fx) };
+    });
+  }
+
   /** Bending moment at each hinge, from the contacts and the drawing's own inertia. */
   #updateMoments(dt) {
     const { centre, mass } = this;
@@ -307,9 +325,9 @@ export class Bend {
     let fx = 0;
     let fy = 0;
     let torque = 0;
-    for (const c of this.contacts) {
+    for (const c of [...this.contacts, ...this.#ownLoads()]) {
       const block = this.blocks[c.block];
-      const t = (c.x - centre.x) * c.fy - (c.y - centre.y) * c.fx;
+      const t = c.torque ?? (c.x - centre.x) * c.fy - (c.y - centre.y) * c.fx;
       block.fx += c.fx;
       block.fy += c.fy;
       block.torque += t;

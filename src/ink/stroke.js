@@ -71,6 +71,8 @@ export function createBody({ RAPIER, world }, parts, welds = []) {
       world.createCollider(desc.setDensity(0).setFriction(ink.friction).setRestitution(ink.restitution), body);
     colliders.set(part, pieces.map((descs) => descs.map(add)));
   }
+  // Otherwise the engine reports no weight until its next step, and water would hurl the drawing away.
+  body.recomputeMassPropertiesFromColliders();
   const bend = new Bend({ world }, body, { parts, welds }, colliders);
   return { body, bend: bend.hinges.length ? bend : null };
 }
@@ -81,9 +83,9 @@ export function movePart(part, to) {
   part.fill?.move(to);
 }
 
-/** Update a drawing's weight and balance after ink was poured into it. */
-export function updateMass({ body, bend, parts }) {
-  const { area, centre, inertia } = combineMass(parts.map(partMass));
+/** Update a drawing's weight and balance after ink was poured into it, or water got in. */
+export function updateMass({ body, bend, parts, cargo }) {
+  const { area, centre, inertia } = combineMass([...parts.map(partMass), ...(cargo ? [cargo] : [])]);
   body.setAdditionalMassProperties(area, centre, inertia, true);
   bend?.updateMass();
 }

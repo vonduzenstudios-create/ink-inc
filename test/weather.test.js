@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { createPhysics, loadPhysics } from '../src/core/physics.js';
+import { dip } from '../src/ink/inks.js';
+import { weldsBetween } from '../src/ink/parts.js';
+import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
+import { AIR_DENSITY } from '../src/weather/air.js';
+import { drawnThing } from '../src/weather/things.js';
+import { Weather } from '../src/weather/weather.js';
+
+const DT = 1 / 60;
+const BED = -4;
+
+before(loadPhysics);
+
+const path = (...points) => points.map(([x, y]) => ({ x, y }));
+const circle = (x, y, r) => Array.from({ length: 81 }, (_, i) => {
+  const t = (i / 80) * Math.PI * 2;
+  return { x: x + r * Math.cos(t), y: y + r * Math.sin(t) };
+});
+
+/** A basin from x = 0 to 40 with its water at y = 0, unless water is false. */
+function basin({ winds = [], water = true } = {}) {
+  const physics = createPhysics();
+  const { RAPIER, world } = physics;
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  for (const [x, y, w, h] of [[20, BED - 1, 30, 1], [-1, 0, 1, 5], [41, 0, 1, 5]]) {
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w, h).setTranslation(x, y), ground);
+  }
+  const solids = [{ points: path([-5, -10], [45, -10], [45, 3], [40, 3], [40, BED], [0, BED], [0, 3], [-5, 3]) }];
+  const weather = new Weather({ water: water ? [{ x: 0, y: 0, w: 40 }] : [], winds, solids });
+  const strokes = [];
+  return {
+    physics,
+    weather,
+    pool: weather.pools[0],
+    draw(lines, brush = 'medium') {
+      const parts = [];
+      const welds = [];
+      for (const line of lines) {
+        const part = makePart(physics, shapeStroke(line), dip('black', brush));
+        for (const other of parts) welds.push(...weldsBetween(part, other));
+        parts.push(part);
+      }
+      const stroke = { ...createBody(physics, parts, welds), parts, welds };
+      strokes.push(stroke);
+      return stroke;
+    },
+    run(seconds, each = () => {}) {
+      for (let i = 0; i < seconds / DT; i++) {
+        weather.update(DT, strokes.map(drawnThing));
+        for (const { bend } of strokes) bend?.update(DT);
+        physics.step(DT);
+        each();
+      }
+    },
+    /** The space inside the drawings, in the order they were drawn. */
+    insides: () => [...weather.shapes].map(({ silhouette }) => silhouette),
+  };
+}
+
+test('hollow shapes float, while lines and filled shapes sink', () => {
+  const { draw, run } = basin();
+  const loop = draw([circle(8, 1.5, 1.2)]);
+  const line = draw([path([14, 0.5], [18, 0.5])]);
+  const full = draw([circle(30, 1, 0.7)]);
+  full.parts[0].fill.pourAt({ x: 0, y: 0 });
+  full.parts[0].fill.pour(10);
+  const mass = Math.PI * 0.79 ** 2 * 42;
+  full.body.setAdditionalMassProperties(mass, { x: 0, y: 0 }, (mass * 0.79 ** 2) / 2, true);
+  run(10);
+  assert.ok(loop.body.translation().y > 0.2, `loop at ${loop.body.translation().y}`);
+  assert.ok(line.body.translation().y < BED + 0.3, `line at ${line.body.translation().y}`);
+  assert.ok(full.body.translation().y < BED + 1, `filled at ${full.body.translation().y}`);
+});
+
+test('floating things come to rest instead of feeding the waves', () => {
+  const { draw, run, pool } = basin();
+  const loop = draw([circle(12, 2, 1.2)]);
+  run(20);
+  let fastest = 0;
+  run(5, () => (fastest = Math.max(fastest, Math.hypot(loop.body.linvel().x, loop.body.linvel().y - 0))));
+  assert.ok(fastest < 0.45, `still moves at ${fastest}`);
+  assert.ok(Math.max(...pool.surface) - pool.mean < 0.12, 'calm water');
+});
+
+test('an open boat floats, and fills up and sinks once it is tipped over', () => {
+  const { draw, run, pool, insides } = basin();
+  const total = pool.volume;
+  const boat = draw([path([8, 2], [8.3, 1], [12, 1], [12.3, 2])]);
+  run(8);
+  assert.ok(boat.body.translation().y > -0.5, 'floats');
+  assert.equal(insides()[0].water, 0);
+  assert.ok(insides()[0].isDry(0, 0.3), 'dry inside');
+  boat.body.setRotation(1.5, true);
+  run(8);
+  assert.ok(boat.body.translation().y < -2, `sinks to ${boat.body.translation().y}`);
+  assert.ok(Math.abs(pool.volume + insides()[0].water - total) < 1e-6, 'no water is made or lost');
+});
+
+test('a cup carries water, which weighs it down until it is poured out', () => {
+  const { physics, draw, run, insides, pool } = basin();
+  const cup = draw([path([8, 5], [8.2, 3], [10.4, 3], [10.6, 5])], 'bold');
+  run(DT);
+  const empty = cup.body.mass();
+  insides()[0].hollows[0].water = 1.5;
+  cup.body.setRotation(0.1, true);
+  run(2 * DT);
+  assert.ok(Math.abs(cup.body.mass() - empty - 57) < 2, `carries ${cup.body.mass() - empty} kg`);
+  const before = pool.volume;
+  cup.body.setRotation(2.4, true);
+  run(2 * DT);
+  assert.ok(Math.abs(cup.body.mass() - empty) < 1, 'empty again');
+  assert.ok(Math.abs(pool.volume - before - 1.5) < 1e-6, 'the water went into the pool');
+  physics.dispose();
+});
+
+test('a sinking shape raises the water', () => {
+  const { draw, run, pool } = basin();
+  const before = pool.mean;
+  draw([circle(20, 1, 1.5)]);
+  run(15);
+  assert.ok(pool.mean > before + 0.005 && pool.mean < before + 0.1, `rose by ${pool.mean - before}`);
+});
+
+/** The steady push of the wind on lines that are held still. */
+function pushOn(lines) {
+  const wind = { x: 0, y: -3, w: 40, h: 14, vx: 8 };
+  const { weather, draw, physics } = basin({ winds: [wind], water: false });
+  const strokes = lines.map((line) => draw([line], 'bold'));
+  const homes = strokes.map(({ body }) => ({ ...body.translation() }));
+  const sums = strokes.map(() => 0);
+  for (let i = 0; i < 300; i++) {
+    strokes.forEach(({ body }, k) => {
+      body.setTranslation(homes[k]);
+      body.setRotation(0);
+      body.setLinvel({ x: 0, y: 0 });
+      body.setAngvel(0);
+    });
+    weather.update(DT, strokes.map(drawnThing));
+    if (i >= 200) strokes.forEach(({ body }, k) => (sums[k] += (body.linvel().x * body.mass()) / DT / 100));
+  }
+  physics.dispose();
+  return { forces: sums, weather };
+}
+
+test('wind pushes a sail by its size, and there is shelter behind it', () => {
+  const { forces: [small, behind], weather } = pushOn([path([15, 3.5], [15, 4.5]), path([17.5, 3.5], [17.5, 4.5])]);
+  const { forces: [large] } = pushOn([path([15, 2], [15, 6])]);
+  const expected = 0.5 * AIR_DENSITY * 2 * 64; // for one metre across a wind of 8 m/s
+  assert.ok(Math.abs(small / expected - 1) < 0.25, `${small} for 1 m, not ${expected}`);
+  assert.ok(Math.abs(large / expected / 4 - 1) < 0.25, `${large} for 4 m, not ${expected * 4}`);
+  assert.ok(behind < small * 0.3, `${behind} behind a wall that takes ${small}`);
+  assert.ok(weather.air.at(8, 4).x > 5, 'the wind blows on elsewhere');
+});
+
+test('a slanted board turns the wind upward', () => {
+  const { weather } = pushOn([path([13, 2], [16, 5])]);
+  assert.ok(weather.air.at(15, 5).y > 2, `rises at ${weather.air.at(15, 5).y}`);
+});
+
+test('a sail carries a boat along, and it goes slower than the wind', () => {
+  const { draw, run } = basin({ winds: [{ x: 0, y: 0, w: 40, h: 9, vx: 10 }] });
+  const hull = [[3, 1.1], [3.8, 0], [8.2, 0], [9, 1.1], [3, 1.1]];
+  const boat = draw([path(...hull), path([6, 0.5], [6, 4.5])], 'fine');
+  run(8);
+  const { x } = boat.body.translation();
+  assert.ok(x > 14 && x < 40, `sailed to ${x}`);
+  assert.ok(Math.abs(boat.body.rotation()) < 0.6, 'upright');
+});
+
+test('things without a body, as in a recording, still stir the water', () => {
+  const weather = new Weather({ water: [{ x: 0, y: 0, w: 20 }], solids: [{ points: path([-1, -9], [21, -9], [21, -3], [-1, -3]) }] });
+  const key = {};
+  for (let i = 0; i < 60; i++) {
+    weather.update(DT, [{
+      key, outlines: () => [{ points: circle(0, 0, 0.8).slice(0, -1), closed: true, width: 0.18 }],
+      pose: { x: 10, y: 3 - i * 0.08, angle: 0 },
+    }]);
+  }
+  assert.ok(weather.splashes.length > 0, 'splashes');
+  assert.ok(Math.max(...weather.pools[0].surface) > 0.05, 'waves');
+  weather.reset();
+  assert.ok(Math.max(...weather.pools[0].surface) < 1e-9, 'calm after a reset');
+});

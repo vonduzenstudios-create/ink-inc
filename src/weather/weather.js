@@ -1,0 +1,451 @@
+import { Air, AIR_DENSITY } from './air.js';
+import { Pool, WATER_DENSITY } from './pool.js';
+import { CELL, Silhouette } from './silhouette.js';
+
+// How hard water and air push on a piece of outline, compared to stopping dead what flows into it.
+const WATER_FRONT = 1.1; // on a side that moves into the water
+const WATER_BACK = 0.4; // and the pull on a side that moves away from it
+const WATER_RUB = 0.11; // along the outline, which lets a turning loop paddle itself along
+const AIR_FRONT = 1.3;
+const AIR_BACK = 0.7;
+const AIR_RUB = 0.02;
+const FEEL_AIR = 0.9; // metres in front of a piece at which the wind that meets it is measured
+const FEEL_LOSS = 1.65; // and how much faster it would be there on a finer grid (from plates held in a steady wind)
+
+const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
+const SPLASH_SPEED = 1.6; // metres per second at which something hits the water hard enough to splash
+
+/**
+ * Water and wind, and what they do to everything that moves.
+ *
+ * Objects are plain data: { key, shape, outlines, pose, body, art, onCargo, onLoad }.
+ * - key stays the same for as long as it is the same object
+ * - shape changes whenever the object has bent into another shape. It can be left out.
+ * - outlines() describes its shape, for Silhouette
+ * - pose is { x, y, angle }
+ * - body is its Rapier body. Without one the object still stirs the water and turns the wind,
+ *   but isn't pushed itself, which is what playing back a recording needs.
+ * - art is the three.js object that shows it, already placed for the frame being drawn. Without
+ *   one it is drawn at its pose.
+ * - onCargo(cargo) is told when the water it carries changes: { area, centre, inertia, density }
+ * - onLoad(loads) is told what pushes on each part: a Map from owner to { fx, fy, torque }
+ */
+export class Weather {
+  /** Things that just hit the water: { x, y, speed, size }. Emptied by whoever draws them. */
+  splashes = [];
+
+  #afloat = new Set(); // handles of bodies that touch water
+  #shapes = new Map(); // key: { silhouette, object, sides }
+
+  constructor({ water = [], winds = [], solids = [] }, gravity = 20) {
+    this.gravity = gravity;
+    this.pools = water.map((spec) => new Pool(spec, solids, gravity));
+    this.air = winds.length ? new Air(winds, solids, this.pools) : null;
+  }
+
+  /** The shapes in the water and wind now: [{ silhouette, object }]. */
+  get shapes() {
+    return this.#shapes.values();
+  }
+
+  /** Put the water at rest and forget every object. */
+  reset() {
+    this.#shapes.clear();
+    this.#afloat.clear();
+    this.splashes = [];
+    for (const pool of this.pools) pool.reset();
+    this.air?.reset();
+  }
+
+  /** One fixed step. Call it before the physics step. */
+  update(dt, objects) {
+    this.#meet(objects);
+    this.#afloat.clear();
+    for (const shape of this.#shapes.values()) {
+      const { silhouette, object } = shape;
+      const spilled = silhouette.tilt(object.pose.angle);
+      if (spilled) this.#give(object.pose.x, spilled);
+      if (spilled || shape.sides === undefined || shape.revision !== silhouette.revision) {
+        shape.sides = silhouette.facets.map((facet) => silhouette.sidesOf(facet));
+        shape.revision = silhouette.revision;
+        if (silhouette.water || shape.laden) this.#tellCargo(shape);
+      }
+      this.#takeRoom(shape);
+    }
+    for (const pool of this.pools) pool.settle();
+    for (const shape of this.#shapes.values()) this.#act(shape, dt);
+    for (const pool of this.pools) {
+      if (this.air) for (let i = 0; i < pool.count; i++) pool.wind[i] = this.air.at(pool.columnX(i), pool.level + 0.8).x;
+      pool.update(dt);
+    }
+    this.air?.update(dt);
+  }
+
+  /** True if water held up some of a body in the last step. */
+  isAfloat(body) {
+    return this.#afloat.has(body.handle);
+  }
+
+  /** The pool at x whose water is above y, or undefined. */
+  poolAt(x, y) {
+    return this.pools.find((pool) => pool.surfaceAt(x) > y);
+  }
+
+  /** True if a point is under water, and not in a dry space such as the inside of a boat. */
+  isWet({ x, y }) {
+    if (!this.poolAt(x, y)) return false;
+    for (const { silhouette, object } of this.#shapes.values()) {
+      const at = toLocal(object.pose, x, y);
+      if (silhouette.isDry(at.x, at.y)) return false;
+    }
+    return true;
+  }
+
+  /** Something that isn't an object, such as the player, falls in. */
+  splashAt(x, speed, size = 0.6) {
+    const pool = this.pools.find((p) => x > p.x && x < p.right);
+    if (!pool) return;
+    pool.splash(x, speed, size);
+    this.splashes.push({ x, y: pool.surfaceAt(x), speed, size });
+  }
+
+  /** Notice objects that are new or gone. Water in the ones that are gone runs back. */
+  #meet(objects) {
+    const old = this.#shapes;
+    this.#shapes = new Map();
+    for (const object of objects) {
+      const shape = old.get(object.key) ?? { silhouette: new Silhouette(object.outlines()), bent: object.shape, laden: false };
+      old.delete(object.key);
+      if (shape.bent !== object.shape) {
+        const before = shape.silhouette;
+        shape.silhouette = new Silhouette(object.outlines());
+        shape.bent = object.shape;
+        this.#give(object.pose.x, shape.silhouette.replace(before));
+        shape.sides = undefined;
+      }
+      shape.object = object;
+      this.#shapes.set(object.key, shape);
+    }
+    for (const { silhouette, object } of old.values()) if (silhouette.water) this.#give(object.pose.x, silhouette.water);
+  }
+
+  /** Water that ran out of something falls into the pool below it, if there is one. */
+  #give(x, area) {
+    if (!area) return;
+    this.pools.find((pool) => x > pool.x && x < pool.right)?.pour(x, area);
+  }
+
+  #poolNear({ silhouette, object: { pose } }) {
+    const { reach } = silhouette;
+    return this.pools.find((p) => pose.x + reach > p.x && pose.x - reach < p.right && pose.y - reach < p.level + 2);
+  }
+
+  /**
+   * Tell the water how much room an object takes up below its average surface. Leaving out the
+   * waves matters: water that an object lifts would cover more of it, and lift itself further.
+   */
+  #takeRoom(shape) {
+    const pool = this.#poolNear(shape);
+    if (!pool) return;
+    eachCell(shape, (rx, ry, x, y) => {
+      const share = Math.min(1, (pool.mean - y) / CELL + 0.5);
+      if (share > 0) pool.displace(x, share * CELL ** 2);
+    });
+  }
+
+  #act(shape, dt) {
+    const { silhouette, object } = shape;
+    const { pose, body } = object;
+    const push = new Push(pose, body, shape.last, dt);
+    shape.last = pose;
+    const pool = this.#poolNear(shape);
+    if (pool) {
+      this.#fill(shape, pool, dt);
+      this.#float(shape, pool, push);
+    }
+    this.#rub(shape, pool, push);
+    if (silhouette.water) this.#carry(shape, push);
+    if (!body) return;
+    const loads = push.apply(dt);
+    object.onLoad?.(loads);
+  }
+
+  /** Water comes in over the lowest edge of a hollow that is under the surface. */
+  #fill(shape, pool, dt) {
+    const { silhouette, object: { pose } } = shape;
+    let changed = false;
+    for (const hollow of silhouette.hollows) {
+      const lip = toWorld(pose, hollow.lip.x, hollow.lip.y);
+      const over = pool.surfaceAt(lip.x) - (pose.y + hollow.spill);
+      const room = hollow.capacity - hollow.water;
+      if (over <= 0 || room <= 1e-6) continue;
+      const wanted = Math.min(room, POUR_IN * over ** 1.5 * dt);
+      hollow.water += -pool.pour(lip.x, -wanted);
+      changed = true;
+    }
+    if (changed) this.#tellCargo(shape);
+  }
+
+  #tellCargo(shape) {
+    const { silhouette, object } = shape;
+    const cargo = silhouette.cargo();
+    shape.laden = cargo !== null;
+    object.onCargo?.(cargo && { ...cargo, density: WATER_DENSITY });
+  }
+
+  /**
+   * Every bit of the object that keeps water out pushes up with the weight of the water it
+   * takes the place of. The sum is what makes things float level, lean or roll over.
+   */
+  #float(shape, pool, push) {
+    const lift = WATER_DENSITY * this.gravity * CELL ** 2;
+    eachCell(shape, (rx, ry, x, y, owner) => {
+      const share = Math.min(1, (pool.surfaceAt(x) - y) / CELL + 0.5);
+      if (share > 0) push.force(rx, ry, -lift * share * pool.slopeAt(x), lift * share, owner);
+    });
+    if (push.lifted) this.#afloat.add(push.body.handle);
+  }
+
+  /** Water inside already counts as part of the body's weight. This tells which parts it rests on. */
+  #carry({ silhouette, object: { pose } }, push) {
+    const cos = Math.cos(pose.angle);
+    const sin = Math.sin(pose.angle);
+    const weight = WATER_DENSITY * this.gravity * CELL ** 2;
+    for (const { cells, water } of silhouette.hollows) {
+      const count = Math.min(cells.length, water / CELL ** 2);
+      for (let i = 0; i < count; i++) {
+        const lx = silhouette.xOf(cells[i]);
+        const ly = silhouette.yOf(cells[i]);
+        push.load(silhouette.owner[cells[i]], lx * cos - ly * sin, lx * sin + ly * cos, 0, -weight * Math.min(1, count - i));
+      }
+    }
+  }
+
+  /** Water and air push on every piece of outline that they flow against. */
+  #rub(shape, pool, push) {
+    const { silhouette, object: { pose }, sides } = shape;
+    const { air } = this;
+    const cos = Math.cos(pose.angle);
+    const sin = Math.sin(pose.angle);
+    const across = air ? spanOf(silhouette, cos, sin) : 0;
+    silhouette.facets.forEach((facet, i) => {
+      const rx = facet.x * cos - facet.y * sin;
+      const ry = facet.x * sin + facet.y * cos;
+      const nx = facet.nx * cos - facet.ny * sin;
+      const ny = facet.nx * sin + facet.ny * cos;
+      const x = pose.x + rx;
+      const y = pose.y + ry;
+      const [front, back] = sides[i];
+      const v = push.speedAt(rx, ry);
+      const surface = pool ? pool.surfaceAt(x) : -Infinity;
+      const wet = surface > y;
+      if (wet) {
+        const flowing = pool.speedAt(x);
+        const into = (v.x - flowing) * nx + v.y * ny;
+        const along = (v.x - flowing) * -ny + v.y * nx;
+        const share = pushOn(into, front, back, WATER_FRONT, WATER_BACK);
+        const c = (WATER_DENSITY * facet.length) / 2;
+        push.drag(rx, ry, nx, ny, c * share * Math.abs(into), flowing, 0, facet.owner);
+        if (front || back) push.drag(rx, ry, -ny, nx, c * WATER_RUB * (Math.abs(along) + 0.2), flowing, 0, facet.owner);
+        if (facet.wet === false && Math.abs(into) > SPLASH_SPEED) this.#splash(pool, x, surface, Math.abs(into), facet.length, shape);
+      } else if (air) {
+        const wind = this.#windOn(x, y, nx, ny, across);
+        const into = (v.x - wind.x) * nx + (v.y - wind.y) * ny;
+        const share = pushOn(into, front, back, AIR_FRONT, AIR_BACK);
+        const c = (AIR_DENSITY * facet.length) / 2;
+        push.drag(rx, ry, nx, ny, c * share * Math.abs(into), wind.x, wind.y, facet.owner);
+        const along = (v.x - wind.x) * -ny + (v.y - wind.y) * nx;
+        push.drag(rx, ry, -ny, nx, c * AIR_RUB * Math.abs(along), wind.x, wind.y, facet.owner);
+        // The outline runs along (-ny, nx).
+        const hx = (-ny * facet.length) / 2;
+        const hy = (nx * facet.length) / 2;
+        if (front || back) air.block(x - hx, y - hy, x + hx, y + hy);
+      }
+      facet.wet = wet;
+    });
+  }
+
+  /**
+   * The wind that a piece of outline meets. The air right in front of a sail has already slowed
+   * down because of that sail, so look a little ahead and allow for how much it slowed there.
+   */
+  #windOn(x, y, nx, ny, span) {
+    const a = this.air.at(x + nx * FEEL_AIR, y + ny * FEEL_AIR);
+    const b = this.air.at(x - nx * FEEL_AIR, y - ny * FEEL_AIR);
+    const fromFront = -(a.x * nx + a.y * ny);
+    const fromBack = b.x * nx + b.y * ny;
+    if (fromFront <= 0 && fromBack <= 0) return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const [ahead, speed, side] = fromFront > fromBack ? [a, fromFront, -1] : [b, fromBack, 1];
+    const more = speed * (Math.min(2, Math.hypot(FEEL_AIR, span / 2) / FEEL_AIR) * FEEL_LOSS - 1) * side;
+    return { x: ahead.x + nx * more, y: ahead.y + ny * more };
+  }
+
+  #splash(pool, x, y, speed, length, { silhouette, object: { pose } }) {
+    pool.splash(x, speed * length * 2, 0.5);
+    // Drops fly up beside a hull, not inside it.
+    const near = silhouette.facets.map((facet) => toWorld(pose, facet.x, facet.y)).filter((p) => p.y < y + 0.6);
+    const left = Math.min(x, ...near.map((p) => p.x)) - 0.1;
+    const right = Math.max(x, ...near.map((p) => p.x)) + 0.1;
+    x = x - left < right - x ? left : right;
+    const last = this.splashes.at(-1);
+    if (last && Math.abs(last.x - x) < 0.6) {
+      last.speed = Math.max(last.speed, speed);
+      last.size += length;
+    } else if (this.splashes.length < 40) this.splashes.push({ x, y, speed, size: length });
+  }
+}
+
+/** Visit every bit of an object that keeps water out, with its place from the object's origin and in the world. */
+function eachCell({ silhouette, object: { pose } }, visit) {
+  const { solid, hollows, owner } = silhouette;
+  const cos = Math.cos(pose.angle);
+  const sin = Math.sin(pose.angle);
+  const each = (cell) => {
+    const lx = silhouette.xOf(cell);
+    const ly = silhouette.yOf(cell);
+    const rx = lx * cos - ly * sin;
+    const ry = lx * sin + ly * cos;
+    visit(rx, ry, pose.x + rx, pose.y + ry, owner[cell]);
+  };
+  solid.forEach(each);
+  for (const { cells } of hollows) cells.forEach(each);
+}
+
+/** How much of the full push a piece takes from its two sides, when it moves along its normal. */
+function pushOn(into, front, back, ahead, behind) {
+  return into > 0 ? front * ahead + back * behind : back * ahead + front * behind;
+}
+
+/** Height of a shape across a level wind. */
+function spanOf({ facets }, cos, sin) {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const { x, y } of facets) {
+    const h = x * sin + y * cos;
+    low = Math.min(low, h);
+    high = Math.max(high, h);
+  }
+  return high - low;
+}
+
+export function toWorld({ x, y, angle }, lx, ly) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x + lx * cos - ly * sin, y: y + lx * sin + ly * cos };
+}
+
+export function toLocal({ x, y, angle }, wx, wy) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: (wx - x) * cos + (wy - y) * sin, y: (wy - y) * cos - (wx - x) * sin };
+}
+
+/**
+ * Adds up the forces on one body in a step. Drag is worked out for the speed that the body
+ * will have after the step, not the one before it. Otherwise water would throw light drawings
+ * back faster than they came in.
+ */
+class Push {
+  #fx = 0;
+  #fy = 0;
+  #torque = 0;
+  // Resistance: how much force each speed (x, y, turning) meets. It is symmetric.
+  #k = { xx: 0, xy: 0, yy: 0, xt: 0, yt: 0, tt: 0 };
+  #drags = [];
+  #loads = new Map();
+
+  constructor(pose, body, last, dt) {
+    this.body = body;
+    if (!body) {
+      // In a recording, speeds have to be read from how far things moved.
+      const turn = last ? pose.angle - last.angle : 0;
+      this.cx = this.cy = 0;
+      this.v = last ? { x: (pose.x - last.x) / dt, y: (pose.y - last.y) / dt } : { x: 0, y: 0 };
+      this.spin = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+      return;
+    }
+    const c = body.worldCom();
+    this.cx = c.x - pose.x;
+    this.cy = c.y - pose.y;
+    this.v = body.linvel();
+    this.spin = body.angvel();
+  }
+
+  get lifted() {
+    return this.#fy > 0;
+  }
+
+  speedAt(rx, ry) {
+    return { x: this.v.x - this.spin * (ry - this.cy), y: this.v.y + this.spin * (rx - this.cx) };
+  }
+
+  /** (rx, ry) is the place it works at, from the body's origin in world directions. */
+  force(rx, ry, fx, fy, owner) {
+    if (!this.body) return;
+    this.#fx += fx;
+    this.#fy += fy;
+    this.#torque += (rx - this.cx) * fy - (ry - this.cy) * fx;
+    this.load(owner, rx, ry, fx, fy);
+  }
+
+  /** Resist moving along n through something that itself moves at (ux, uy). */
+  drag(rx, ry, nx, ny, c, ux, uy, owner) {
+    if (!this.body || c <= 0) return;
+    const x = rx - this.cx;
+    const y = ry - this.cy;
+    const turn = x * ny - y * nx;
+    const speed = this.v.x * nx + this.v.y * ny + this.spin * turn - ux * nx - uy * ny;
+    this.#fx -= c * speed * nx;
+    this.#fy -= c * speed * ny;
+    this.#torque -= c * speed * turn;
+    const k = this.#k;
+    k.xx += c * nx * nx;
+    k.xy += c * nx * ny;
+    k.yy += c * ny * ny;
+    k.xt += c * nx * turn;
+    k.yt += c * ny * turn;
+    k.tt += c * turn * turn;
+    this.#drags.push({ rx, ry, nx, ny, c, speed, turn, owner });
+  }
+
+  /** Note what a part has to bear, without pushing the body. */
+  load(owner, rx, ry, fx, fy) {
+    let load = this.#loads.get(owner);
+    if (!load) this.#loads.set(owner, (load = { fx: 0, fy: 0, torque: 0 }));
+    load.fx += fx;
+    load.fy += fy;
+    load.torque += rx * fy - ry * fx;
+  }
+
+  /** Change the body's speed. Returns the force on each part of it, about the body's origin. */
+  apply(dt) {
+    if (!this.#fx && !this.#fy && !this.#torque) return this.#loads;
+    const { body } = this;
+    const k = this.#k;
+    const m = body.mass();
+    const change = solve3(
+      m + dt * k.xx, dt * k.xy, dt * k.xt, m + dt * k.yy, dt * k.yt, body.principalInertia() + dt * k.tt,
+      dt * this.#fx, dt * this.#fy, dt * this.#torque,
+    );
+    for (const { rx, ry, nx, ny, c, speed, turn, owner } of this.#drags) {
+      const f = -c * (speed + change[0] * nx + change[1] * ny + change[2] * turn);
+      this.load(owner, rx, ry, f * nx, f * ny);
+    }
+    body.setLinvel({ x: this.v.x + change[0], y: this.v.y + change[1] }, true);
+    body.setAngvel(this.spin + change[2], true);
+    return this.#loads;
+  }
+}
+
+/** Solve a symmetric 3 by 3 system: [a b c; b d e; c e f] x = (p, q, r). */
+function solve3(a, b, c, d, e, f, p, q, r) {
+  const A = d * f - e * e;
+  const B = c * e - b * f;
+  const C = b * e - c * d;
+  const det = a * A + b * B + c * C;
+  return [
+    (A * p + B * q + C * r) / det,
+    (B * p + (a * f - c * c) * q + (b * c - a * e) * r) / det,
+    (C * p + (b * c - a * e) * q + (a * d - b * b) * r) / det,
+  ];
+}

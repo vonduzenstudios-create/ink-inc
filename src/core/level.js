@@ -40,7 +40,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     art.position.z = 1;
     root.add(art);
     physics.track(body, art);
-    movable.push({ body, art, home: { x, y } });
+    const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
+    movable.push({ body, outline, art, home: { x, y } });
   }
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
@@ -59,8 +60,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   return {
     /** All of the level's artwork. */
     root,
-    /** Everything that can move, as { body, art }, always in the same order. */
-    movers: [...movable, ...seesaws.map(({ body, plank }) => ({ body, art: plank }))],
+    /** Everything that can move, as { body, outline, art }, always in the same order. The outline is around the body. */
+    movers: [...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank }))],
     exit,
     thorns,
     stains,

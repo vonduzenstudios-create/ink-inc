@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { StrokeArt } from '../ink/art.js';
 import { dist, pathLength, resample } from '../ink/geometry.js';
 import { dip, INKS } from '../ink/inks.js';
+import { feltShape, shownPose } from '../weather/things.js';
 import { ANGLE, BEND_POINTS } from './format.js';
 
 const SPACING = 0.12; // metres between the points of a line that is drawn again
@@ -59,6 +60,18 @@ export class InkBody {
     }
   }
 
+  /** This drawing as Weather wants it, to stir the water and turn the wind. */
+  get thing() {
+    this.felt = feltShape(this.felt, this.#parts.map(({ bent, points }) => bent ?? points));
+    return {
+      key: this,
+      shape: this.felt,
+      outlines: () => this.#parts.map(({ closed, art }, k) => ({ points: this.felt[k], closed, width: art.ink.width })),
+      pose: shownPose(this.group),
+      art: this.group,
+    };
+  }
+
   /** Let fresh ink dry. */
   dry(dt) {
     if (this.wet && !this.wet.dry(dt)) this.wet = null;
@@ -94,6 +107,7 @@ function bendTo(part, values) {
     x: p.x + along(values, 0, i / last) / 100,
     y: p.y + along(values, 1, i / last) / 100,
   }));
+  part.bent = bent;
   art.setShape({ points: bent, closed: false }, { local: true });
 }
 

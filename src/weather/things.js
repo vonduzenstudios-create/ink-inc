@@ -1,0 +1,62 @@
+import { dist } from '../ink/geometry.js';
+import { pieceCount } from '../ink/parts.js';
+import { updateMass } from '../ink/stroke.js';
+
+const poseOf = (body) => ({ ...body.translation(), angle: body.rotation() });
+
+const BENT = 0.035; // metres a drawing bends before its shape is worked out again
+
+/**
+ * The lines of a drawing, as lists of points. Gives back the same answer as last time until
+ * they have bent enough to matter.
+ */
+export function feltShape(last, now) {
+  const same = last?.every((points, k) => points.every((p, i) => dist(p, now[k][i]) < BENT));
+  return same ? last : now;
+}
+
+/** A finished drawing, as Weather wants it. */
+export function drawnThing(stroke) {
+  const { body, bend, parts } = stroke;
+  stroke.felt = feltShape(stroke.felt, parts.map((part) => bend?.pointsOf(part) ?? part.points));
+  const { felt } = stroke;
+  return {
+    key: stroke,
+    shape: felt,
+    outlines: () => parts.map((part, k) => ({
+      points: felt[k],
+      closed: part.closed,
+      width: part.ink.width,
+      owners: Array.from({ length: part.closed ? part.points.length : pieceCount(part) }, (_, i) =>
+        bend?.blockOf(part, part.closed ? 0 : i) ?? 0),
+    })),
+    pose: poseOf(body),
+    body,
+    art: stroke.group,
+    onCargo(cargo) {
+      stroke.cargo = cargo && { area: cargo.area * cargo.density, centre: cargo.centre, inertia: cargo.inertia * cargo.density };
+      updateMass(stroke);
+    },
+    onLoad(loads) {
+      if (bend) bend.loads = loads;
+    },
+  };
+}
+
+/** Something solid that belongs to the level: { body, outline, art }, with the outline around its body. */
+export function levelThing({ body, outline, art }) {
+  return { ...levelScenery({ outline, art }), key: body.handle, pose: poseOf(body), body };
+}
+
+/** The same in a recording, where only its artwork moves. */
+export function levelScenery({ outline, art }) {
+  return {
+    key: art,
+    outlines: () => [{ points: outline, closed: true, width: 0.1 }],
+    pose: shownPose(art),
+    art,
+  };
+}
+
+/** Where something is drawn. */
+export const shownPose = ({ position, rotation }) => ({ x: position.x, y: position.y, angle: rotation.z });

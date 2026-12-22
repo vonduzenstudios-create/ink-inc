@@ -4,6 +4,9 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { levelScenery } from '../weather/things.js';
+import { Weather } from '../weather/weather.js';
+import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
 import { Ghost } from './ghost.js';
@@ -11,6 +14,7 @@ import { InkBody, InkLine } from './inkBody.js';
 import { Timeline } from './timeline.js';
 
 const SNAP = EVENTS.indexOf('snap');
+const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
 const DRAWING_TIME_SCALE = 0.04; // makes the page go gray, as it does while playing
 
 /**
@@ -40,6 +44,8 @@ export class Playback {
     this.physics = createPhysics();
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
+    this.weather = run.level.water || run.level.winds ? new Weather(run.level, -world.gravity.y) : null;
+    this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.ghost = new Ghost({ run, scene: this.#root });
     this.bits = new Bits(this.#root);
     this.pen = penArt();
@@ -95,6 +101,7 @@ export class Playback {
     this.#showLines(frame, stop);
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
+    this.#showWeather(frame, gameDt, jumped);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
     else if (!stop) this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed));
@@ -107,6 +114,7 @@ export class Playback {
     for (const art of [...this.#bodies.values(), ...this.#lines.values()]) art.dispose();
     this.bits.clear();
     this.ghost.dispose();
+    this.weatherArt?.dispose();
     this.level.dispose();
     this.pen.traverse(({ geometry, material }) => {
       geometry?.dispose();
@@ -184,6 +192,21 @@ export class Playback {
       }
       line.show(this.timeline.progressOf(other, this.time));
     });
+  }
+
+  /** Water and wind aren't saved. They are worked out again from how everything moved. */
+  #showWeather(frame, gameDt, jumped) {
+    if (jumped) {
+      this.weather?.reset();
+      this.weatherArt?.reset();
+    }
+    const steps = Math.min(CATCH_UP, Math.floor(frame) - Math.floor(this.#frame));
+    if (this.weather && (steps > 0 || jumped)) {
+      const drawn = [...this.#bodies.values()].filter(({ group }) => group.visible).map(({ thing }) => thing);
+      const things = [...drawn, ...this.level.movers.map(levelScenery)];
+      for (let i = 0; i < Math.max(1, steps); i++) this.weather.update(1 / FRAME_RATE, things);
+    }
+    this.weatherArt?.render(1, gameDt, this.view.camera.position, this.view);
   }
 
   #showPen(stop, progress) {

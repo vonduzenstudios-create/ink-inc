@@ -205,6 +205,25 @@ function readLevel(level) {
   }
   check(outline <= 5000, 'level');
   for (const kind of ['crates', 'seesaws', 'stains', 'clouds']) list(level[kind] ?? [], 100).forEach(place);
+  let water = 0; // and so would a huge pool, or wind over a huge area
+  for (const pool of list(level.water ?? [], 10)) {
+    place(pool);
+    check(pool.w >= 1 && pool.w <= 300 && Math.abs(pool.current ?? 0) <= 20, 'level');
+    water += pool.w;
+  }
+  check(water <= 300, 'level');
+  const winds = list(level.winds ?? [], 10);
+  for (const wind of winds) {
+    place(wind);
+    check(wind.w > 0 && wind.h > 0 && Math.hypot(wind.vx ?? 0, wind.vy ?? 0) <= 60, 'level');
+    check((wind.gust ?? 0) >= 0 && (wind.gust ?? 0) <= 1 && (wind.shelter ?? 0) >= 0 && (wind.shelter ?? 0) <= 1, 'level');
+  }
+  if (winds.length) {
+    const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));
+    check(across('x', 'w') * across('y', 'h') <= 5000, 'level');
+  }
+  const { rain = 0 } = level;
+  check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
   text(level.id);
   return level;
 }
