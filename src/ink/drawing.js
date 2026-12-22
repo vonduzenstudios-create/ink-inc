@@ -1270,7 +1270,12 @@ export class Drawing {
 
   /** Erase drawings and ropes where a brush of this width goes along these points. What is left falls apart. */
   erase(points, width) {
-    const brush = brushOf([points], width);
+    this.eraseAlong([points], width);
+  }
+
+  /** The same along several paths at once. */
+  eraseAlong(paths, width) {
+    const brush = brushOf(paths, width);
     const cut = this.strokes.filter((stroke) => sizeUnder(stroke, brush));
     this.cords.cut(brush, (ink) => {
       const art = new StrokeArt(ink);

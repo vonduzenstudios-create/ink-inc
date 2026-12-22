@@ -9,9 +9,9 @@ const box = (x, y, w, h) => [
 
 /**
  * A test area, not one of the real levels. Metres; outlines run counter-clockwise.
- * Left to right: 3 m ledge, wall-jump shaft, open floor, 30° slope, wide gap with a
- * pillar, a seesaw, a long hill with a boulder on it, a windy pond, and a shore with steel things
- * for magnets: a ruler over a pit, a box on a shelf, and a wall that is too high to jump.
+ * Left to right: a loose sheet of paper that can burn, crates, a fire, 3 m ledge, wall-jump shaft, open floor,
+ * 30° slope, wide gap with a pillar, a seesaw, a long hill with a boulder on it, a windy pond, and a shore with
+ * steel things for magnets: a ruler over a pit, a box on a shelf, and a wall that is too high to jump.
  */
 export const playground = {
   id: 'playground',
@@ -21,12 +21,12 @@ export const playground = {
   ink: { black: 40, helium: 12, glue: 16, whiteout: 14, watercolor: 12, magnet: 16 },
   brushes: ['fineTip', 'pen', 'marker'],
   tilt: { optional: true }, // off until the switch in the corner turns it on
-  bounds: { left: -16, right: 146, bottom: -8, top: 16 },
+  bounds: { left: -61, right: 146, bottom: -8, top: 16 },
   solids: [
     {
       color: GRASS,
       points: [
-        { x: -20, y: -12 },
+        { x: -65, y: -12 },
         { x: 150, y: -12 },
         { x: 150, y: 20 },
         { x: 145, y: 20 },
@@ -52,8 +52,10 @@ export const playground = {
         { x: -10, y: 0 },
         { x: -10, y: 3 },
         { x: -15, y: 3 },
-        { x: -15, y: 20 },
-        { x: -20, y: 20 },
+        { x: -15, y: 0 },
+        { x: -60, y: 0 },
+        { x: -60, y: 20 },
+        { x: -65, y: 20 },
       ],
     },
     { color: STONE, superglue: true, points: box(-6.2, 2.4, 0.8, 6) },
@@ -66,12 +68,18 @@ export const playground = {
     { color: STONE, superglue: true, points: box(127.4, 1.8, 3.4, 0.6) },
   ],
   crates: [
+    { x: -27.5, y: 0.5, size: 1, color: WOOD },
+    { x: -26.4, y: 0.5, size: 1, color: WOOD },
+    { x: -27, y: 1.5, size: 1, color: WOOD },
     { x: 4.4, y: 0.5, size: 1, color: WOOD },
     { x: 4.4, y: 1.5, size: 1, color: WOOD },
     { x: 28.7, y: 4.1, size: 1.2, color: WOOD },
     { x: 102, y: -1.5, size: 1, color: STEEL, steel: true },
     { x: 129.3, y: 2.9, size: 1, color: STEEL, steel: true },
   ],
+  // Whatever is drawn into the fire burns, and can carry it over to the crates and the sheet of paper.
+  fires: [{ x: -21.5, y: 0, w: 1.3 }],
+  paper: { x: -57, y: 0, w: 22, h: 12, speed: 0.6 },
   // Held up by a post, which correction fluid can take away. Then it rolls down the hill at the player.
   boulders: [{ x: 33.72, y: 3.52, r: 1.5, color: STONE }],
   // The crate holds it down. A bucket of water on the other end lifts it.
@@ -80,6 +88,7 @@ export const playground = {
   water: [{ x: 58, y: -2.5, w: 38.5, current: -0.5 }],
   winds: [{ x: 56, y: -2.5, w: 42, h: 11, vx: 11, gust: 0.25, shelter: 0.5 }],
   clouds: [
+    { x: -24, y: 9, scale: 1.2 },
     { x: -9, y: 10.5, scale: 1.1 },
     { x: 3, y: 9, scale: 1.4 },
     { x: 15, y: 11, scale: 1 },

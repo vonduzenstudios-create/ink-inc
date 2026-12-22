@@ -4,6 +4,7 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { FireArt } from '../fire/fireArt.js';
 import { INKS } from '../ink/inks.js';
 import { wear } from '../looks/worn.js';
 import { levelScenery } from '../weather/things.js';
@@ -11,6 +12,7 @@ import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE, TILT } from './format.js';
+import { FireTrack } from './fireTrack.js';
 import { Ghost } from './ghost.js';
 import { InkTrack } from './inkTrack.js';
 import { toPoints } from './shapes.js';
@@ -52,6 +54,8 @@ export class Playback {
     this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
+    this.fire = run.level.fires || run.level.paper ? new FireTrack(run, (on, i) => this.#placesOf(on, i)) : null;
+    this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.ghost = new Ghost({
       run,
       scene: this.#root,
@@ -64,6 +68,12 @@ export class Playback {
     this.pen.rotation.z = -0.62;
     this.pen.visible = false;
     this.#root.add(this.pen);
+  }
+
+  /** What fire can be on: a drawing, a rope or a crate. */
+  #placesOf(on, i) {
+    if (on === 'body') return this.ink.bodyAt(i);
+    return on === 'cord' ? this.ink.cordAt(i) : this.level.movers[i];
   }
 
   /** Put the replay on the page. */
@@ -152,6 +162,9 @@ export class Playback {
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
     this.#showWeather(frame, gameDt, jumped);
+    if (jumped) this.fireArt?.reset();
+    this.fire?.show(frame, jumped);
+    this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
     else this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed), { still: Boolean(stop) });
@@ -165,6 +178,7 @@ export class Playback {
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
+    this.fireArt?.dispose();
     this.level.dispose();
     this.pen.traverse(({ geometry, material }) => {
       geometry?.dispose();

@@ -66,6 +66,16 @@
  *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
  *              if the player never tipped it
  *   events     [[frame, type, a, b]]  see EVENTS
+ *   fire       what burned. Only there in levels with fire:
+ *                page     [{ at, lit, out, fresh, hurry }]  the squares of burning paper that caught fire and that were put
+ *                         out on frame `at`, counted from the lower left in rows (see fire/paperFire.js).
+ *                         fresh is true if the page was whole again first. From then
+ *                         on it burned hurry percent as fast as the level says, at first 100
+ *                marks    [{ on, i, spots }]  what burned on a body, cord or mover, `i` being its number. spots is
+ *                         [[part, along, from, to, before], ...]: a place on it, in thousandths of the way along that
+ *                         part, that burned on frames from <= f < to, and had for `before` frames already
+ *                hearths  [[at, i, out]]  a fire of the level went out (1), or was lit again (0)
+ *                gone     [[at, i]]  a mover burned to ash
  *   look       { slot: item }  what the player wore, see src/looks/items.js. Left out if that was
  *              nothing. Items that this version of the game doesn't know are not shown
  * }
@@ -91,7 +101,7 @@ const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 // Add new ones at the end. The last ones are deaths, see src/deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -130,6 +140,7 @@ export async function encode(run) {
       parts: parts.map((part) => ({ ...part, points: packPoints(part.points), ...(part.rims && { rims: part.rims.map(packPoints) }) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+    ...(run.fire && { fire: { ...run.fire, page: run.fire.page.map((news) => ({ ...news, lit: packSteps(news.lit), out: packSteps(news.out) })) } }),
     ...(run.pace && { pace: packPoints(run.pace) }),
     water: (run.water ?? []).map((drops) => ({ ...drops, points: packPoints(drops.points) })),
     paints: (run.paints ?? []).map((paint) => ({ ...paint, points: packPoints(paint.points) })),
@@ -181,7 +192,7 @@ function readRun(run) {
   };
 
   check(typeof run.share === 'number' && run.share >= 0 && run.share <= 1, 'share');
-  const bodies = list(run.bodies, 1000).map((body) => {
+  const bodies = list(run.bodies, 3000).map((body) => {
     const from = frame(body.from);
     const to = whole(body.to, from + 1, frames);
     const parts = list(body.parts, 200, 1).map((part) => {
@@ -248,10 +259,44 @@ function readRun(run) {
       check(points.length <= MAX_DROPS * 2 && budget.left >= 0, 'water');
       return { at: frame(drops.at), all: drops.all, points, ...(drops.pools && { pools: list(drops.pools, 10).map((area) => whole(area, 0, 1e9)) }) };
     })),
+    ...(run.fire === undefined ? {} : { fire: readFire(run.fire, { frame, frames, budget, bodies, cords: run.cords ?? [], movers: run.movers }) }),
     ...(run.look === undefined ? {} : { look: readLook(run.look) }),
     events: list(run.events, 20000).map((event) => {
       const [at, type, a, b] = list(event, 4, 4);
       return [frame(at), whole(type, 0, EVENTS.length - 1), whole(a), whole(b)];
+    }),
+  };
+}
+
+function readFire(fire, { frame, frames, budget, bodies, cords, movers }) {
+  check(isObject(fire), 'fire');
+  const most = { body: bodies.length, cord: cords.length, mover: movers.length };
+  const squares = (saved) => {
+    let last = 0;
+    return list(saved, 20000).map((step) => whole((last += whole(step)), 0, 20000));
+  };
+  const page = inOrder(list(fire.page, 20000).map(({ at, lit, out, fresh, hurry }) => ({ at: frame(at), lit: squares(lit), out: squares(out), ...(fresh === true && { fresh }), ...(hurry !== undefined && { hurry: whole(hurry, 10, 2000) }) })));
+  const marks = list(fire.marks, 5000).map(({ on, i, spots }) => {
+    check(Object.hasOwn(most, on), 'fire');
+    const read = list(spots, 5000).map((spot) => {
+      const [part, along, from, to, before] = list(spot, 5, 5);
+      return [whole(part, 0, 200), whole(along, 0, 1000), frame(from), whole(to, from, frames), whole(before, 0)];
+    });
+    budget.left -= read.length * 5;
+    return { on, i: whole(i, 0, most[on] - 1), spots: read };
+  });
+  budget.left -= page.reduce((sum, { lit, out }) => sum + lit.length + out.length, 0);
+  check(budget.left >= 0, 'fire');
+  return {
+    page,
+    marks,
+    hearths: list(fire.hearths, 2000).map((change) => {
+      const [at, i, out] = list(change, 3, 3);
+      return [frame(at), whole(i, 0, 100), whole(out, 0, 1)];
+    }),
+    gone: list(fire.gone, 100).map((event) => {
+      const [at, i] = list(event, 2, 2);
+      return [frame(at), whole(i, 0, movers.length - 1)];
     }),
   };
 }
@@ -325,6 +370,15 @@ function readLevel(level) {
     const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));
     check(across('x', 'w') * across('y', 'h') <= 5000, 'level');
   }
+  for (const fire of list(level.fires ?? [], 50)) {
+    place(fire);
+    check((fire.w ?? 1) >= 0.3 && (fire.w ?? 1) <= 20, 'level');
+  }
+  const { paper } = level;
+  if (paper !== undefined) {
+    place(paper);
+    check(paper.w >= 1 && paper.h >= 1 && paper.w * paper.h <= 4000 && (paper.speed ?? 1) > 0 && (paper.speed ?? 1) <= 20, 'level');
+  }
   const { tilt = false } = level;
   const steepest = isObject(tilt) ? (tilt.max ?? 1) : 1; // in degrees
   check((typeof tilt === 'boolean' || isObject(tilt)) && steepest > 0 && steepest <= 45, 'level');
@@ -388,6 +442,9 @@ function unpack(saved, length, budget) {
 
 /** Each point is saved as the step from the one before it. */
 const packPoints = (points) => points.map((v, i) => (i < 2 ? v : v - points[i - 2]));
+
+/** The same for a list of numbers. */
+const packSteps = (values) => values.map((v, i) => (i ? v - values[i - 1] : v));
 
 function readPoints(saved, least) {
   const out = numbers(saved, 8000, 2);

@@ -8,6 +8,9 @@
  *   paint {points, ink, drops}   a tool has brushed ink onto the page (see `tools` in drawing.js).
  *                         drops are the places of painted water, if that is what it was
  *   paintGone             the same object as in `paint`, once it is no longer on the page
+ *   douse {x, y}          water puts out something that burned
+ *   burnUp {x, y}         a crate falls to ash
+ *   flames [{x, y, size}]   something that isn't part of the level burns in this drawn frame
  *   ground {solids, area}   part of the level's ground was erased, or all of it is back. area is a
  *                         box around what changed: {left, right, bottom, top}
  *   player {type, x, y, speed, state}   the player did something: land, jump, wallJump, grab, climb, skid or bounce

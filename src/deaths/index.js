@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Bleed } from './bleed.js';
+import { Burn } from './burn.js';
 import { Burst } from './burst.js';
 import { RollOver, Squash } from './squash.js';
 import { Suffocate } from './suffocate.js';
@@ -22,6 +23,7 @@ export const DEATHS = {
   rollOver: { Effect: RollOver, seconds: 1.3 }, // a: speed to the right. b: radius of what rolls
   bleed: { Effect: Bleed, seconds: 1.5 }, // a: how high the water is above the feet. b: how deep it is below them
   suffocate: { Effect: Suffocate, seconds: 1.7, lingers: true },
+  burn: { Effect: Burn, seconds: 1.35 },
 };
 
 export const SKIP_AFTER = 0.25; // seconds until a key press brings the player back

@@ -66,6 +66,10 @@ export class InkTrack {
     return this.#bodies.get(i);
   }
 
+  cordAt(i) {
+    return this.#cords.get(i);
+  }
+
   dispose() {
     for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values(), this.#glue, this.#filings]) art.dispose();
   }

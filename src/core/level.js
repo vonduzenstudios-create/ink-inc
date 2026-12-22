@@ -33,7 +33,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(art);
     physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
-    movable.push({ body, outline, art, steel, material: steel ? 'steel' : 'crate', home: { x, y } });
+    movable.push({ body, outline, art, steel, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel });
   }
 
   for (const spec of data.boulders ?? []) {
@@ -75,11 +75,16 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
+    /** Take a crate that burned out of the world. It keeps its place in the list of movers, which replays go by. */
+    burnUp,
     rain: data.rain ?? 0,
     /** Put everything that can move back where it started. */
     reset() {
       ground.reset();
-      for (const { body, home } of movable) physics.place(body, home);
+      for (const mover of movable) {
+        if (mover.gone) burnUp(mover, false);
+        physics.place(mover.body, mover.home);
+      }
       for (const seesaw of seesaws) seesaw.reset();
       exit?.reset();
     },
@@ -93,6 +98,12 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       });
     },
   };
+}
+
+function burnUp(mover, gone = true) {
+  mover.gone = gone;
+  mover.art.visible = !gone;
+  mover.body.setEnabled(!gone);
 }
 
 function cloudArt({ x, y, scale, color }) {

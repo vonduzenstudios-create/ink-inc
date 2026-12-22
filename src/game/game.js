@@ -8,6 +8,8 @@ import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
 import { showTilt, Tilt } from '../core/tilt.js';
+import { Fire } from '../fire/fire.js';
+import { FireArt } from '../fire/fireArt.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
 import { whiteout } from '../ink/whiteout.js';
@@ -140,6 +142,10 @@ export class Game {
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
+    this.fire = data.fires || data.paper
+      ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate) })
+      : null;
+    this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.#start();
     this.visuals.openPage(this.level, this.physics);
     this.fold?.start();
@@ -161,6 +167,8 @@ export class Game {
     this.tilt?.reset();
     this.weather?.reset();
     this.weatherArt?.reset();
+    this.fire?.reset();
+    this.fireArt?.reset();
     this.visuals.reset();
     this.#start();
   }
@@ -290,6 +298,7 @@ export class Game {
       this.drawing.dissolve(stains.map((stain) => stain.collider));
       this.drawing.dissolveCords(stains.map((stain) => stain.collider));
     }
+    this.fire?.update(dt, this.hasBegun, this.player.motor.box.y - this.player.motor.box.halfHeight);
     this.visuals.fixedUpdate();
     this.sound.fixedUpdate(dt);
     if (this.state === 'play') this.#check(dt);
@@ -335,6 +344,7 @@ export class Game {
     this.drawing.render(alpha, realDt);
     if (this.fold?.isBusy) this.loop.targetTimeScale = 0;
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
+    this.fireArt?.render(this.view, realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit } = this.level;
     exit?.update(realDt, this.#onPage(this.player.position));
@@ -356,6 +366,14 @@ export class Game {
     const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
     const { ground } = this.level;
     if (ledge?.body?.isValid() && (ledge.body.isFixed() ? !ground.holds(inside) : ground.isGoneFrom(ledge.body, inside))) motor.letGo();
+  }
+
+  /** A crate has burned to ash. */
+  #burnUp(crate) {
+    const { motor } = this.player;
+    if (motor.ledge?.body?.handle === crate.body.handle) motor.letGo();
+    this.level.burnUp(crate);
+    this.recorder.markBurnUp(crate);
   }
 
   /** Where a place was printed on the page, which can be folded. */
@@ -406,8 +424,10 @@ export class Game {
     const { motor } = this.player;
     const gas = this.drawing.gasAt(motor.mouth);
     motor.balloon = gas?.body ?? null;
+    const burned = this.fire?.burnsPlayer(motor.box, dt);
     const crushed = this.crush.after(this.player.motor, dt);
     if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
+    else if (burned) this.#hurt('burn');
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
     else if (exit?.contains(this.#onPage(feet)) && this.player.motor.state === 'ground') this.#finish();
@@ -467,6 +487,7 @@ export class Game {
   #comeBack() {
     this.state = 'play';
     this.crush.reset();
+    this.fire?.startOver();
     this.player.body.setEnabled(true);
     this.player.reset();
     this.player.figure.mesh.visible = true;
@@ -548,6 +569,7 @@ export class Game {
     this.drawing.dispose();
     this.player.dispose();
     this.weatherArt?.dispose();
+    this.fireArt?.dispose();
     this.fold?.dispose();
     this.level.dispose();
     this.physics.dispose();
