@@ -18,6 +18,7 @@ import { Pen } from './pen.js';
 import { planWeights } from './plan.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
+import { BODY } from '../player/tuning.js';
 import { createBody, loopOf, makePart, movePart, shapeStroke, updateMass } from './stroke.js';
 
 const DRAWING_TIME_SCALE = 0.04;
@@ -60,6 +61,7 @@ export class Drawing {
   #view;
   #loop;
   #getPlayerCollider;
+  #getMotor;
   #stepPlayerOver;
   #pens; // one for each brush, because a wider line fits through less
   #mouse; // which tool each mouse button holds
@@ -100,6 +102,7 @@ export class Drawing {
     this.#view = view;
     this.#loop = loop;
     this.#getPlayerCollider = getPlayerCollider;
+    this.#getMotor = getMotor;
     this.#stepPlayerOver = stepPlayerOver;
     this.#pens = Object.fromEntries(Object.entries(BRUSHES).map(([id, { width }]) => [id, new Pen(physics, width)]));
     this.killY = killY;
@@ -736,8 +739,11 @@ export class Drawing {
     this.liftLabel.hidden = !ink?.lift;
     if (!ink?.lift) return;
     const lift = stroke.parts.reduce((sum, { fill }) => sum + (fill?.lift?.kg ?? 0), 0);
-    const spare = Math.round(lift - weightOf(stroke));
-    this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
+    const rider = this.#getMotor?.()?.body.translation();
+    const isRidden = Boolean(rider) && stroke.parts.some((part) => part.cage && isAround(stroke, part, rider));
+    const spare = Math.round(lift - weightOf(stroke) - (isRidden ? BODY.mass : 0));
+    if (isRidden) this.liftLabel.textContent = spare > 0 ? `lifts you and ${spare} kg` : `${-spare} kg too heavy with you`;
+    else this.liftLabel.textContent = spare > 0 ? `lifts ${spare} kg` : `${-spare} kg too heavy`;
     this.#placeLiftLabel(spare > 0);
   }
 
@@ -769,12 +775,23 @@ export class Drawing {
         // The bucket fills a shape with the ink that it was drawn with.
         const ink = tool === 'bucket' ? part.ink : dip(tool, part.ink.brush);
         if (!part.fill?.takes(ink) || this.reserves.left[ink.id] <= 0) continue;
-        const onBody = toLocal(stroke.body, at);
-        const local = stroke.bend ? moveBack(stroke.bend.poseOf(part), onBody) : onBody;
+        const local = seenFrom(stroke, part, at);
         if (containsPoint(part.points, local)) return { stroke, part, ink, local };
       }
     }
     return null;
+  }
+
+  /** The helium at a point that something can be at: { share, body }, with how thick it is up to 1, or null in plain air. */
+  gasAt(at) {
+    let gas = null;
+    for (const stroke of this.strokes) {
+      for (const part of stroke.parts) {
+        const { cage, fill } = part;
+        if (cage && fill?.ink?.lift && fill.share > (gas?.share ?? 0) && isAround(stroke, part, at)) gas = { share: fill.share, body: stroke.body };
+      }
+    }
+    return gas;
   }
 
   /** Dragging out of a press draws a line. */
@@ -1308,6 +1325,14 @@ function worldPoints({ body, bend }, part) {
   return (bend?.pointsOf(part) ?? part.points).map((p) => toWorld(body, p));
 }
 
+/** A place in the world as a part sees it, whose points are where they were before it bent. */
+function seenFrom({ body, bend }, part, at) {
+  const onBody = toLocal(body, at);
+  return bend ? moveBack(bend.poseOf(part), onBody) : onBody;
+}
+
+const isAround = (stroke, part, at) => containsPoint(part.points, seenFrom(stroke, part, at));
+
 const inWorld = (stroke, part) => ({ ...part, points: worldPoints(stroke, part) });
 
 const isTouched = (stroke, points, ink) => stroke.parts.some((part) => touches(points, ink, inWorld(stroke, part)));
@@ -1345,8 +1370,8 @@ function setMotion({ body }, motions) {
 
 /** The round shape that makes a drawing a wheel, if nothing sticks out of it, or null. */
 function findWheel(parts) {
-  for (const { points, fill, ink, rims } of parts) {
-    const radius = fill && !rims ? wheelRadius(points) : 0;
+  for (const { points, closed, cage, ink, rims } of parts) {
+    const radius = closed && !cage && !rims ? wheelRadius(points) : 0;
     if (!radius) continue;
     const { centre } = lineMass(points, ink.width, true);
     if (parts.every((part) => part.points.every((p) => dist(p, centre) < radius * 1.3))) return { radius, centre };

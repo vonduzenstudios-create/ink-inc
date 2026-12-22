@@ -5,7 +5,8 @@ import { Figure } from './figure.js';
 import { PlayerInput } from './input.js';
 import { Motor } from './motor.js';
 import { Puffs } from './puffs.js';
-import { BODY, MOVE } from './tuning.js';
+import { BreathArt } from './breathArt.js';
+import { BODY, BREATH, MOVE } from './tuning.js';
 
 const DEPTH = 3; // drawn in front of the level and its crates
 
@@ -23,8 +24,10 @@ export class Player {
     this.animator = new Animator();
     this.figure = new Figure();
     this.puffs = new Puffs();
+    this.breathArt = new BreathArt();
+    this.dead = false;
     this.scene = scene;
-    scene.add(this.figure.mesh, this.puffs.mesh);
+    scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
     this.deaths = new Deaths({ scene, getSolids, isUnderWater });
 
     this.previous = { ...spawn };
@@ -46,6 +49,7 @@ export class Player {
 
   /** Back to the start. The level restart calls this. */
   reset() {
+    this.dead = false;
     this.motor.reset(this.spawn);
     this.previous = { ...this.spawn };
     Object.assign(this.position, this.spawn);
@@ -55,8 +59,19 @@ export class Player {
   /** Die in one of the ways in src/deaths. What it leaves behind stays on the page after they are back. */
   die(kind, a = 0, b = 0) {
     const { x, y } = this.motor.body.translation();
-    this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b });
+    this.dead = true;
+    // Where the body is now, for as long as they are dead.
+    const follow = () => (this.dead ? { x: this.position.x, y: this.position.y - BODY.halfHeight } : null);
+    this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b, follow });
     this.motor.events = [];
+  }
+
+  /** Breathe what is around the head: `gas` is how much of it is helium, from 0 to 1. Returns false once they are out of breath. */
+  breathe(dt, gas) {
+    const { motor } = this;
+    const change = gas > BREATH.thin ? -gas / BREATH.lasts : 1 / BREATH.returns;
+    motor.breath = Math.min(1, Math.max(0, motor.breath + change * dt));
+    return motor.breath > 0;
   }
 
   /** Let time go by while the player is dead, in place of `fixedUpdate`. */
@@ -108,7 +123,11 @@ export class Player {
 
     const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
     this.shownPose = pose;
-    this.figure.draw(pose, this.animator.turn, this.animator.time);
+    const { breath } = this.motor;
+    this.figure.draw(pose, this.animator.turn, this.animator.time, { breath });
+    if (this.dead) this.breathArt.hide();
+    else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
+    this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
@@ -152,7 +171,8 @@ export class Player {
 
   dispose() {
     this.input.dispose?.();
-    this.scene.remove(this.figure.mesh, this.puffs.mesh);
+    this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh);
+    this.breathArt.dispose();
     this.figure.dispose();
     this.puffs.dispose();
     this.deaths.clear();

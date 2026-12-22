@@ -81,6 +81,13 @@ export const MOVE = {
   bandJump: 0.75, // share of a normal jump off a tight one that is at rest
 };
 
+// Holding their breath in helium.
+export const BREATH = {
+  lasts: 6, // seconds in pure helium. Half as much of it leaves them twice as long
+  thin: 0.1, // share of helium that they don't notice
+  returns: 2, // seconds of air until all of it is back
+};
+
 // Pushing loose things by hand. Metres, seconds and newtons.
 export const PUSH = {
   force: 1400, // the strongest push. It fades to nothing at topSpeed, so heavy things go slowly

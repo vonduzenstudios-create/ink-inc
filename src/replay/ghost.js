@@ -15,6 +15,7 @@ class Puppet {
   ledge = { point: { x: 0, y: 0 } };
   events = [];
   climbProgress = 0;
+  breath = 1;
   crouching = false;
   surfaceSpeed = 0;
   rope = null;
@@ -50,6 +51,7 @@ export class Ghost extends Player {
     const hold = { x: player.ledgeX[i] / 100, y: player.ledgeY[i] / 100 };
     motor.hold = motor.pushing && hold.x ? hold : null; // it is 0 against a wall, and in older runs
     motor.climbProgress = player.climb[i] / 100;
+    motor.breath = (player.breath?.[i] ?? 100) / 100;
     motor.headroom = player.climb[i] / 100;
     motor.surfaceSpeed = motor.rope ? 0 : mix(player.speed) / 10;
     motor.velocity = this.#velocityAt(i);
@@ -61,6 +63,7 @@ export class Ghost extends Player {
   advance(at, dt) {
     const wasGone = this.gone;
     this.pose(at);
+    this.dead = this.gone;
     if (this.gone && !wasGone) {
       // Runs from before there were several deaths don't say which one it was.
       const { kind, a, b } = this.fate ?? { kind: 'burst' };
@@ -79,6 +82,7 @@ export class Ghost extends Player {
     this.deaths.clear();
     this.fate = null;
     this.pose(at);
+    this.dead = this.gone;
     this.clock += 1e-3;
     this.render(1);
   }
