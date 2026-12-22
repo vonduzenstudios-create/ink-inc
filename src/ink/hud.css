@@ -5,6 +5,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  pointer-events: none; /* only the buttons, or the gaps around them would stop the pen */
 }
 
 .ink-hud button {
@@ -17,6 +18,7 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.55;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .ink-hud button.selected {
