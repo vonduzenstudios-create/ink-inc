@@ -55,7 +55,8 @@ export class DropsArt {
   /** isDry tells if a point is inside something that keeps water out: drops don't show in there. */
   render(dt, waterAt, isDry) {
     this.#drops = this.#drops.filter((d) => {
-      d.vy -= this.gravity * dt;
+      d.vx += page.down.value.x * this.gravity * dt;
+      d.vy += page.down.value.y * this.gravity * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       if (isDry(d.x, d.y)) return false;
@@ -102,7 +103,8 @@ export class RainArt {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 3));
     geometry.setIndex(index);
-    this.uniforms = { clock: { value: 0 }, middle: { value: new THREE.Vector2() }, slant: { value: slant }, drain: page.drain };
+    this.slant = slant;
+    this.uniforms = { fallen: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, way: { value: new THREE.Vector2() }, drain: page.drain };
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -110,16 +112,14 @@ export class RainArt {
       uniforms: this.uniforms,
       vertexShader: /* glsl */ `
         attribute vec3 seed;
-        uniform float clock;
+        uniform vec2 fallen;
         uniform vec2 middle;
-        uniform float slant;
+        uniform vec2 way;
         varying float up;
         void main() {
           vec2 area = vec2(${RAIN_AREA.width.toFixed(1)}, ${RAIN_AREA.height.toFixed(1)});
-          float fallen = clock * ${RAIN_SPEED.toFixed(1)} * seed.z;
-          vec2 p = seed.xy + vec2(slant * fallen, -fallen);
+          vec2 p = seed.xy + fallen * seed.z;
           p = middle + mod(p - middle, area) - area / 2.0; // the same rain, wherever the view goes
-          vec2 way = normalize(vec2(-slant, 1.0));
           p += way * position.y * 0.85 * seed.z + vec2(way.y, -way.x) * position.x * 0.035;
           up = position.y;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, ${RAIN_DEPTH.toFixed(1)}, 1.0);
@@ -137,7 +137,12 @@ export class RainArt {
   }
 
   render(dt, { x, y }) {
-    this.uniforms.clock.value += dt;
+    const { fallen, way } = this.uniforms;
+    // The slant turns along with the way down.
+    const { x: dx, y: dy } = page.down.value;
+    way.value.set(this.slant * dy - dx, -dy - this.slant * dx); // back up along its path
+    fallen.value.addScaledVector(way.value, -RAIN_SPEED * dt);
+    way.value.normalize();
     this.uniforms.middle.value.set(x, y);
   }
 }

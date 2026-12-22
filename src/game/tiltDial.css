@@ -1,0 +1,90 @@
+/* How far the page is tipped, in the corner of the game. */
+.tilt-dial {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 6px;
+  border: 2.5px solid #141416;
+  border-radius: 14px 9px 16px 8px / 9px 15px 8px 14px;
+  background: #fbfaf6;
+  color: #141416;
+  font-family: ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  user-select: none;
+}
+
+.tilt-dial button {
+  border: 0;
+  border-radius: 9px 7px 10px 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tilt-dial .sheet-switch {
+  width: 66px;
+  padding: 0 0 3px;
+  text-align: center;
+}
+
+.tilt-dial .sheet-switch:disabled {
+  cursor: default;
+}
+
+.tilt-dial button:hover:not(:disabled) {
+  background: #e9edf5;
+}
+
+.tilt-dial .tip {
+  padding: 8px 5px;
+}
+
+.tilt-dial .tip:active:not(:disabled) {
+  background: #ffe88a;
+}
+
+.tilt-dial kbd {
+  display: block;
+  min-width: 14px;
+  padding: 3px 4px;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  font: inherit;
+}
+
+.tilt-dial svg {
+  display: block;
+  width: 46px;
+  height: 40px;
+  margin: 0 auto;
+}
+
+.tilt-dial .sheet {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+
+.tilt-dial .rule {
+  fill: none;
+  stroke: #6db6ea;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.tilt-dial.off .tip,
+.tilt-dial.off svg {
+  opacity: 0.35;
+}
+
+.tilt-dial button:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 1px;
+}

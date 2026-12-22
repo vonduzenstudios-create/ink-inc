@@ -63,6 +63,8 @@
  *              moment, about once a second while water flows. Playback works out how it moves in
  *              between, and these keep it true. `pools` is how much water the level's
  *              pools held, in square centimetres. Can be left out
+ *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
+ *              if the player never tipped it
  *   events     [[frame, type, a, b]]  see EVENTS
  *   look       { slot: item }  what the player wore, see src/looks/items.js. Left out if that was
  *              nothing. Items that this version of the game doesn't know are not shown
@@ -78,6 +80,7 @@ export const FRAME_RATE = 60;
 export const MAX_FRAMES = FRAME_RATE * 60 * 15;
 export const MAX_BYTES = 256 * 1024;
 export const ANGLE = 1 / 200; // radians
+export const TILT = 1 / 2000; // radians. Finer, because the whole view turns
 export const BEND_POINTS = 7;
 export const FOOT_REACH = 0.3; // metres
 export const CORD_POINTS = 9;
@@ -95,6 +98,7 @@ export const BODY_TRACKS = ['x', 'y', 'angle'];
 const MAX_INFLATED = 3 * 1024 * 1024;
 const MAX_SAMPLES = 2e6; // in all tracks together, so that reading one stays quick
 const MAX_VALUE = 1e6;
+const MOST_TILT = 0.8; // radians
 
 /** The player's pose for one frame as a number: what they do, where they face, and how. */
 export const packPose = ({ state, facing, skidding, pushing, crouching }) =>
@@ -110,11 +114,12 @@ export const unpackPose = (pose) => ({
 
 /** Turn a run into bytes. Throws if it is too long. */
 export async function encode(run) {
-  const tracks = [run.player, ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
+  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
   const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
   const saved = {
     ...run,
     player: mapValues(run.player, pack),
+    ...(run.tilt && { tilt: pack(run.tilt) }),
     movers: run.movers.map((mover) => mapValues(mover, pack)),
     bodies: run.bodies.map(({ x, y, angle, bends, parts, ...rest }) => ({
       ...rest,
@@ -205,6 +210,7 @@ function readRun(run) {
     ...(run.pace === undefined ? {} : { pace: readPace(run.pace, frames) }),
     exit: frame(run.exit),
     player: checkPlayer(tracks(run.player, 'breath' in run.player ? [...PLAYER_TRACKS, 'breath'] : PLAYER_TRACKS, frames)),
+    ...(run.tilt === undefined ? {} : { tilt: checkTilt(track(run.tilt, frames)) }),
     movers: list(run.movers, 100).map((mover) => tracks(mover, BODY_TRACKS, frames)),
     bodies,
     lines: inOrder(list(run.lines, 2000).map((line) => ({
@@ -267,6 +273,11 @@ function checkPlayer(player) {
   return player;
 }
 
+function checkTilt(tilt) {
+  check(tilt.every((value) => Math.abs(value * TILT) <= MOST_TILT), 'tilt');
+  return tilt;
+}
+
 /** Levels can gain new kinds of things, so this only checks that the values are sane. */
 function readLevel(level) {
   check(isObject(level), 'level');
@@ -314,6 +325,9 @@ function readLevel(level) {
     const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));
     check(across('x', 'w') * across('y', 'h') <= 5000, 'level');
   }
+  const { tilt = false } = level;
+  const steepest = isObject(tilt) ? (tilt.max ?? 1) : 1; // in degrees
+  check((typeof tilt === 'boolean' || isObject(tilt)) && steepest > 0 && steepest <= 45, 'level');
   const { rain = 0 } = level;
   check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
   text(level.id);

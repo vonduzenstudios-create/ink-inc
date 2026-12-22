@@ -222,8 +222,9 @@ export class Motor {
    * for their real weight. Otherwise they could pump it up into the sky by hopping.
    */
   pushBack(dt, before, vel) {
-    const x = (before.x - vel.x) * BODY.mass;
-    const y = (before.y - vel.y - this.weightSpeed(dt)) * BODY.mass;
+    const { down } = this;
+    const x = (before.x - vel.x + down.x * this.weightSpeed(dt)) * BODY.mass;
+    const y = (before.y - vel.y + down.y * this.weightSpeed(dt)) * BODY.mass;
     this.balloon?.applyImpulse({ x, y }, true);
   }
 
@@ -391,10 +392,11 @@ export class Motor {
     const turn = -side * clamp(wrong * body.principalInertia(), -PUSH.steady * dt, PUSH.steady * dt);
     const lift = Math.min(PUSH.carry * dt, PUSH.carryShare * body.mass() * this.weightSpeed(dt));
     body.applyTorqueImpulse(turn, true);
-    body.applyImpulse({ x: 0, y: lift }, true);
+    const { down } = this;
+    body.applyImpulse({ x: -down.x * lift, y: -down.y * lift }, true);
     if (!floor?.isDynamic()) return;
     floor.applyTorqueImpulse(-turn, true);
-    floor.applyImpulseAtPoint({ x: 0, y: -lift }, feet, true);
+    floor.applyImpulseAtPoint({ x: down.x * lift, y: down.y * lift }, feet, true);
   }
 
   /**
@@ -424,13 +426,14 @@ export class Motor {
   standOn(dt, tangent, before, speed, carry, vel) {
     const { normal, velocity: under, body, distance, point } = this.ground;
     const weight = this.weightSpeed(dt);
+    const { down } = this;
     // A steady push into the surface carries the part of the weight that it holds up.
-    const press = weight * normal.y;
+    const press = -weight * (down.x * normal.x + down.y * normal.y);
     if (body?.isDynamic()) {
       // Feet push back on loose ground: running on a log makes it roll away. On a slope they
       // also hold on, which hands over the rest of the weight. Without that part a rider would
       // press a car into the hill without ever pulling it down.
-      const kick = (clamp(before - speed, -MAX_KICK, MAX_KICK) - carry.taken - weight * tangent.y) * BODY.mass;
+      const kick = (clamp(before - speed, -MAX_KICK, MAX_KICK) - carry.taken + weight * (down.x * tangent.x + down.y * tangent.y)) * BODY.mass;
       body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, point, true);
     }
 
@@ -454,7 +457,18 @@ export class Motor {
   }
 
   weightSpeed(dt) {
-    return Math.abs(this.world.gravity.y) * dt;
+    const { x, y } = this.world.gravity;
+    return Math.hypot(x, y) * dt;
+  }
+
+  /**
+   * Which way their weight works on whatever they stand on or hold. On a tipped page that isn't
+   * straight down the page, though they themselves run and jump on it as always.
+   */
+  get down() {
+    const { x, y } = this.world.gravity;
+    const g = Math.hypot(x, y) || 1;
+    return { x: x / g, y: y / g };
   }
 
   jump(vel, under = still) {
@@ -731,8 +745,9 @@ export class Motor {
       y: clamp((goal.y - pos.y) / dt, -fastest, fastest),
     };
     if (body?.isDynamic()) {
-      const weight = -this.weightSpeed(dt) * BODY.mass;
-      body.applyImpulseAtPoint({ x: 0, y: weight }, { x: pos.x, y: this.ledge.point.y }, true);
+      const weight = this.weightSpeed(dt) * BODY.mass;
+      const { down } = this;
+      body.applyImpulseAtPoint({ x: down.x * weight, y: down.y * weight }, { x: pos.x, y: this.ledge.point.y }, true);
       this.slideAlong(body, dt, pos, to);
     }
     Object.assign(vel, to);

@@ -1,3 +1,4 @@
+import { page } from '../art/page.js';
 import { emit } from '../core/events.js';
 import { Trail } from '../looks/trail.js';
 import { worn } from '../looks/worn.js';
@@ -10,6 +11,7 @@ import { Puffs } from './puffs.js';
 import { BreathArt } from './breathArt.js';
 import { BODY, BREATH, MOVE } from './tuning.js';
 
+const BRACE = 0.5; // share of the page's tilt that they lean back up
 const DEPTH = 3; // drawn in front of the level and its crates
 
 /**
@@ -41,6 +43,7 @@ export class Player {
     this.dt = 0;
     this.drawnTime = 0;
     this.puffTimer = 0;
+    this.braced = 0;
   }
 
   get body() {
@@ -133,10 +136,19 @@ export class Player {
     else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
     this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
+    this.figure.mesh.rotation.z = this.#brace(dt);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
     this.trail.update(dt, this.getLook().trail, this.dead ? null : feet);
     this.deaths.update(dt);
+  }
+
+  /** On a tipped page they lean against it a little. It is only for show: they stand as firm as ever. */
+  #brace(dt) {
+    const { x, y } = page.down.value;
+    const goal = !this.dead && ['ground', 'air'].includes(this.motor.state) ? Math.atan2(x, -y) * BRACE : 0;
+    this.braced += (goal - this.braced) * (1 - Math.exp(-14 * dt));
+    return this.braced;
   }
 
   groundAt(feet, x) {

@@ -4,6 +4,8 @@ const KEYS = {
   up: ['ArrowUp', 'KeyW'],
   down: ['ArrowDown', 'KeyS'],
   jump: ['Space', 'KeyZ', 'KeyK'],
+  tipLeft: ['KeyQ'],
+  tipRight: ['KeyE'],
 };
 const BOUND = new Set(Object.values(KEYS).flat());
 const STICK_DEADZONE = 0.35;
@@ -53,6 +55,7 @@ export class PlayerInput {
       jumpHeld: this.isDown('jump') || pad.jump,
       jumpPressed: this.jumpQueued || (pad.jump && !this.padJump),
       upPressed: this.upQueued || (pad.up && !this.padUp),
+      lean: this.lean(pad),
     };
     this.jumpQueued = false;
     this.upQueued = false;
@@ -61,9 +64,15 @@ export class PlayerInput {
     return intent;
   }
 
+  /** How far to tip the page, from -1 (left side down) to 1. Triggers can tip it part of the way. */
+  lean(pad) {
+    const lean = Number(this.isDown('tipRight')) - Number(this.isDown('tipLeft'));
+    return lean || pad.lean;
+  }
+
   readPad() {
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard');
-    if (!pad) return { x: 0, up: false, down: false, jump: false };
+    if (!pad) return { x: 0, up: false, down: false, jump: false, lean: 0 };
     const [stickX, stickY] = pad.axes;
     const pressed = (index) => pad.buttons[index]?.pressed ?? false;
     const left = pressed(14) || stickX < -STICK_DEADZONE;
@@ -73,6 +82,7 @@ export class PlayerInput {
       up: pressed(12) || stickY < -0.6,
       down: pressed(13) || stickY > 0.6,
       jump: pressed(0),
+      lean: (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0),
     };
   }
 
