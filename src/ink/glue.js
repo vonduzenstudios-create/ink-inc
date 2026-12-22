@@ -270,16 +270,8 @@ export class Glue {
       const [other, here] = frame === stroke ? [wheel, anchor] : [frame, wheelAnchor];
       if (other.glue) return [];
       const sum = this.#forcesOn(other, dt, gravity).reduce((s, f) => ({ fx: s.fx + f.fx, fy: s.fy + f.fy }), { fx: 0, fy: 0 });
-      const { bend } = stroke;
-      const block = bend && this.#blockAt(stroke, here);
-      return [{ ...toWorld(stroke.body, block === null ? here : moveBy(bend.blocks[block].now, here)), ...sum, block }];
+      return [{ ...toWorld(stroke.body, here), ...sum, block: here.block }];
     });
-  }
-
-  #blockAt({ bend, parts }, p) {
-    if (!bend) return null;
-    const near = parts.map((part) => ({ part, ...nearestOn(part, p) })).reduce((a, b) => (b.d < a.d ? b : a));
-    return bend.blockOf(near.part, pieceAt(near.part, near.i));
   }
 
   /** A torn patch is used up. What it held falls, unless other glue holds it too. */
