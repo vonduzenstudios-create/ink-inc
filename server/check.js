@@ -43,12 +43,20 @@ function checkInk(run, level) {
     demand(Number.isInteger(stroke.spent) && stroke.spent >= 0, 'spent');
     spent[stroke.ink] += stroke.spent;
   }
-  for (const { ink, points, spent: units } of paints) {
+  const glued = []; // the places that have glue
+  for (const { ink, points, width, spent: units, over } of paints) {
     demand(Object.hasOwn(spent, ink) && INKS[ink].tool, 'paint');
     demand(Number.isInteger(units) && units >= 0, 'spent');
     spent[ink] += units;
     if (!INKS[ink].dab) continue;
-    const least = (INKS[ink].dab + (lengthOf(points) * INKS[ink].cost) / METRES_PER_UNIT) * 1000;
+    const path = toPoints(points);
+    const isGlued = (p) => glued.some((q) => gap(p, q) < width / 100);
+    // More glue on top of glue can be any amount. A patch that goes on from another needs no new dab.
+    demand(!over || path.every(isGlued), 'more glue where there is none');
+    if (over) continue;
+    const dab = isGlued(path[0]) ? 0 : INKS[ink].dab;
+    glued.push(...path, ...(path.length > 1 ? resample(path, 0.1) : []));
+    const least = (dab + (lengthOf(points) * INKS[ink].cost) / METRES_PER_UNIT) * 1000;
     demand(least <= units * SLACK + 20, `a patch that takes ${least} for ${units}`);
   }
   for (const { ink } of [...lines, ...pours]) demand(!INKS[ink].tool, 'a line of an ink that is brushed on');

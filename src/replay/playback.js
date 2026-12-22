@@ -9,6 +9,7 @@ import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
+import { GlueTrack } from './glueTrack.js';
 import { PAINT_ART } from './paintArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
@@ -33,6 +34,7 @@ export class Playback {
   #lines = new Map();
   #cords = new Map();
   #paints = new Map();
+  #glue;
   #erased = 0; // how many strokes of correction fluid have erased the ground
   #frame = 0;
   #events = 0; // how many have been played
@@ -51,6 +53,7 @@ export class Playback {
     this.physics = createPhysics();
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
+    this.#glue = new GlueTrack(run, this.timeline, this.#root);
     this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
@@ -127,7 +130,7 @@ export class Playback {
 
   dispose() {
     this.loop.targetTimeScale = 1;
-    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values()]) art.dispose();
+    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values(), this.#glue]) art.dispose();
     this.bits.clear();
     this.ghost.dispose();
     this.weatherArt?.dispose();
@@ -228,6 +231,7 @@ export class Playback {
   }
 
   #showPaints(frame, dt) {
+    this.#glue.show(this.time, frame, dt);
     this.timeline.stops.forEach((stop, i) => {
       if (!stop.paint) return;
       let art = this.#paints.get(i);

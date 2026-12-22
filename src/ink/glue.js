@@ -1,16 +1,17 @@
 import { emit } from '../core/events.js';
 import { toLocal, toWorld } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
+import { COAT_STEP, Coats, glueUnder } from './coats.js';
 import { readContacts } from './contacts.js';
 import { containsPoint, dist } from './geometry.js';
-import { GlueArt } from './glueArt.js';
+import { GlueArt, showGlue } from './glueArt.js';
 import { METRES_PER_UNIT } from './inks.js';
 import { nearestOn, partMass, pieceAt } from './parts.js';
 
 /*
  * How strong glue is. A patch holds some weight for each unit of glue in it. With more than that on
  * it, it tears, and the more the sooner. So a platform on one dab falls soon after someone steps on
- * it, and more glue lasts longer. Ropes and elastic soak into the glue, which holds them better.
+ * it, and more glue lasts longer. Brushing over a patch adds to it (coats.js). Ropes and elastic soak into the glue, which holds them better.
  */
 /** Kilograms that a unit of glue holds for good. The player weighs 60. */
 export const GLUE_HOLDS = 40;
@@ -24,22 +25,23 @@ export const GLUE_WARNS = 0.35;
 const RECOVERS = 4; // seconds in which a patch that nearly tore is as good as new again
 const LOAD_SMOOTHING = 0.2; // seconds, so that a bump counts for less than a weight that stays
 const GRIP = 0.4; // metres. A narrow patch resists being turned as if it held on this far from its middle
-const MIN_STEP = 0.05; // metres between the points of a patch
-const TIE_REACH = 0.1; // how far outside a patch a line may end and still be tied to it
+const HOLD_WAIT = 0.3; // seconds the brush has to rest before it goes on laying glue
+const HOLD_COATS = 1; // coats it then lays in a second
+const TIE_REACH = 0.1; // how far outside a patch a line may end and still be tied to it,
+const SNAP_REACH = 0.5; // or be pulled over to it
 
-/** Glue from one stroke of the brush: { points, ink, units }. It is on the page, not in the world. */
-class Patch {
+/** A bead of glue: { points, coats, ink, units }. It is on the page, not in the world. */
+class Patch extends Coats {
   gone = false;
   load = 0; // kg that hang on it
   pull = 0; // newtons in this step, before they are smoothed
   wear = 0; // it tears at 1
 
-  constructor(at, ink) {
-    this.points = [at];
+  constructor(at, ink, units) {
+    super();
     this.ink = ink;
-    this.units = ink.dab;
     this.art = new GlueArt(ink.width / 2);
-    this.art.set(this.points);
+    this.extend(at, units);
   }
 
   /** Kilograms it holds for good. */
@@ -51,8 +53,12 @@ class Patch {
     return this.nearest(p).d - this.ink.width / 2;
   }
 
-  nearest(p) {
-    return this.points.length > 1 ? nearestOn({ points: this.points, closed: false }, p) : { d: dist(p, this.points[0]), at: this.points[0] };
+  /** More glue also mends what had nearly torn. */
+  thicken(p, units) {
+    const before = this.units;
+    const laid = super.thicken(p, units);
+    if (laid) this.wear *= before / this.units;
+    return laid;
   }
 
   /** Returns true if it tears in this step. */
@@ -79,7 +85,7 @@ export class Glue {
   #getStrokes;
   #getAxles;
   #onTear;
-  #line = null; // the patch that is being brushed on
+  #stroke = null; // of the brush: { at, bead: the patch it lays, on: the one it goes over, still: seconds, marks }
 
   /**
    * @param getAxles gives the axles between drawings: { frame, wheel, anchor, wheelAnchor }
@@ -96,51 +102,122 @@ export class Glue {
   }
 
   press(at) {
-    if (this.#reserves.left[this.#ink.id] < this.#ink.dab) return false;
-    this.#reserves.take(this.#ink, this.#ink.dab);
-    this.#line = new Patch({ ...at }, this.#ink);
-    this.#scene.add(this.#line.art.group);
+    const { dab } = this.#ink;
+    const under = glueUnder(this.patches, at, this.#ink.width);
+    if (this.#left < (under ? 1e-3 : dab)) return false;
+    this.#stroke = { at: { ...at }, bead: null, on: under, still: 0, marks: [] };
+    if (under) this.#thicken(under, dab);
+    else {
+      this.#begin(at, dab);
+      this.#reserves.take(this.#ink, dab);
+      this.#stroke.marks.at(-1).spent = dab;
+    }
     return true;
   }
 
   move(to) {
-    const { points } = this.#line;
-    const from = points.at(-1);
-    const step = dist(from, to);
-    const t = Math.min(1, this.#reserves.metresLeft(this.#ink) / step);
-    if (step < MIN_STEP || t < 1e-3) return;
-    points.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
-    this.#reserves.spend(this.#ink, step * t);
-    this.#line.units += (step * t * this.#ink.cost) / METRES_PER_UNIT;
-    this.#line.art.set(points);
+    const stroke = this.#stroke;
+    const from = stroke.at;
+    const length = dist(from, to);
+    const steps = Math.floor(length / COAT_STEP);
+    for (let i = 1; i <= steps && this.#left > 1e-3; i++) {
+      const t = (i * COAT_STEP) / length;
+      this.#step({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+    }
   }
 
-  hold() {}
+  /** One short step of the brush: onto the bare page, or over glue that is there. */
+  #step(at) {
+    const stroke = this.#stroke;
+    const units = Math.min(this.#left, (dist(stroke.at, at) * this.#ink.cost) / METRES_PER_UNIT);
+    const last = stroke.at;
+    stroke.at = at;
+    stroke.still = 0;
+    stroke.on = glueUnder(this.#all, at, this.#ink.width, stroke.bead);
+    if (stroke.on) {
+      stroke.bead = null;
+      this.#thicken(stroke.on, units);
+      return;
+    }
+    if (!stroke.bead) this.#begin(last, 0);
+    stroke.bead.extend(at, units);
+    this.#reserves.take(this.#ink, units);
+    stroke.marks.find(({ patch }) => patch === stroke.bead).spent += units;
+    this.#show(stroke.bead);
+  }
+
+  /** Resting on one spot goes on laying glue there. */
+  hold(realDt) {
+    const stroke = this.#stroke;
+    stroke.still += realDt;
+    const on = stroke.on ?? stroke.bead;
+    if (stroke.still < HOLD_WAIT || on.gone) return;
+    this.#thicken(on, on.coatAt(stroke.at) * HOLD_COATS * realDt);
+  }
 
   release() {
-    const patch = this.#line;
-    this.#line = null;
-    this.add(patch);
-    emit('paint', patch);
+    const { marks } = this.#stroke;
+    this.#stroke = null;
+    for (const { patch } of marks) if (patch) this.patches.push(patch);
+    for (const mark of marks) emit('paint', mark.patch ? Object.assign(mark.patch, { spent: mark.spent }) : mark);
+    for (const patch of new Set(marks.flatMap(({ patch, over }) => patch ?? [...over]))) if (!patch.gone) this.#stickAll(patch);
   }
 
-  /** What is being brushed on now would hold this many kg, at this place, or null. */
+  get #left() {
+    return this.#reserves.left[this.#ink.id];
+  }
+
+  /** Every patch, with those of the stroke that is being brushed on. */
+  get #all() {
+    return [...this.patches, ...(this.#stroke?.marks ?? []).flatMap(({ patch }) => patch ?? [])];
+  }
+
+  /** Start a new patch. */
+  #begin(at, units) {
+    const patch = new Patch(at, this.#ink, units);
+    this.#stroke.bead = patch;
+    this.#stroke.marks.push({ patch, spent: 0 });
+    this.#scene.add(patch.art.group);
+    this.#show(patch);
+  }
+
+  #thicken(patch, units) {
+    const { at, marks } = this.#stroke;
+    const laid = patch.thicken(at, Math.min(units, this.#left));
+    if (laid < 1e-6) return;
+    this.#reserves.take(this.#ink, laid);
+    let mark = marks.at(-1);
+    if (!mark?.over || dist(mark.points.at(-1), at) > COAT_STEP * 1.5) marks.push((mark = { ink: this.#ink, over: new Set(), points: [at], spent: 0 }));
+    if (mark.points.at(-1) !== at) mark.points.push(at);
+    mark.over.add(patch);
+    mark.spent += laid;
+    this.#show(patch);
+  }
+
+  #show(patch) {
+    showGlue(patch, this.#all);
+  }
+
+  /** What the glue under the brush would hold in kg, at this place, and whether it can't hold more, or null. */
   get promise() {
-    return this.#line && { kg: Math.round(this.#line.strength), at: this.#line.points.at(-1) };
+    const { at, on, bead } = this.#stroke ?? {};
+    const patch = on ?? bead;
+    return patch && !patch.gone ? { kg: Math.round(patch.strength), at, isFull: patch.isFullAt(at) } : null;
   }
 
-  /** Put a patch on the page. It sticks to the drawings under it. */
-  add(patch) {
-    this.patches.push(patch);
+  /** Hold the drawings under a patch with it. */
+  #stickAll(patch) {
     for (const stroke of this.#getStrokes()) if (stroke.parts.some((part) => this.#touch(stroke, part, patch))) this.stick(stroke, [...(stroke.glue ?? []), patch]);
   }
 
   /** Make a patch without the pen, from points and the units of glue in it. */
   make(points, units) {
-    const patch = new Patch(points[0], this.#ink);
-    Object.assign(patch, { points, units });
+    const patch = new Patch(points[0], this.#ink, units / points.length);
+    for (const p of points.slice(1)) patch.extend(p, units / points.length);
     this.#scene.add(patch.art.group);
-    this.add(patch);
+    this.patches.push(patch);
+    this.#show(patch);
+    this.#stickAll(patch);
     return patch;
   }
 
@@ -200,6 +277,22 @@ export class Glue {
     const t = (best.ink.width / 2) * 0.9 / d;
     const inside = { x: at.x + (p.x - at.x) * t, y: at.y + (p.y - at.y) * t };
     return { at: inside, glue: glue.filter((patch) => patch.gapTo(inside) < 0.01) };
+  }
+
+  /**
+   * The nearest glue that a line that ends at a point can snap to: { at, glue, snapped }, or null.
+   * @param from where the line started. Its end isn't pulled back to that glue.
+   */
+  snapAt(p, from = null) {
+    let best = null;
+    let least = SNAP_REACH;
+    for (const patch of this.patches) {
+      const gap = patch.gapTo(p);
+      if (gap < least && !(from && patch.gapTo(from) < 0.01)) [least, best] = [gap, patch];
+    }
+    if (!best) return null;
+    const { x, y } = best.nearest(p).at;
+    return { at: { x, y }, glue: this.patches.filter((patch) => patch.gapTo({ x, y }) < 0.01), snapped: true };
   }
 
   /** Hang this many newtons on the glue that a line is tied to, for this step. */
@@ -286,6 +379,7 @@ export class Glue {
     patch.gone = true;
     patch.art.dispose();
     this.patches = this.patches.filter((p) => p !== patch);
+    showGlue(patch, this.#all);
   }
 
   render(alpha, realDt) {
@@ -293,8 +387,8 @@ export class Glue {
   }
 
   reset() {
-    this.#line?.art.dispose();
-    this.#line = null;
+    for (const { patch } of this.#stroke?.marks ?? []) patch?.art.dispose();
+    this.#stroke = null;
     for (const patch of [...this.patches]) this.#drop(patch);
   }
 }

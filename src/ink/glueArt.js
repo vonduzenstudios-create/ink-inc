@@ -1,14 +1,19 @@
 import * as THREE from 'three';
 import { lineGeometry } from '../art/lines.js';
 import { NOISE_GLSL, page } from '../art/page.js';
-import { simplify } from './geometry.js';
+import { COAT_STEP, MOST_COATS } from './coats.js';
+import { distToSegment } from './geometry.js';
 
 const SHADOW = 0.09; // metres around the glue that its shadow can reach
+const PLAIN = 1 + 0.4 * (MOST_COATS - 1); // coats, if it isn't told how many there are
+const GROWS = 0.36; // how much wider it gets from one coat to the most, as a share of the brush
+const THICKEST = 1.216; // times the width of the brush, with the most coats. With PLAIN ones it is as wide as the brush
+const FLOW = 0.12; // metres that thicker glue spreads along a bead
 const DETAIL = 0.01; // metres that its middle line may be off by, to have fewer pieces to look at
 
 /**
  * A bead of clear craft glue: thick, wet and shiny, with a little fine glitter in it. It lies over
- * the ink it holds, which shows through.
+ * the ink it holds, which shows through. More coats make it wider, higher and cloudier.
  * As it is about to tear, it turns red, shivers and goes stringy.
  */
 export class GlueArt {
@@ -28,19 +33,23 @@ export class GlueArt {
   /**
    * @param points the path of the brush in the world. One point makes a round dab
    * @param closed whether it runs on from the last point to the first
+   * @param coats how many there are at each point
+   * @param beside other glue that it runs into: [{ points, coats }]. Together they look like one bead
    */
-  set(points, { closed = false } = {}) {
-    const path = simplify(closed ? [...points, points[0]] : points, DETAIL);
+  set(points, { closed = false, coats = points.map(() => PLAIN), beside = [] } = {}) {
+    const path = pathOf(closed ? [...points, points[0]] : points, closed ? [...coats, coats[0]] : coats);
     this.#mesh.geometry.dispose();
-    this.#mesh.geometry = lineGeometry(path, (this.#r + SHADOW) * 2, { sides: 36 });
-    const { pieces, count } = this.#mesh.material.uniforms;
+    this.#mesh.geometry = lineGeometry(path, (this.#r * THICKEST + SHADOW) * 2, { sides: 36 });
+    const { pieces, count, own } = this.#mesh.material.uniforms;
     pieces.value?.dispose();
     // The shader looks up how far each spot is from the middle of the bead, to know how thick it is.
-    const starts = path.length > 1 ? path.slice(0, -1) : path;
-    const data = new Float32Array(starts.flatMap((a, i) => [a.x, a.y, (path[i + 1] ?? a).x, (path[i + 1] ?? a).y]));
-    pieces.value = new THREE.DataTexture(data, starts.length, 1, THREE.RGBAFormat, THREE.FloatType);
+    const mine = piecesOf(path);
+    const all = [...mine, ...beside.flatMap((other) => piecesOf(pathOf(other.points, other.coats)))];
+    const data = new Float32Array([...all.flatMap(([a, b]) => [a.x, a.y, b.x, b.y]), ...all.flatMap(([a, b]) => [a.coats, b.coats, 0, 0])]);
+    pieces.value = new THREE.DataTexture(data, all.length, 2, THREE.RGBAFormat, THREE.FloatType);
     pieces.value.needsUpdate = true;
-    count.value = starts.length;
+    count.value = all.length;
+    own.value = mine.length;
   }
 
   /** @param wear how near it is to tearing, from 0 to 1 */
@@ -59,15 +68,67 @@ export class GlueArt {
   }
 }
 
+/** Show a patch of glue that has changed or gone, and those it runs into: { points, coats, ink, gone, art }. */
+export function showGlue(changed, patches) {
+  const near = (a, b) => {
+    const [p, q] = [boxOf(a), boxOf(b)];
+    const reach = ((a.ink.width + b.ink.width) / 2) * THICKEST + SHADOW * 2;
+    return p.left < q.right + reach && q.left < p.right + reach && p.bottom < q.top + reach && q.bottom < p.top + reach;
+  };
+  for (const patch of patches) {
+    if (patch !== changed && !near(patch, changed)) continue;
+    patch.art.set(patch.points, { coats: flowed(patch), beside: patches.filter((other) => other !== patch && near(patch, other)).map((other) => ({ points: other.points, coats: flowed(other) })) });
+  }
+}
+
+/** How many coats there seem to be along a patch: thick glue flows out a little, without steps in it. */
+function flowed({ points, coats }) {
+  const reach = Math.ceil((FLOW * 2.5) / COAT_STEP);
+  return coats.map((_, i) => {
+    let sum = 0;
+    let total = 0;
+    for (let k = Math.max(0, i - reach); k <= Math.min(points.length - 1, i + reach); k++) {
+      const weight = Math.exp(-0.5 * (((k - i) * COAT_STEP) / FLOW) ** 2);
+      sum += weight * coats[k];
+      total += weight;
+    }
+    return sum / total;
+  });
+}
+
+function boxOf({ points }) {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+}
+
+const pathOf = (points, coats) => thin(points.map(({ x, y }, i) => ({ x, y, coats: coats[i] })));
+
+/** Leave out points where neither the path nor its thickness turns. */
+function thin(path) {
+  if (path.length < 3) return path;
+  const [a, b] = [path[0], path.at(-1)];
+  let far = 0;
+  let at = 0;
+  for (let i = 1; i < path.length - 1; i++) {
+    const even = a.coats + ((b.coats - a.coats) * i) / (path.length - 1);
+    const off = Math.max(distToSegment(path[i], a, b), Math.abs(path[i].coats - even) * 0.05);
+    if (off > far) [far, at] = [off, i];
+  }
+  return far <= DETAIL ? [a, b] : [...thin(path.slice(0, at + 1)).slice(0, -1), ...thin(path.slice(at))];
+}
+
+const piecesOf = (path) => (path.length > 1 ? path.slice(1).map((b, i) => [path[i], b]) : [[path[0], path[0]]]);
+
 function material(r) {
   return new THREE.ShaderMaterial({
     uniforms: {
       time: page.time,
       wear: { value: 0 },
-      seed: { value: Math.random() * 40 },
       r: { value: r },
       pieces: { value: null },
       count: { value: 0 },
+      own: { value: 0 }, // how many of those are its own
     },
     transparent: true,
     depthFunc: THREE.LessDepth, // where the stroke crosses itself, it is drawn only once
@@ -89,32 +150,40 @@ function material(r) {
       precision highp sampler2D;
       uniform float time;
       uniform float wear;
-      uniform float seed;
       uniform float r;
       uniform sampler2D pieces;
       uniform int count;
+      uniform int own;
       varying vec2 at;
       varying vec2 seen;
       ${NOISE_GLSL}
-      // From the middle of the bead to a spot. It is as long as the way out to the edge is there.
-      vec2 outward(vec2 p) {
-        vec2 best = vec2(1e4);
+      const float seed = 7.3; // the same everywhere, so that glue runs into other glue
+      // Where a spot lies in the glue there: how far it is from the middle, how deep in from the edge,
+      // and how thick the glue is, from 0 to 1.
+      struct Spot { vec2 off; float depth; float thick; bool mine; };
+      Spot look(vec2 p) {
+        // Squeezed out by hand, so its edge isn't quite even.
+        float uneven = 0.94 + 0.2 * (noise(p * 0.85 / r + seed) - 0.5);
+        Spot best = Spot(vec2(0.0), -1e4, 0.0, false);
         for (int i = 0; i < count; i++) {
           vec4 ab = texelFetch(pieces, ivec2(i, 0), 0);
+          vec2 coats = texelFetch(pieces, ivec2(i, 1), 0).xy;
           vec2 along = ab.zw - ab.xy;
           vec2 off = p - ab.xy;
-          off -= along * clamp(dot(off, along) / max(dot(along, along), 1e-9), 0.0, 1.0);
-          if (dot(off, off) < dot(best, best)) best = off;
+          float t = clamp(dot(off, along) / max(dot(along, along), 1e-9), 0.0, 1.0);
+          off -= along * t;
+          float thick = (mix(coats.x, coats.y, t) - 1.0) / ${(MOST_COATS - 1).toFixed(1)};
+          float depth = r * (${(THICKEST - GROWS).toFixed(3)} + ${GROWS.toFixed(2)} * thick) * uneven - length(off);
+          if (depth > best.depth) best = Spot(off, depth, thick, i < own);
         }
         return best;
       }
-      // Squeezed out by hand, so its edge isn't quite even.
-      float inside(vec2 off, vec2 p) {
-        return r * (0.94 + 0.2 * (noise(p * 0.85 / r + seed) - 0.5)) - length(off);
-      }
       void main() {
-        vec2 off = outward(at);
-        float depth = inside(off, at); // metres in from the edge
+        Spot spot = look(at);
+        if (!spot.mine) discard; // the glue beside it is drawn there
+        vec2 off = spot.off;
+        float depth = spot.depth; // metres in from the edge
+        float thick = spot.thick;
         float soft = fwidth(depth);
         float body = smoothstep(-soft, soft, depth);
         float red = smoothstep(0.0, 0.5, wear);
@@ -124,20 +193,20 @@ function material(r) {
         #define LAY(color, amount) { float k = (amount); c = vec4((color) * k + c.rgb * (1.0 - k), k + c.a * (1.0 - k)); }
 
         // Its shadow on the page, away from the light at the upper left.
-        vec2 aside = at + vec2(-0.028, 0.04);
-        float shade = smoothstep(-0.05, 0.05, inside(outward(aside), aside));
-        LAY(vec3(0.16, 0.19, 0.27), 0.42 * shade * (1.0 - body));
+        vec2 aside = at + vec2(-0.028, 0.04) * (0.6 + thick);
+        float shade = smoothstep(-0.05, 0.05, look(aside).depth);
+        LAY(vec3(0.16, 0.19, 0.27), (0.26 + 0.4 * thick) * shade * (1.0 - body));
 
         // Steep at the edge and nearly flat on top, with soft lumps.
         float t = clamp(depth / (r * 0.8), 0.0, 1.0);
         vec2 e = vec2(0.02, 0.0);
         vec2 lumps = vec2(noise((at + e) * 5.0 + seed) - noise((at - e) * 5.0 + seed), noise((at + e.yx) * 5.0 + seed) - noise((at - e.yx) * 5.0 + seed));
-        vec2 slope = normalize(off + 1e-5) * pow(1.0 - t, 1.6) * 1.9 - lumps * 0.9;
+        vec2 slope = normalize(off + 1e-5) * pow(1.0 - t, 1.6) * (1.3 + 1.5 * thick) - lumps * 0.9;
         vec3 n = normalize(vec3(slope, 1.0));
 
         // Pasty and slightly cloudy, thicker in the middle. The rim bends the light and is darker.
         vec3 paste = mix(vec3(0.83, 0.87, 0.90), vec3(0.90, 0.10, 0.06), red);
-        LAY(paste, body * mix(0.26 + 0.12 * t, 0.8, red));
+        LAY(paste, body * mix(0.14 + 0.3 * thick + 0.12 * t, 0.8, red));
         float rim = 1.0 - smoothstep(0.0, 0.055, depth);
         float under = dot(n.xy, vec2(0.55, -0.83)); // 1 on the side away from the light
         LAY(mix(vec3(0.33, 0.40, 0.50), vec3(0.45, 0.02, 0.02), red), body * (0.55 * rim + 0.3 * smoothstep(0.1, 0.9, under)));

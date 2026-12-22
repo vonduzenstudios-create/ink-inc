@@ -205,6 +205,28 @@ export class Cords {
     return this.#solids.some(({ points }) => containsPoint(points, p) || nearestOn({ points, closed: true }, p).d < SKIN * 5);
   }
 
+  /**
+   * A drawn path with its ends moved over to the glue they snap to. The rest of it shifts along, less
+   * the further it is from there, so that what was drawn straight stays straight.
+   */
+  snapped(points, ties) {
+    if (!ties.some((tie) => tie?.snapped)) return points;
+    const [a, b] = [points[0], points.at(-1)].map((p, k) => {
+      if (!ties[k]?.snapped) return { x: 0, y: 0 };
+      const place = this.placeOf(ties[k]);
+      return { x: place.x - p.x, y: place.y - p.y };
+    });
+    const whole = pathLength(points) || 1;
+    let along = 0;
+    return points.map((p, i) => {
+      if (i) along += dist(points[i - 1], p);
+      const t = along / whole;
+      const to = { x: p.x + a.x + (b.x - a.x) * t, y: p.y + a.y + (b.y - a.y) * t };
+      const isEnd = i === 0 || i === points.length - 1;
+      return !isEnd && this.#solids.some(({ points: ground }) => containsPoint(ground, to)) ? p : to;
+    });
+  }
+
   /** The colour that a line is going to have if it is let go like this. */
   coreOf(points, ties) {
     return CORD_CORES[this.#tightOver(points, ties) ? 'tight' : 'slack'];
@@ -245,14 +267,15 @@ export class Cords {
   /**
    * What a line that starts or ends at a point would be tied to, or null.
    * @param from where the line started, if this is its end
+   * @param snap whether it is pulled over to glue that is close by, if it isn't on anything
    */
-  tieAt(at, { width = 0.1, from = null } = {}) {
+  tieAt(at, { width = 0.1, from = null, snap = false } = {}) {
     const near = (p) => from && dist(p, from) < 0.3; // both ends in the same place
     const stuck = this.#glue?.tieAt(at);
     if (stuck && !near(stuck.at)) return stuck;
     const tie = this.#drawingAt(at, DRAWING_REACH + width / 2);
     if (tie) return near(this.placeOf(tie)) ? null : tie;
-    return this.#groundAt(at, GROUND_REACH + width / 2, from);
+    return this.#groundAt(at, GROUND_REACH + width / 2, from) ?? (snap ? (this.#glue?.snapAt(at, from) ?? null) : null);
   }
 
   #drawingAt(at, reach) {
