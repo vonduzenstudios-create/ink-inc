@@ -1,4 +1,5 @@
 import { BODY, MOVE } from './tuning.js';
+import { Balance } from './balance.js';
 import { Senses } from './senses.js';
 
 const approach = (value, target, amount) =>
@@ -64,6 +65,7 @@ export class Motor {
       this.body,
     );
     this.senses = new Senses(RAPIER, world, this.body);
+    this.balance = new Balance(RAPIER, world);
     this.reset(spawn);
   }
 
@@ -75,8 +77,10 @@ export class Motor {
     this.facing = 1;
     this.velocity = { x: 0, y: 0 };
     this.ground = null;
+    this.carrier = null; // what is underfoot and its speed after the last step
     this.wall = null;
     this.ledge = null;
+    this.balance.reset();
     this.pushing = false;
     this.skidding = false;
     this.surfaceSpeed = 0; // along the ground, relative to it
@@ -152,6 +156,7 @@ export class Motor {
       this.fallSpeed = 0;
     } else {
       this.ground = null;
+      this.carrier = null;
       this.skidding = false;
       if (wasGrounded) this.enter('air');
       this.fallSpeed = Math.max(0, -vel.y);
@@ -159,13 +164,23 @@ export class Motor {
   }
 
   moveOnGround(dt, input, pos, vel) {
-    const { normal, velocity: under, body, distance } = this.ground;
+    const { normal, velocity: under, body, distance, point } = this.ground;
     if (input.x) this.facing = input.x;
 
     // Work along the surface, relative to whatever is being stood on.
     const tangent = { x: normal.y, y: -normal.x };
     const before = (vel.x - under.x) * tangent.x + (vel.y - under.y) * tangent.y;
     this.surfaceSpeed = before;
+    const carry = this.carry(tangent);
+    const balanced = this.balance.speed(dt, body, pos.x, vel.x, point, input.x);
+    if (balanced !== null) {
+      const target = clamp((balanced - under.x) / tangent.x, -MOVE.balanceTopSpeed, MOVE.balanceTopSpeed);
+      const speed = approach(before, target, MOVE.groundAccel * dt);
+      this.skidding = false;
+      this.standOn(dt, tangent, before, speed, Infinity, { change: 0, taken: 0 }, vel);
+      return;
+    }
+
     const target = input.x * MOVE.runSpeed;
     let rate = MOVE.groundAccel;
     if (!input.x) rate = MOVE.groundBrake;
@@ -192,20 +207,53 @@ export class Motor {
     // forward and the feet's push back only cancel out if the kick is never cut short.
     if (body?.isDynamic() && input.x && this.senses.blocked(pos, input.x)) rate = Math.min(rate, MAX_KICK / dt);
 
-    const speed = approach(before, target, rate * dt);
-    // Feet push back on loose ground: running on a log makes it roll away.
+    const start = before + carry.change;
+    this.standOn(dt, tangent, start, approach(start, target, rate * dt), MAX_KICK, carry, vel);
+  }
+
+  /**
+   * When the thing underfoot speeds up, it takes the player along and is slowed by their weight
+   * in return. Each gives way by its mass. Dragging the player along at full speed instead lets
+   * them and a light car shake each other faster and faster.
+   */
+  carry(tangent) {
+    const { body, point, velocity: under } = this.ground;
+    const speed = under.x * tangent.x + under.y * tangent.y;
+    const known = this.carrier?.body === body;
+    const change = known && body?.isDynamic() ? speed - this.carrier.speed : 0;
+    this.carrier = { body, speed };
+    if (!change) return { change: 0, taken: 0 };
+    const c = body.worldCom();
+    const arm = (point.x - c.x) * tangent.y - (point.y - c.y) * tangent.x;
+    const inverse = 1 / body.mass() + arm ** 2 / body.principalInertia();
+    const taken = change / (1 + BODY.mass * inverse);
+    this.carrier.speed -= taken * BODY.mass * inverse; // slowed by the player, so not news next time
+    return { change, taken };
+  }
+
+  /**
+   * Move along the ground with the player's weight on it, going from one speed to another
+   * relative to it. `carry` is what the ground's own change of speed did to the player.
+   */
+  standOn(dt, tangent, before, speed, maxKick, carry, vel) {
+    const { normal, velocity: under, body, distance, point } = this.ground;
+    const weight = this.weightSpeed(dt);
+    // A steady push into the surface carries the part of the weight that it holds up.
+    const press = weight * normal.y;
     if (body?.isDynamic()) {
-      const kick = clamp(before - speed, -MAX_KICK, MAX_KICK) * BODY.mass;
-      body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, this.ground.point, true);
+      // Feet push back on loose ground: running on a log makes it roll away. On a slope they
+      // also hold on, which hands over the rest of the weight. Without that part a rider would
+      // press a car into the hill without ever pulling it down.
+      const kick = (clamp(before - speed, -maxKick, maxKick) - carry.taken - weight * tangent.y) * BODY.mass;
+      body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, point, true);
     }
 
-    // A steady push into the surface carries the player's weight. The extra
-    // pull closes the small gap that opens where the ground bends away.
-    const press = this.weightSpeed(dt);
+    // The extra pull closes the small gap that opens where the ground bends away.
     const gap = this.stepLift ? 0 : Math.max(0, distance - 0.01);
     const pull = press + Math.min((gap * normal.y) / dt, MOVE.stickSpeed);
-    vel.x = under.x + tangent.x * speed - normal.x * pull;
-    vel.y = under.y + tangent.y * speed - normal.y * pull;
+    const along = speed + carry.taken - carry.change;
+    vel.x = under.x + tangent.x * along - normal.x * pull;
+    vel.y = under.y + tangent.y * along - normal.y * pull;
 
     if (this.sinceJumpPress <= MOVE.jumpBuffer) this.jump(vel, under);
   }
@@ -222,6 +270,7 @@ export class Motor {
     vel.y = MOVE.jumpSpeed + Math.max(0, under.y);
     this.jumping = true;
     this.ground = null;
+    this.carrier = null;
     this.sinceJumpPress = Infinity;
     this.sinceGround = Infinity;
     this.enter('air');
