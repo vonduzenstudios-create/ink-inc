@@ -175,6 +175,12 @@ test('hangs from a crate and falls when it is removed', () => {
   assert.ok(s.pos.y < 1);
 });
 
+test('cannot grab the outside of a loop from inside it', () => {
+  const s = setup(({ world }) => rounded(world, 0, 1.05, 60, true), { x: 0, y: 0.2 + REST });
+  for (let i = 0; i < 6; i++) s.run(0.3, { ...JUMP, x: i % 2 ? 1 : -1 });
+  assert.ok(!s.has('grab'));
+});
+
 test('drops from a ledge when pressing down', () => {
   const s = setup(({ box }) => box(3, 1.6, 3, 3.2));
   s.run(0.3, { x: 1 });

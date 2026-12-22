@@ -107,10 +107,11 @@ export class Motor {
     const near = points.filter((p) => Math.abs(p.x - pos.x) < BODY.halfWidth + radius);
     const touches = (y) => near.some((p) =>
       Math.hypot(Math.max(0, Math.abs(p.x - pos.x) - BODY.halfWidth), Math.max(0, Math.abs(p.y - y) - BODY.halfHeight)) < radius);
+    if (!touches(pos.y)) return 0; // moved already, but the collider follows at the next step
     for (let lift = 0.02; lift <= MOVE.stepOverHeight; lift += 0.02) {
       const at = { x: pos.x, y: pos.y + lift };
       if (touches(at.y)) continue;
-      at.y += 0.05; // they fall a little before the line is solid
+      at.y += 0.03; // they fall a little before the line is solid
       if (touches(at.y) || !this.senses.isFree(at)) return 0;
       this.body.setTranslation(at, true);
       this.body.setLinvel({ x: this.body.linvel().x, y: 0 }, true);
