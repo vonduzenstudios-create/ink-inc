@@ -31,7 +31,7 @@ function setUp(data = small) {
   const { RAPIER, world } = physics;
   const level = buildLevel(data, { RAPIER, world, physics, scene });
   const reserves = new Reserves(data.ink);
-  const drawing = { strokes: [], axles: [], reserves, bits: { spray() {} } };
+  const drawing = { strokes: [], axles: [], reserves, bits: { spray() {} }, sizeUnder: () => 0, erase() {} };
   const tool = whiteout(() => level.ground)({ ink: { ...INKS.whiteout, id: 'whiteout' }, reserves, scene, physics, drawing });
   const brush = (...points) => {
     if (!tool.press(points[0])) return false;

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { blobGeometry } from '../art/blob.js';
+import { coveredBy } from '../core/clip.js';
 import { fillGeometry, inset, lineGeometry, lineMaterial } from '../art/lines.js';
 import { NOISE_GLSL, page } from '../art/page.js';
 import { dist, lineMass } from './geometry.js';
 import { nearestOn } from './parts.js';
 
 const CORE_SHARE = 0.3; // width of the coloured core, compared to the line
+const RAGGED = 0.03; // metres that the ink of a cut shape ends short of its lines, whose edges aren't quite straight
 const DRY_SECONDS = 2.6;
 const POOL_START = 0.55; // radius of the blot where the pen first pauses, compared to the line's width
 const POOL_FULL = 1.1;
@@ -163,11 +165,15 @@ export class StrokeArt {
   }
 
   /** local means the points are now relative to the line's body, which keeps their order. */
-  setShape({ points, closed }, { local = false } = {}) {
+  setShape({ points, closed, rims, scribble }, { local = false } = {}) {
     this.#clear();
     this.#points = points;
     this.#movePools(points, local);
     this.#moveHubs();
+    if (rims) {
+      this.#setCut(points, rims, scribble);
+      return;
+    }
     if (closed) {
       // These only show where ink has been poured in.
       const { centre } = lineMass(points, this.ink.width, true);
@@ -180,6 +186,21 @@ export class StrokeArt {
     }
     this.#add(lineGeometry(points, this.ink.width, { closed }), this.lineMaterial, 0.02);
     this.#add(lineGeometry(points, this.ink.width * CORE_SHARE, { closed }), this.coreMaterial, 0.03);
+  }
+
+  /** A piece of a filled shape. Only the old outline has a line, and the ink ends where it was cut. */
+  #setCut(points, rims, { places: [middle, first], reach }) {
+    const [x, y] = [first.x - middle.x, first.y - middle.y];
+    const far = Math.hypot(x, y) || 1;
+    this.#fill.frame.value.set(middle.x, middle.y, x / far, y / far);
+    this.#fill.reach.value = reach;
+    const material = fillMaterial(INSIDE, this.#fill);
+    const [outline, ...holes] = coveredBy(points, this.ink.width - RAGGED);
+    this.#add(fillGeometry(outline, holes), material, 0);
+    for (const rim of rims) {
+      this.#add(lineGeometry(rim, this.ink.width), this.lineMaterial, 0.02);
+      this.#add(lineGeometry(rim, this.ink.width * CORE_SHARE), this.coreMaterial, 0.03);
+    }
   }
 
   /** A bright curve along the inside of the outline. It is drawn around the middle of the shape. */

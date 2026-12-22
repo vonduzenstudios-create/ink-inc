@@ -7,8 +7,9 @@ const DETAIL = 0.02; // metres that a finished stroke may stray from the mouse
 const LEAST = 0.02; // square metres; a stroke that would erase less than this doesn't count
 
 /**
- * Correction fluid. It is brushed over the ground, and erases it when the button is let go. It
- * only takes fluid for the ground that it really erases, so brushing past a wall costs nothing.
+ * Correction fluid. It is brushed over the ground and the player's own drawings, and erases them
+ * when the button is let go. It only takes fluid for what it really erases, so brushing past a wall
+ * costs nothing.
  *
  * @param getGround gives the level's ground, see core/ground.js
  */
@@ -56,7 +57,7 @@ class Whiteout {
   release() {
     const stroke = this.#stroke;
     if (!stroke) return;
-    stroke.changed = true; // loose pieces may have moved under it
+    stroke.changed = true; // drawings and loose pieces may have moved under it
     this.hold();
     this.#stroke = null;
     const { ink, reserves, drawing } = this.#kit;
@@ -77,6 +78,7 @@ class Whiteout {
     this.#patches.push(stroke.art);
     emit('paint', { points, ink });
     this.#getGround().erase(points, ink.width);
+    drawing.erase(points, ink.width);
   }
 
   render(alpha, realDt) {
@@ -91,8 +93,9 @@ class Whiteout {
   }
 
   #costOf(points) {
-    const { ink } = this.#kit;
-    return this.#getGround().sizeUnder(simplify(points, DETAIL / 2), ink.width) * ink.cost;
+    const { ink, drawing } = this.#kit;
+    const path = simplify(points, DETAIL / 2);
+    return (this.#getGround().sizeUnder(path, ink.width) + drawing.sizeUnder(path, ink.width)) * ink.cost;
   }
 
   #charge(points) {

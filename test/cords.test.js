@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { pushes, wrap } from '../src/ink/band.js';
 import { Cords } from '../src/ink/cords.js';
+import { brushOf } from '../src/ink/cut.js';
 import { Glue } from '../src/ink/glue.js';
 import { dist, pathLength } from '../src/ink/geometry.js';
 import { BRUSHES, dip, INKS } from '../src/ink/inks.js';
@@ -384,4 +385,33 @@ test('the player holds on to a tight line from below, crosses it, and climbs a s
   const { y } = wall.at;
   wall.run(0.5, { up: true });
   assert.ok(wall.at.y > y + 1, `climbed ${wall.at.y - y} m`);
+});
+
+test('a rope that is cut below the player still holds them, and above them it falls with them', () => {
+  const sim = setup({ spawn: { x: 0, y: 4 } });
+  sim.tie(CORD, [{ x: 0, y: 8 }, { x: 0, y: 1 }], [true, false]);
+  sim.run(0.2, { up: true });
+  assert.equal(sim.motor.state, 'rope');
+  const cut = (y) => sim.cords.cut(brushOf([[{ x: sim.motor.rope.point.x, y }]], 0.8), () => art);
+  const { y } = sim.at;
+  assert.ok(y > 3 && y < 5.5, `${y}`);
+  cut(1.8);
+  sim.run(0.5);
+  assert.equal(sim.motor.state, 'rope');
+  assert.ok(Math.abs(sim.at.y - y) < 0.1);
+  assert.deepEqual(sim.cords.list.map(({ ties }) => ties.map(Boolean)), [[true, false], [false, false]].slice(0, sim.cords.list.length));
+  cut(7.2);
+  sim.run(1.5);
+  assert.equal(sim.motor.state, 'ground');
+});
+
+test('a trampoline that is cut is two slack ropes', () => {
+  const sim = setup();
+  const cord = sim.tie(CORD, [{ x: 0, y: 4 }, { x: 5, y: 4 }]);
+  assert.ok(cord.tight);
+  assert.ok(Math.abs(sim.cords.sizeUnder(brushOf([[{ x: 3, y: 4 }]], 0.8)) - 0.8 * CORD.width) < 0.005);
+  sim.cords.cut(brushOf([[{ x: 3, y: 4 }]], 0.8), () => art);
+  sim.run(3);
+  assert.deepEqual(sim.cords.list.map(({ tight, ties }) => [tight, ...ties.map(Boolean)]), [[false, true, false], [false, false, true]]);
+  assert.ok(sim.cords.list[0].points.at(-1).y < 2);
 });

@@ -66,6 +66,12 @@ export const tidy = (area) => Clipper.CleanPolygons(area, TINY).filter((ring) =>
 /** Square metres. */
 export const sizeOf = (area) => area.reduce((sum, ring) => sum + Clipper.Area(ring), 0) / SCALE ** 2;
 
+/** The rings of what a solid shape covers, if a line of this width runs around its outline: its edge, and then any holes. */
+export function coveredBy(points, width) {
+  const pieces = piecesOf(unite(areaFrom(points), brushArea([...points, points[0]], width)));
+  return ringsOf(pieces.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a)));
+}
+
 /** The separate pieces of an area, each an outline followed by its holes, always in the same order. */
 export function piecesOf(area) {
   const clipper = new Clipper();

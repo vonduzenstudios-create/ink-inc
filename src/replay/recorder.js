@@ -312,6 +312,11 @@ function savePart(part) {
   // A loop is simplified in two halves, because its ends are the same place.
   const outline = closed ? [...savePoints(points.slice(0, half)), ...savePoints(points.slice(half))] : savePoints(points);
   const saved = { ...saveInk(ink), closed, points: outline, blots: [], full: saveShare(part), fill: part.fill?.ink?.id ?? ink.id };
+  if (part.rims) {
+    const { places, reach } = part.scribble;
+    saved.rims = part.rims.map(savePoints);
+    saved.scribble = [...places.flatMap(({ x, y }) => [cm(x), cm(y)]), cm(reach)];
+  }
   Object.defineProperty(saved, 'source', { value: part }); // hidden, so it isn't saved
   return saved;
 }

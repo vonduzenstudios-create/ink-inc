@@ -3,14 +3,11 @@ import { StrokeArt } from '../ink/art.js';
 import { containsPoint, dist, pathLength, resample } from '../ink/geometry.js';
 import { BRUSHES, CORD_CORES, dip, INKS } from '../ink/inks.js';
 import { feltShape, shownPose } from '../weather/things.js';
-import { ANGLE, BEND_POINTS, CORD_POINTS, CORD_STEP } from './format.js';
+import { ANGLE, CORD_POINTS, CORD_STEP } from './format.js';
+import { along, bentLine, toPoints } from './shapes.js';
 
 const SPACING = 0.12; // metres between the points of a line that is drawn again
 const LOOKS = 24; // places to look at across a shape, each way, to see how much of it is inked
-
-export function toPoints(flat) {
-  return Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
-}
 
 /** Ink as it looked then. Inks and brushes that are gone from the game look like the pen. */
 export const inkOf = ({ ink, brush, width }) => ({
@@ -33,8 +30,10 @@ export class InkBody {
     this.group.position.z = saved.hubs.length ? 2.1 : 2;
     this.#parts = saved.parts.map((part, i) => {
       const art = new StrokeArt(inkOf(part));
-      const points = resample(toPoints(part.points), SPACING, part.closed);
-      art.setShape({ points, closed: part.closed }, { local: true });
+      // A piece that was cut out of a shape has sharp corners.
+      const points = part.rims ? toPoints(part.points) : resample(toPoints(part.points), SPACING, part.closed);
+      const cut = part.rims && { rims: part.rims.map(toPoints), scribble: { places: toPoints(part.scribble.slice(0, 4)), reach: part.scribble[4] / 100 } };
+      art.setShape({ points, closed: part.closed, ...cut }, { local: true });
       art.group.position.z = 0;
       this.group.add(art.group);
       const stages = [
@@ -108,23 +107,9 @@ function bendTo(part, values) {
     art.group.rotation.z = values[2] * ANGLE;
     return;
   }
-  const last = points.length - 1;
-  const bent = points.map((p, i) => ({
-    x: p.x + along(values, 0, i / last) / 100,
-    y: p.y + along(values, 1, i / last) / 100,
-  }));
+  const bent = bentLine(points, values);
   part.bent = bent;
   art.setShape({ points: bent, closed: false }, { local: true });
-}
-
-/** A smooth curve through saved places at some point from 0 to 1 along the line. */
-function along(values, axis, t, count = BEND_POINTS) {
-  const at = t * (count - 1);
-  const i = Math.min(Math.floor(at), count - 2);
-  const k = at - i;
-  const value = (n) => values[Math.min(count - 1, Math.max(0, n)) * 2 + axis];
-  const [a, b, c, d] = [value(i - 1), value(i), value(i + 1), value(i + 2)];
-  return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
 }
 
 function fillTo(part, progressOf) {

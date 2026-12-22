@@ -9,9 +9,10 @@ import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { penArt } from '../visuals/sketch.js';
 import { ANGLE, EVENTS, FRAME_RATE } from './format.js';
-import { PAINT_ART, placesOf } from './paintArt.js';
+import { PAINT_ART } from './paintArt.js';
 import { Ghost } from './ghost.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
+import { toPoints } from './shapes.js';
 import { Timeline } from './timeline.js';
 import { WaterTrack } from './waterTrack.js';
 
@@ -172,7 +173,7 @@ export class Playback {
     for (const { paint } of done.slice(this.#erased)) {
       // Loose pieces are cut where they lay at that moment.
       this.run.movers.forEach((tracks, i) => this.level.movers[i] && placeBody(this.level.movers[i].body, tracks, paint.at));
-      ground.erase(placesOf(paint.points), paint.width / 100);
+      ground.erase(toPoints(paint.points), paint.width / 100);
     }
     ground.settle();
     this.weather?.setGround(solids);
@@ -202,10 +203,11 @@ export class Playback {
     });
   }
 
-  /** A drawing that ends while no other takes its place has met a coffee stain, or left the page. */
+  /** A drawing that ends while no other takes its place has met a coffee stain, left the page or was erased. */
   #dissolve(body) {
     const { to } = body.saved;
     if (to >= this.run.frames || this.run.bodies.some(({ from }) => from === to)) return;
+    if (this.run.paints.some(({ ink, at }) => ink === 'whiteout' && at === to - 1)) return;
     for (const at of body.outline) this.bits.spray(at, INK, 1, 1.5);
   }
 

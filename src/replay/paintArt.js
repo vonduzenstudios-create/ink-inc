@@ -2,6 +2,7 @@ import { GlueArt } from '../ink/glueArt.js';
 import { startOf } from '../ink/whiteout.js';
 import { WhiteoutArt } from '../ink/whiteoutArt.js';
 import { pathLength } from '../ink/geometry.js';
+import { toPoints } from './shapes.js';
 
 const SHIVER = 0.6; // seconds that glue is seen giving way before it tears
 
@@ -15,7 +16,7 @@ const SHIVER = 0.6; // seconds that glue is seen giving way before it tears
  */
 export const PAINT_ART = {
   glue({ points: flat, width }) {
-    const points = placesOf(flat);
+    const points = toPoints(flat);
     const length = pathLength(points);
     const art = new GlueArt(width / 200);
     let shown = -1;
@@ -30,7 +31,7 @@ export const PAINT_ART = {
     };
   },
   whiteout({ points: flat, width }) {
-    const points = placesOf(flat);
+    const points = toPoints(flat);
     const length = pathLength(points);
     const art = new WhiteoutArt(width / 100);
     let shown = -1;
@@ -38,7 +39,7 @@ export const PAINT_ART = {
       group: art.group,
       show(progress, { dt }) {
         if (progress !== shown) art.set(startOf(points, progress * length));
-        // It lies over the ground until that is erased, and then shows through the hole.
+        // It lies over ground and drawings until they are erased, and then shows where they were.
         art.lift(progress < 1);
         if (progress === 1 && shown === 1) art.dry(dt);
         shown = progress;
@@ -47,6 +48,3 @@ export const PAINT_ART = {
     };
   },
 };
-
-/** Points in metres from a flat list in centimetres. */
-export const placesOf = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));

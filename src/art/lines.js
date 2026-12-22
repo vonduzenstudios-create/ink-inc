@@ -158,9 +158,12 @@ export function lineGeometry(points, width, { closed = false, sides = DISC_SIDES
   return geometry;
 }
 
-/** The filled inside of a polygon. */
-export function fillGeometry(points) {
-  return new THREE.ShapeGeometry(new THREE.Shape(points.map((p) => new THREE.Vector2(p.x, p.y))));
+/** The filled inside of a polygon, apart from any holes. */
+export function fillGeometry(points, holes = []) {
+  const corners = (ring) => ring.map((p) => new THREE.Vector2(p.x, p.y));
+  const shape = new THREE.Shape(corners(points));
+  shape.holes = holes.map((hole) => new THREE.Path(corners(hole)));
+  return new THREE.ShapeGeometry(shape);
 }
 
 /** Break long straight edges into short ones, so the shimmer bends them too. */
