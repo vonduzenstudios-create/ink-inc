@@ -8,6 +8,7 @@ import { decode, encode } from '../src/replay/format.js';
 import { Timeline } from '../src/replay/timeline.js';
 import { WaterTrack } from '../src/replay/waterTrack.js';
 import { levels } from '../src/levels/index.js';
+import { playground } from '../src/levels/playground.js';
 import { DROP, DROP_AREA } from '../src/weather/paint.js';
 import { WATER_DENSITY } from '../src/weather/pool.js';
 import { drawnThing } from '../src/weather/things.js';
@@ -131,6 +132,17 @@ test('water painted in a dry pit stays there, also in a level that has a pond', 
   assert.equal(paint.count, count);
   assert.ok(Math.abs(weather.pools[0].volume - volume) < 1e-6, 'the pond gets none of it');
   assert.equal(weather.poolAt(1.5, -0.05), undefined, 'the bed of the pit is dry');
+});
+
+test('dry land is dry in every level, also beside walls and on slopes', () => {
+  for (const level of [playground, ...levels]) {
+    const weather = new Weather(level, 20);
+    const ponds = [level.water ?? []].flat();
+    for (let x = level.bounds.left; x < level.bounds.right; x += 0.1) {
+      if (ponds.some((pond) => x > pond.x - 0.2 && x < pond.x + pond.w + 0.2)) continue;
+      for (let y = level.bounds.bottom; y < 12; y += 0.1) assert.ok(!weather.isUnderWater({ x, y }), `${level.name} is wet at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+    }
+  }
 });
 
 test('a little water that falls far slumps instead of bursting', () => {

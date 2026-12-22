@@ -1,6 +1,6 @@
 import { Air, AIR_DENSITY } from './air.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
-import { Pool, WATER_DENSITY } from './pool.js';
+import { FILM, Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
 
 // How hard water and air push on a piece of outline, compared to stopping dead what flows into it.
@@ -24,7 +24,6 @@ const PAINT_CALMS = 6; // share of its speed per second that land loses among dr
 const FLUNG = 0.3; // metres per second that squeezed drops can speed something up to
 const WATER_HOLDS = 0.3; // share of a body's weight that painted water must hold up for it to count as floating
 const POUR_IN = 3.8; // square metres of water per second that come in over an edge 1 m under
-const FILM = 0.02; // metres; ground under less water than this is dry
 const JOINS = 0.12; // metres of water that a pool must have for painted water to become part of it
 const SOFT = 0.45; // water that falls into water throws up less than a solid thing does
 const SPLASH_SPEED = 1.6; // metres per second at which something hits the water hard enough to splash
