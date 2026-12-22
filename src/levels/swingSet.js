@@ -11,7 +11,7 @@ export const swingSet = {
   hint: 'A rope also holds on to a dab of glue, high up in the air.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
-  ink: { black: 5, glue: 10 },
+  ink: { black: 7, glue: 10 },
   brushes: ['fineTip', 'pen'],
   time: 90,
   bounds: { left: -2, right: FAR + 11, bottom: FLOOR - 1, top: 13 },

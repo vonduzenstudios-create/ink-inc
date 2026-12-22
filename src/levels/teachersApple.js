@@ -15,7 +15,7 @@ export const teachersApple = {
   hint: 'The door opens once the apple is in the basket. It must have rolled into that hole somehow.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 32.5, y: 0 },
-  ink: { black: 38 },
+  ink: { black: 56 },
   brushes: ['fineTip', 'pen'],
   time: 180,
   bounds: { left: -2, right: 38, bottom: -6, top: 13 },
