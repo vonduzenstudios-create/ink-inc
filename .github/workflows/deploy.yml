@@ -20,8 +20,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # Without the two Cloudflare secrets, the game is published without its top 100 boards.
+      # Without the two Cloudflare secrets, or if this fails, the game is published without its top 100 boards.
       - id: scores
+        continue-on-error: true
         if: github.ref == 'refs/heads/main'
         run: npm run scores:deploy
         env:
