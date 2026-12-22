@@ -92,6 +92,7 @@ export const PAPER_GLSL = /* glsl */ `
       c = mix(c, vec3(0.42, 0.42, 0.45), inside * (0.05 + 0.13 * streaks));
     }
 
+    // Coffee rings, kept faint and thin so they don't look like a hazard.
     for (int i = 0; i < 2; i++) {
       vec3 r = rings[i];
       if (r.z <= 0.0) continue;
@@ -99,8 +100,7 @@ export const PAPER_GLSL = /* glsl */ `
       float far = length(d) + 0.05 * (noise(p * 2.0) - 0.5);
       float turn = noise(normalize(d + 1e-4) * 2.2 + float(i) * 9.0);
       float edge = 1.0 - smoothstep(0.0, 0.05 + 0.09 * turn, abs(far - r.z));
-      float inner = smoothstep(r.z - 0.5, r.z, far) * (1.0 - step(r.z, far));
-      c *= mix(vec3(1.0), ${rgb(0xc79a63)}, edge * smoothstep(0.15, 0.7, turn) * 0.75 + inner * 0.12);
+      c *= mix(vec3(1.0), ${rgb(0xc79a63)}, edge * smoothstep(0.15, 0.7, turn) * 0.3);
     }
 
     // Holes punched down the left side, with the desk showing through.

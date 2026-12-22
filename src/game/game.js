@@ -24,7 +24,7 @@ export class Game {
     this.header = new Header({
       levels,
       progress: this.progress,
-      onPick: (i) => this.load(i),
+      onPick: (i) => this.turnTo(i),
       onRestart: () => this.restart(),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next() });
@@ -71,7 +71,12 @@ export class Game {
   }
 
   next() {
-    if (this.index + 1 < this.levels.length) this.load(this.index + 1);
+    if (this.index + 1 < this.levels.length) this.turnTo(this.index + 1);
+  }
+
+  /** Turn the page to another level. It can be played while the old page is still turning. */
+  turnTo(index) {
+    this.visuals.turnPage(() => this.load(index));
   }
 
   /** Just before each physics step. */
