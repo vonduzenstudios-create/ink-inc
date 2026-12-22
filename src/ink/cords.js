@@ -182,7 +182,22 @@ export class Cords {
   reshape(solids) {
     this.#solids = solids;
     this.#corners = cornersOf(solids, CORNER_GAP);
-    for (const cord of this.list) cord.ties = cord.ties.map((tie) => (tie?.ground && !this.#isOnGround(tie.at) ? null : tie));
+    for (const cord of this.list) cord.ties = cord.ties.map((tie) => this.#stillTied(tie));
+  }
+
+  /** A tie after the ground was cut: on what is now there, or null if that is gone. */
+  #stillTied(tie) {
+    if (!tie?.body && !tie?.ground) return tie;
+    if (tie.body?.isValid() === false) return null;
+    const at = this.placeOf(tie);
+    if (tie.ground && this.#isOnGround(at)) return tie;
+    const near = ({ body, outline }) => {
+      const p = toLocal(body, at);
+      return containsPoint(outline, p) || nearestOn({ points: outline, closed: true }, p).d < SKIN * 5;
+    };
+    const movers = this.#getMovers().filter(({ gone }) => !gone);
+    const on = movers.find((mover) => mover.body.handle === tie.body?.handle && near(mover)) ?? movers.find(near);
+    return on ? { body: on.body, local: toLocal(on.body, at) } : null;
   }
 
   #isOnGround(p) {
@@ -617,8 +632,8 @@ export class Cords {
       };
       yield { key: stroke, stroke, body, radius, blockAt, points: lines.flatMap(({ points }) => points) };
     }
-    for (const { body, outline } of this.#getMovers()) {
-      if (body.isDynamic()) yield { key: body.handle, body, radius: 0, points: outline.map((p) => toWorld(body, p)) };
+    for (const { body, outline, gone } of this.#getMovers()) {
+      if (!gone && body.isDynamic()) yield { key: body.handle, body, radius: 0, points: outline.map((p) => toWorld(body, p)) };
     }
     const motor = this.#getMotor();
     if (!motor || motor.grip || !['air', 'wall', 'ground'].includes(motor.state)) return;

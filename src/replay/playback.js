@@ -164,7 +164,11 @@ export class Playback {
       ground.reset();
       this.#erased = 0;
     }
-    for (const { paint } of done.slice(this.#erased)) ground.erase(placesOf(paint.points), paint.width / 100);
+    for (const { paint } of done.slice(this.#erased)) {
+      // Loose pieces are cut where they lay at that moment.
+      this.run.movers.forEach((tracks, i) => this.level.movers[i] && placeBody(this.level.movers[i].body, tracks, paint.at));
+      ground.erase(placesOf(paint.points), paint.width / 100);
+    }
     ground.settle();
     this.weather?.setGround(solids);
     this.#erased = done.length;
@@ -267,7 +271,7 @@ export class Playback {
     const steps = Math.min(CATCH_UP, Math.floor(frame) - Math.floor(this.#frame));
     if (this.weather && (steps > 0 || jumped)) {
       const drawn = [...this.#bodies.values()].filter(({ group }) => group.visible).map(({ thing }) => thing);
-      const things = [...drawn, ...this.level.movers.map(levelScenery)];
+      const things = [...drawn, ...this.level.movers.filter(({ gone }) => !gone).map(levelScenery)];
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
         this.weather.update(1 / FRAME_RATE, things);
@@ -316,6 +320,11 @@ export class Playback {
     if (leaving) exit.shut();
     this.ghost.figure.mesh.visible = !this.ghost.gone && !(leaving && exit.isShut);
   }
+}
+
+function placeBody(body, { x, y, angle }, frame) {
+  body.setTranslation({ x: x[frame] / 100, y: y[frame] / 100 }, false);
+  body.setRotation(angle[frame] * ANGLE, false);
 }
 
 function showMover(art, { x, y, angle }, frame) {
