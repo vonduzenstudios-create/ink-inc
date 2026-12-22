@@ -222,24 +222,7 @@ export function lineMass(points, width, closed = false) {
   return combineMass(parts);
 }
 
-/** The same for a filled, counter-clockwise polygon. */
-export function polygonMass(points) {
-  const o = points[0];
-  const parts = [];
-  for (let i = 1; i < points.length - 1; i++) {
-    const a = points[i];
-    const b = points[i + 1];
-    const area = cross(o, a, b) / 2; // negative parts cancel out on concave shapes
-    const sides = dist(o, a) ** 2 + dist(a, b) ** 2 + dist(b, o) ** 2;
-    parts.push({
-      area,
-      centre: { x: (o.x + a.x + b.x) / 3, y: (o.y + a.y + b.y) / 3 },
-      inertia: (area * sides) / 36,
-    });
-  }
-  return combineMass(parts);
-}
-
+/** Several areas taken as one. */
 export function combineMass(parts) {
   const area = parts.reduce((s, p) => s + p.area, 0);
   const centre = {

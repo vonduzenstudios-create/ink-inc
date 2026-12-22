@@ -47,6 +47,11 @@ export class InkHud {
     document.body.append(this.veil, this.root);
   }
 
+  dispose() {
+    this.root.remove();
+    this.veil.remove();
+  }
+
   update(selected, drawing) {
     this.veil.classList.toggle('on', drawing);
     for (const { id, el, level, label } of this.bottles) {

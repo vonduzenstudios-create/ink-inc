@@ -6,10 +6,11 @@ export const LINE_WIDTH = 0.18;
 
 /**
  * Every kind of ink. Add an entry here and give levels a reserve for it.
- * density is in kg per square metre of drawn area; cost multiplies the ink used per metre.
+ * density is in kg per square metre of drawn area; cost multiplies the ink used per metre,
+ * and fillCost is the units used to fill a square one unit wide.
  *
  * Bendy inks also have a stiffness (N·m²: higher bends less) and a strength (N·m: the most
- * bending they take before they snap). They stay open lines, so loops don't fill in.
+ * bending they take before they snap). Their loops stay springy open lines that can't be filled.
  * Erasable inks can be rubbed out for a full refund. Ungraded ones don't affect the grade.
  */
 export const INKS = {
@@ -17,11 +18,11 @@ export const INKS = {
     name: 'Pen',
     line: 0x141416,
     core: 0x8c93a6,
-    fill: 0xe9eaf0,
     density: 42,
     friction: 0.8,
     restitution: 0.1,
     cost: 1,
+    fillCost: 2,
     graded: true,
   },
   pencil: {
@@ -33,7 +34,7 @@ export const INKS = {
     friction: 0.8,
     restitution: 0.05,
     cost: 1,
-    // The player can stand on a 3 m span but not jump on it, and a 4 m span is too long.
+    // The player can stand on a 3 m span but not land hard on it. A 4.4 m span is too long.
     bendy: { stiffness: 3000, strength: 2200 },
     erasable: true,
     graded: false,

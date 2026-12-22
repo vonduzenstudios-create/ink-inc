@@ -22,6 +22,16 @@ export class Reserves {
     this.left[id] = Math.max(0, this.left[id] - (metres * INKS[id].cost) / METRES_PER_UNIT);
   }
 
+  /** How many square metres of a closed shape this ink can still fill. */
+  areaLeft(id) {
+    return (this.left[id] * METRES_PER_UNIT ** 2) / INKS[id].fillCost;
+  }
+
+  /** Use up ink for filling this many square metres. */
+  spendOnFill(id, area) {
+    this.left[id] = Math.max(0, this.left[id] - (area * INKS[id].fillCost) / METRES_PER_UNIT ** 2);
+  }
+
   refund(id, metres) {
     this.left[id] = Math.min(this.capacity[id], this.left[id] + (metres * INKS[id].cost) / METRES_PER_UNIT);
   }
