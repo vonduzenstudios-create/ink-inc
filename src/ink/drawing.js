@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { emit } from '../core/events.js';
 import { StrokeArt } from './art.js';
-import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
+import { axlePoint, pin, toLocal, toWorld, wheelCentre, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { Cords } from './cords.js';
+import { Eraser, ERASER_WIDTH } from './eraser.js';
 import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
+import { MouseTools, toolsOf } from './mouseTools.js';
 import { byShape, isInside, nearestOn, OVER_LENGTH, runsAlong, split, touches, weightOf, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { planWeights } from './plan.js';
@@ -20,13 +22,15 @@ import { createBody, loopOf, makePart, movePart, shapeStroke, updateMass } from 
 const DRAWING_TIME_SCALE = 0.04;
 const MIN_STEP = 0.03; // metres the pen moves before the line grows
 const MIN_LENGTH = 0.25; // anything shorter is a stray click, and costs nothing
-const ERASER_REACH = 0.3;
 const PAUSE = 0.12; // seconds the pen rests before ink gathers under it
 const POUR_SPEED = 1.3; // square metres per real second while filling a shape
-const HOLD_TIME = 0.15; // seconds of holding still before a shape fills or a sketch is inked
+const HOLD_TIME = 0.4; // seconds of holding still before a sketch is inked, longer than anyone pauses before drawing
 const HOLD_REACH = 0.2; // moving further than this in that time starts a line instead
 
 const MAX_STRETCH = 0.3; // metres between a line and what it touched before they no longer join
+
+const HUB_REACH = { share: 0.35, least: 0.2, most: 0.45 }; // how near a wheel's centre a line starts or ends right on it, as a share of the radius and in metres
+const PUZZLED = 0.3; // seconds that a pen is held still inside a shape before it tells about the bucket
 
 const SKETCH_REACH = 0.28; // how near a sketch the pen must be held to ink it
 const END_REACH = 0.3; // how near the end of a line to start for the line to continue
@@ -56,10 +60,13 @@ export class Drawing {
   #getPlayerCollider;
   #stepPlayerOver;
   #pens; // one for each brush, because a wider line fits through less
-  #selected; // an ink, or 'pencil'
+  #mouse; // which tool each mouse button holds
+  #selected; // the tool in use, or else the one on the left button: an ink, 'pencil', 'eraser' or 'bucket'
+  #button = 0; // the mouse button that was pressed last
+  #rounds = new WeakMap(); // the wheels that sketched shapes would become
   #ink; // the ink on the brush, which sketches are priced in
   #line = null; // the line being drawn
-  #pressed = null; // a press on a sketch or in a closed shape, which may still become a line
+  #pressed = null; // a press on a sketch, which may still become a line
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
   #brushes; // the brushes this level has
   #tools; // what inks with `tool: true` do
@@ -117,8 +124,14 @@ export class Drawing {
         id, id === 'glue' ? this.glue : tools[id]({ ink: { ...INKS[id], id }, reserves: this.reserves, scene: view.scene, physics, drawing: this }),
       ]),
     );
-    this.#selected = this.#ink.id;
-    this.hud = new InkHud(this.reserves, brushes);
+    this.#tools.eraser = new Eraser({
+      rubOut: (at, reach) => this.#rubOut(at, reach),
+      isInk: (at) => Boolean(this.#anchorAt(at) ?? this.cords.tieAt(at, this.#ink)),
+    });
+    this.#mouse = new MouseTools(toolsOf(ink));
+    this.#selected = this.#mouse.held.left;
+    this.hud = new InkHud(this.reserves, brushes, toolsOf(ink));
+    if (!this.#mouse.isChosen) this.hud.welcome();
     this.joinRing = this.#makeJoinRing();
     this.liftLabel = makeLabel('ink-lift');
     this.stackLabel = makeLabel('ink-stack');
@@ -127,17 +140,25 @@ export class Drawing {
   }
 
   #reportTool() {
-    const pencil = this.#selected === 'pencil';
     const tool = this.#selected === 'black' ? 'pen' : this.#selected;
-    this.onSelect({ tool, width: pencil ? SKETCH_WIDTH : this.#tool ? INKS[tool].width : this.#ink.width });
+    const widths = { pencil: SKETCH_WIDTH, eraser: ERASER_WIDTH, bucket: 0 };
+    this.onSelect({ tool, width: widths[tool] ?? (this.#tool ? INKS[tool].width : this.#ink.width) });
   }
 
-  /** True if the ink in hand can only fill shapes, not draw lines. */
-  get #fillsOnly() {
-    return Boolean(INKS[this.#selected]?.fillOnly);
+  /** Have the tool of a mouse button in hand. */
+  #take(button) {
+    const id = this.#mouse.held[button];
+    if (id === this.#selected) return;
+    this.#selected = id;
+    this.#reportTool();
   }
 
-  /** The tool in hand, if the selected ink has one. */
+  /** True if the tool in hand fills shapes, and can't draw lines. */
+  get #fills() {
+    return this.#selected === 'bucket' || Boolean(INKS[this.#selected]?.fillOnly);
+  }
+
+  /** What does the work of the tool in hand, if it is brushed onto the page. */
   get #tool() {
     return this.#tools[this.#selected] ?? null;
   }
@@ -147,20 +168,22 @@ export class Drawing {
     return Boolean(this.#using || this.#line || this.#pouring || this.#pressed || this.#inking);
   }
 
-  select(id) {
-    if (this.drawing) return;
+  /** Put a tool on the 'left' or 'right' mouse button. */
+  select(id, button = 'left') {
+    if (this.drawing || !(id in this.reserves.capacity || ['pencil', 'eraser', 'bucket'].includes(id))) return;
+    this.#mouse.pick(id, button);
     // The pen's ink stays on the brush, because sketches are priced in it.
-    if (id in this.reserves.capacity) INKS[id].fillOnly || INKS[id].tool || this.#dip(id, this.#ink.brush);
-    else if (id !== 'pencil') return;
-    this.#selected = id;
-    this.#reportTool();
+    if (INKS[id] && !INKS[id].fillOnly && !INKS[id].tool) this.#dip(id, this.#ink.brush);
+    this.#take('left');
+    this.hud.tellTool(id, button, this.#ink.brush);
   }
 
   /** Change how thick ink lines are. Sketches show what they would cost with this brush. */
   selectBrush(id) {
-    if (this.drawing || !this.#brushes.includes(id)) return;
+    if (this.drawing || !this.#brushes.includes(id) || id === this.#ink.brush) return;
     this.#dip(this.#ink.id, id);
     this.#reportTool();
+    this.hud.tellBrush(id);
   }
 
   #stepBrush(by) {
@@ -439,6 +462,7 @@ export class Drawing {
   }
 
   render(alpha, realDt) {
+    if (!this.drawing) this.#take('left');
     if (this.#pressed && (this.#pressed.age += realDt) > HOLD_TIME) this.#beginHold();
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
     if (this.#pouring) this.#pour(POUR_SPEED * realDt);
@@ -463,7 +487,7 @@ export class Drawing {
     }
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
-    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, sketched: this.#sketched, pen: this.drawing ? this.#cursor ?? this.#hover ?? { x: -1, y: -1 } : null });
+    this.hud.update({ held: this.#mouse.held, brush: this.#ink.brush, sketched: this.#sketched, pen: this.drawing ? this.#cursor ?? this.#hover ?? { x: -1, y: -1 } : null });
   }
 
   #listen(canvas) {
@@ -472,16 +496,16 @@ export class Drawing {
     on(canvas, 'pointerdown', (e) => {
       if (!this.enabled) return;
       this.#hover = { x: e.clientX, y: e.clientY };
-      if (e.button === 2 && !this.drawing) {
-        this.#startStep();
-        this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
-      }
-      if (e.button !== 0 || !e.isPrimary || this.drawing) return;
+      const button = { 0: 'left', 2: 'right' }[e.button];
+      if (!button || !e.isPrimary || this.drawing) return;
       canvas.setPointerCapture(e.pointerId);
+      this.#button = e.button;
+      this.#take(button);
       this.#cursor = { x: e.clientX, y: e.clientY };
       const at = this.#view.screenToWorld(e.clientX, e.clientY);
       this.#startStep();
-      if (this.#tool) this.#use(at);
+      if (this.#fills) this.#beginPour(at);
+      else if (this.#tool) this.#use(at);
       else if (!this.#press(at)) this.#begin(at);
     });
     on(canvas, 'pointermove', (e) => {
@@ -497,6 +521,9 @@ export class Drawing {
         if (this.#pressed) this.#dragFromPress(to);
         this.#extend(to);
       }
+      // Browsers send no pointerup for a button that is let go while the other one is still down.
+      const mask = this.#button === 2 ? 2 : 1;
+      if (e.button === this.#button && e.buttons && !(e.buttons & mask)) this.#finish();
     });
     on(canvas, 'pointerup', (e) => e.isPrimary && this.#finish());
     on(canvas, 'pointercancel', (e) => e.isPrimary && this.#finish());
@@ -504,8 +531,9 @@ export class Drawing {
     on(window, 'blur', () => this.#finish());
     on(window, 'keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
-      const id = [...Object.keys(this.reserves.capacity), 'pencil'][Number(e.key) - 1];
-      if (id) this.select(id);
+      // Shift changes what the key types, but not its code.
+      const id = toolsOf(this.reserves.capacity)[/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] - 1];
+      if (id && !e.repeat) this.select(id, e.shiftKey ? 'right' : 'left');
       if (e.code === 'KeyQ') this.#stepBrush(-1);
       if (e.code === 'KeyE') this.#stepBrush(1);
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
@@ -523,10 +551,6 @@ export class Drawing {
   }
 
   #begin(at) {
-    if (this.#fillsOnly) {
-      this.hud.refuse(this.#selected);
-      return;
-    }
     const pencil = this.#selected === 'pencil';
     const ink = this.#ink;
     if (!pencil && this.reserves.left[ink.id] <= 0) return;
@@ -534,11 +558,8 @@ export class Drawing {
       this.#beginLimp(at);
       return;
     }
-    // A sketch can continue another sketch. Anything can start on a finished drawing.
-    const old = pencil ? this.#sketchEnd(at) : null;
-    const anchor = old ? null : this.#anchorAt(at);
+    const { old, anchor, tip } = this.#startAt(at);
     const line = { ink, points: [], base: old?.path ?? [], start: anchor?.stroke, held: new Map(), changed: true, joins: false };
-    const tip = old?.path.at(-1) ?? anchor?.at;
     // The line it continues usually rests on something, so lift the pen clear of that first.
     const start = this.#pens[ink.brush].findStart(tip ?? at, this.#blocks);
     if (!start) return;
@@ -556,6 +577,54 @@ export class Drawing {
     }
     this.#line = line;
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+  }
+
+  /**
+   * What a line that isn't limp would start from: `old` for a sketch that it continues, or `anchor`
+   * for a drawing that it joins, or else the middle of a wheel. `tip` is the exact place.
+   */
+  #startAt(at) {
+    const old = this.#selected === 'pencil' ? this.#sketchEnd(at) : null;
+    if (old) return { old, tip: old.path.at(-1) };
+    const anchor = this.#anchorAt(at);
+    const hub = this.#hubAt(at);
+    // A line that already ends in the middle of the wheel comes first, but not the wheel's own rim.
+    if (hub && (!anchor || (anchor.stroke === hub.stroke && dist(hub.at, at) < dist(anchor.at, at)))) return { hub, tip: hub.at };
+    return { anchor, tip: anchor?.at };
+  }
+
+  /** The wheel whose middle is near a point, for the axle that is drawn from or to it. */
+  #hubAt(at) {
+    const wheels = this.strokes.filter(({ wheel }) => wheel).map((stroke) => ({ stroke, at: wheelCentre(stroke), radius: stroke.wheel.radius }));
+    if (this.#selected === 'pencil') wheels.push(...this.sketches.map(({ shape }) => this.#roundOf(shape)).filter(Boolean));
+    const reach = ({ radius }) => Math.min(HUB_REACH.most, Math.max(HUB_REACH.least, radius * HUB_REACH.share));
+    const near = wheels.filter((hub) => dist(hub.at, at) < reach(hub));
+    return near.length ? near.reduce((a, b) => (dist(b.at, at) < dist(a.at, at) ? b : a)) : null;
+  }
+
+  /** The wheel that a sketched shape would become, or null. */
+  #roundOf(shape) {
+    if (!this.#rounds.has(shape)) {
+      const radius = shape.closed ? wheelRadius(shape.points) : 0;
+      this.#rounds.set(shape, radius ? { at: lineMass(shape.points, SKETCH_WIDTH, true).centre, radius } : null);
+    }
+    return this.#rounds.get(shape);
+  }
+
+  /** The wheel in whose middle a line is about to end, if it comes from outside of it. */
+  #endHub(line) {
+    if (line.ink.limp && line.art) return null;
+    const hub = this.#hubAt(line.points.at(-1));
+    return hub && dist(this.#path(line)[0], hub.at) > hub.radius ? hub : null;
+  }
+
+  /** Let a line that ends near the middle of a wheel end exactly there, if there is ink for that. */
+  #endOnHub() {
+    const line = this.#line;
+    const hub = line && !line.joins && this.#endHub(line);
+    if (!hub) return;
+    const gap = dist(line.points.at(-1), hub.at);
+    if (line.sketch || this.reserves.metresLeft(line.ink) > gap + 0.01) this.#extend(hub.at);
   }
 
   /** Start a limp line, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
@@ -727,23 +796,29 @@ export class Drawing {
     this.stackLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
 
-  /** Circles the start of a line that would close if let go, or the spot a new line would join. */
+  /** Circles the start of a line that would close if let go, or the spot a new line would join. A cross in it marks the middle of a wheel. */
   #showRing() {
     let at = null;
-    const limp = this.#selected !== 'pencil' && !this.#tool && this.#ink.limp;
+    let hub = null;
+    const draws = !this.#fills && !this.#tool;
+    const limp = this.#selected !== 'pencil' && draws && this.#ink.limp;
     if (this.#line?.joins) [at] = this.#path(this.#line);
     else if (this.#line?.art && limp) {
       const tie = pathLength(this.#line.points) > MIN_LENGTH && this.#endTie(this.#line);
       if (tie) at = this.cords.placeOf(tie);
     }
-    else if (!this.drawing && this.enabled && this.#hover && !this.#fillsOnly && !this.#tool) {
+    else if (this.#line) {
+      hub = this.#endHub(this.#line);
+      at = hub?.at;
+    }
+    else if (!this.drawing && this.enabled && this.#hover && draws) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
-      const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
       const tie = limp && this.cords.tieAt(cursor, this.#ink);
       if (tie) at = this.cords.placeOf(tie);
-      else if (!limp) at = sketch ? sketch.path.at(-1) : this.#anchorAt(cursor)?.at;
+      else if (!limp) ({ hub, tip: at } = this.#startAt(cursor));
     }
     this.joinRing.visible = Boolean(at);
+    this.joinRing.userData.cross.visible = Boolean(hub);
     if (at) this.joinRing.position.set(at.x, at.y, 3);
   }
 
@@ -795,23 +870,29 @@ export class Drawing {
     this.liftLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
 
-  /** Handle a press on a sketch, or inside a closed shape with room for ink. False if neither. */
+  /** Handle a press of the pen on a sketch. False if there is none. */
   #press(at) {
     if (this.#selected === 'pencil') return false;
     const sketch = this.#nearestSketch(at, SKETCH_REACH);
-    const limp = this.#ink.limp && !this.#fillsOnly;
-    const inside = limp ? null : this.#fillableAt(at);
-    if (!sketch && !inside) return false;
-    this.#pressed = { sketch, inside, at, age: 0 };
+    if (!sketch) return false;
+    this.#pressed = { sketch, at, age: 0 };
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     return true;
   }
 
-  /** The closed shape around a point that has room for ink, and the point as that shape sees it. */
-  #fillableAt(at) {
+  /** Start filling the closed shape around a point. */
+  #beginPour(at) {
+    this.#pouring = this.#fillableAt(at, this.#selected);
+    if (this.#pouring) this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+    else this.hud.refuse(this.#selected);
+  }
+
+  /** The closed shape around a point that has room for what a tool fills it with, and the point as that shape sees it. */
+  #fillableAt(at, tool) {
     for (const stroke of this.strokes) {
       for (const part of stroke.parts) {
-        const ink = this.#fillsOnly ? dip(this.#selected, part.ink.brush) : part.ink;
+        // The bucket fills a shape with the ink that it was drawn with.
+        const ink = tool === 'bucket' ? part.ink : dip(tool, part.ink.brush);
         if (!part.fill?.takes(ink) || this.reserves.left[ink.id] <= 0) continue;
         const onBody = toLocal(stroke.body, at);
         const local = stroke.bend ? moveBack(stroke.bend.poseOf(part), onBody) : onBody;
@@ -831,13 +912,9 @@ export class Drawing {
   }
 
   #beginHold() {
-    const { sketch, inside } = this.#pressed;
+    const { sketch } = this.#pressed;
     this.#pressed = null;
-    if (sketch) {
-      this.#beginInking([sketch]);
-      return;
-    }
-    this.#pouring = inside;
+    this.#beginInking([sketch]);
   }
 
   /** What inking every finished sketch would cost, and whether there is enough ink. */
@@ -975,6 +1052,7 @@ export class Drawing {
       this.#pressed = null;
       this.#loop.targetTimeScale = 1;
     }
+    this.#endOnHub();
     const line = this.#line;
     if (!line) return;
     this.#line = null;
@@ -990,6 +1068,8 @@ export class Drawing {
       return;
     }
     if (length < (line.start ? MIN_DETAIL : MIN_LENGTH)) {
+      // Holding a pen inside a shape is how others fill it, so tell what does that here.
+      if (line.resting > PUZZLED && this.#fillableAt(line.points[0], 'bucket')) this.hud.suggestBucket();
       this.reserves.refund(line.ink, length);
       line.art.dispose();
       this.#dropHeld(line);
@@ -1215,13 +1295,14 @@ export class Drawing {
     }
   }
 
-  /** Rub out the sketch nearest to a point. */
-  #erase(at) {
-    const sketch = this.#nearestSketch(at, ERASER_REACH);
-    if (!sketch) return;
+  /** Rub out the sketch nearest to a point. False if there is none within reach. */
+  #rubOut(at, reach) {
+    const sketch = this.#nearestSketch(at, reach);
+    if (!sketch) return false;
     const { points } = sketch.shape;
     for (let i = 0; i < points.length; i += 4) this.bits.spray(points[i], PENCIL.line, 1, 1.5);
     this.#removeSketch(sketch);
+    return true;
   }
 
   #touchesPlayer({ shape, ink }) {
@@ -1251,6 +1332,10 @@ export class Drawing {
     });
     const ring = new THREE.Mesh(lineGeometry(circle, 0.05, { closed: true }), lineMaterial(0x4fae4a, { vivid: true }));
     ring.visible = false;
+    const cross = new THREE.Group();
+    for (const [x, y] of [[0.13, 0], [0, 0.13]]) cross.add(new THREE.Mesh(lineGeometry([{ x: -x, y: -y }, { x, y }], 0.05), ring.material));
+    ring.add(cross);
+    ring.userData.cross = cross;
     this.#view.scene.add(ring);
     return ring;
   }

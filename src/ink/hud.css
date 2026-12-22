@@ -87,6 +87,46 @@
   width: 100%;
 }
 
+/* Smaller tools, or they would cover the level's name. */
+.ink-hud.crowded {
+  column-gap: 4px;
+}
+
+.ink-hud.crowded > .ink-tool {
+  width: 46px;
+  font-size: 15px;
+}
+
+/* Which mouse button holds the tool. The room for it is always there, so nothing jumps. */
+.ink-hud .mouse {
+  width: 18px;
+  margin: 6px auto 0;
+  visibility: hidden;
+}
+
+.ink-hud .selected .mouse {
+  visibility: visible;
+}
+
+.ink-hud .mouse .halo {
+  stroke-width: 8;
+}
+
+.ink-hud .mouse .body {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.ink-hud .mouse .button {
+  fill: none;
+}
+
+.ink-hud .on-left .mouse .left,
+.ink-hud .on-right .mouse .right {
+  fill: currentcolor;
+}
+
 /* The brushes, on a row of their own under the bottles. */
 .ink-hud .ink-brushes {
   display: flex;
