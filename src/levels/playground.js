@@ -59,7 +59,7 @@ export const playground = {
     { x: 28.7, y: 4.1, size: 1.2, color: WOOD },
   ],
   // Held up by a post, which correction fluid can take away. Then it rolls down the hill at the player.
-  boulders: [{ x: 33.4, y: 3.7, r: 1.5, color: STONE }],
+  boulders: [{ x: 33.72, y: 3.52, r: 1.5, color: STONE }],
   // The crate holds it down. A bucket of water on the other end lifts it.
   seesaws: [{ x: 27, y: 3, height: 0.9, left: 2.3, right: 2.3 }],
   // A windy pond past the hill, to float and sail things on.
