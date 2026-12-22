@@ -114,7 +114,7 @@ export class Playback {
     this.#showWeather(frame, gameDt, jumped);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
-    else if (!stop) this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed));
+    else this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed), { still: Boolean(stop) });
     this.#frame = frame;
     this.#jumped = false;
   }
