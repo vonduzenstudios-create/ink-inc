@@ -64,6 +64,7 @@ export class Player {
     const follow = () => (this.dead ? { x: this.position.x, y: this.position.y - BODY.halfHeight } : null);
     this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b, follow });
     this.motor.events = [];
+    emit('die', { kind, x, y });
   }
 
   /** Breathe what is around the head: `gas` is how much of it is helium, from 0 to 1. Returns false once they are out of breath. */
@@ -117,6 +118,7 @@ export class Player {
 
     for (const event of this.motor.events.splice(0)) {
       this.animator.handle(event);
+      emit('player', { ...event, ...feet, state: this.motor.state });
       this.addPuffs(event, feet);
     }
     this.trailPuffs(dt, feet);

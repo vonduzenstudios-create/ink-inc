@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a production build to `dist/`. `npm test` checks the movement, the ink physics and the levels.
+`npm run build` writes a production build to `dist/`. `npm test` checks the movement, the ink physics, the levels and the sounds.
 
 ## Controls
 
@@ -81,6 +81,18 @@ The player starts over after each death, while drawings and used ink stay. Any k
 
 Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of, nor their own push when they run into a narrow gap, as under a seesaw. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.
 
+## Sound and music
+
+The speaker in the toolbar has a volume for sounds, one for music, and mute, which is also on M. The browser remembers them. Browsers allow no sound before the first key or click.
+
+Every sound and the music are placeholders that the game works out itself, in code, so there are no recordings and no licenses to credit. They are all in one list, `src/sound/sounds.js`. The top of that file tells how to put a recording in the place of any of them, and the top of `music.js` does the same for the music. A recording needs a `source` with its author and license.
+
+- **Add a sound:** add an entry to that list, and play it from anywhere with `emit('sound', { name: 'sizzle', x, y })`, from `src/core/events.js`. A new drawing tool only needs an entry in `TOOL_SOUNDS`, and a new death an entry with its own name. Until then they sound like the pen, and like a plain death.
+- **Knocks** follow the physics: the speed that something loses says how loud and bright a knock is, and its weight how loud and deep. Things in the level name what they are made of with `material` (see `src/core/level.js`).
+- **Time:** what happens in the game slows down with its time, and is silent while that stands still. The pen, the toolbar and the music are in real time, and the music steps back while the player draws or plans.
+- **Crowds:** the more knocks there are at once, the softer each one gets (`crowd.js`), and a limiter keeps the sum from distorting.
+- **Replays** sound the same way. They have no physics, so knocks are found in the saved tracks.
+
 ## Scores
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
@@ -93,6 +105,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground. `cut.js` works out what correction fluid leaves of a drawing.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
+- `src/sound/` has the sounds and the music. Like `src/visuals/`, it only watches the game. `index.js` decides what is heard, and `engine.js` plays it.
 - `src/game/toolbar.js` is the bar at the top of the page, and `src/ink/hud.js` puts the level's tools in it. The game fills `View.stage`, the room that the bar leaves. To lay the bar over the game instead, see the top of `toolbar.css`.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.

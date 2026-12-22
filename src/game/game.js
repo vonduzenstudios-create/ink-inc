@@ -1,6 +1,6 @@
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
-import { on } from '../core/events.js';
+import { emit, on } from '../core/events.js';
 import { Crush } from '../deaths/crush.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
@@ -17,6 +17,7 @@ import { Playback } from '../replay/playback.js';
 import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf, shareLeft } from '../scores/rules.js';
+import { Sound } from '../sound/index.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
@@ -60,6 +61,7 @@ export class Game {
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
+    this.sound = new Sound(this);
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -121,6 +123,7 @@ export class Game {
       this.stopWatching();
       return;
     }
+    emit('restart');
     this.level.reset();
     this.player.body.setEnabled(true);
     this.player.reset();
@@ -134,7 +137,9 @@ export class Game {
 
   /** Take back the last sketch, in plan mode. */
   undo() {
-    if (this.#canUndo) this.drawing.undo();
+    if (!this.#canUndo) return;
+    this.drawing.undo();
+    emit('undo');
   }
 
   get #canUndo() {
@@ -167,6 +172,7 @@ export class Game {
       this.report.hide();
       this.bar.show(this.index);
       this.bar.showTime(null);
+      this.sound.reset();
       playback.open();
     });
   }
@@ -224,6 +230,7 @@ export class Game {
       this.drawing.dissolveCords(stains.map((stain) => stain.collider));
     }
     this.visuals.fixedUpdate();
+    this.sound.fixedUpdate(dt);
     if (this.state === 'play') this.#check(dt);
     this.recorder.frame();
   }
@@ -254,6 +261,7 @@ export class Game {
       this.controls.update();
       this.bar.showUndo(false);
       this.visuals.render(alpha, realDt);
+      this.sound.render(realDt);
       return;
     }
     this.physics.render(alpha);
@@ -267,6 +275,7 @@ export class Game {
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
     this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing });
+    this.sound.render(realDt);
   }
 
   /** Part of the ground was erased, or all of it is back. */
@@ -298,6 +307,7 @@ export class Game {
     this.hasBegun = false;
     this.bar.show(this.index);
     this.bar.showTime(0);
+    this.sound.reset();
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
@@ -407,6 +417,7 @@ export class Game {
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
     const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
+    emit('finish');
     const isRecord = this.progress.record(id, score.total);
     this.bar.show(this.index);
     this.report.show({

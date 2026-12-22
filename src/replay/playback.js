@@ -4,6 +4,7 @@ import { emit } from '../core/events.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { INKS } from '../ink/inks.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
@@ -86,6 +87,29 @@ export class Playback {
 
   get ended() {
     return this.time >= this.duration;
+  }
+
+  /** The frame that is shown. It can lie between two. */
+  get frame() {
+    return this.#frame;
+  }
+
+  /** True while time goes on in it. */
+  get isRunning() {
+    return this.playing && !this.ended;
+  }
+
+  /** What the pen is doing, like Drawing.atWork. */
+  get atWork() {
+    const { stop } = this.isRunning ? this.timeline.locate(this.time) : {};
+    if (!stop) return null;
+    const pourer = stop.pour && (INKS[stop.pour.ink]?.fillOnly ? stop.pour.ink : 'bucket');
+    return { tool: stop.line?.brush ?? stop.paint?.ink ?? pourer, at: this.pen.position };
+  }
+
+  /** How near the weakest glue is to tearing, from 0 to 1. */
+  get strain() {
+    return this.#glue.strain;
   }
 
   toggle() {
@@ -211,6 +235,7 @@ export class Playback {
     const { to } = body.saved;
     if (to >= this.run.frames || this.run.bodies.some(({ from }) => from === to)) return;
     if (this.run.paints.some(({ ink, at }) => ink === 'whiteout' && at === to - 1)) return;
+    emit('dissolve', { x: body.group.position.x, y: body.group.position.y });
     for (const at of body.outline) this.bits.spray(at, INK, 1, 1.5);
   }
 

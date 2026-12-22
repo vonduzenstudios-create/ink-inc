@@ -28,7 +28,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(art);
     physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
-    movable.push({ body, outline, art, home: { x, y } });
+    movable.push({ body, outline, art, material: 'crate', home: { x, y } });
   }
 
   for (const spec of data.boulders ?? []) {
@@ -50,12 +50,15 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const exit = data.exit ? new ExitDoor(data.exit) : null;
   if (exit) root.add(exit.group);
 
-  movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank })));
+  movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank, material: 'plank' })));
 
   return {
     /** All of the level's artwork. */
     root,
-    /** Everything that can move, as { body, outline, art }, always in the same order. The outline is around the body. */
+    /**
+     * Everything that can move, as { body, outline, art, material }, always in the same order. The outline is
+     * around the body, and the material names the sound it makes. Without one it is stone.
+     */
     movers,
     /** The walls and floors, parts of which can be erased. */
     ground,
@@ -67,6 +70,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,
+    rain: data.rain ?? 0,
     /** Put everything that can move back where it started. */
     reset() {
       ground.reset();
