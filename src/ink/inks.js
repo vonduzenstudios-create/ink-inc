@@ -32,7 +32,7 @@ export const BRUSHES = {
  * tool of its own (see `tools` in drawing.js), as wide as `width`. If a stroke costs a
  * fixed `dab` of units and then `cost` per metre like a line, the score server checks that.
  *
- * Correction fluid costs `cost` units for each square metre of ground that it erases.
+ * Correction fluid costs `cost` units for each square metre of ground or ink that it erases.
  */
 export const INKS = {
   black: {
@@ -80,7 +80,7 @@ export const INKS = {
     cost: 3.4,
   },
   whiteout: {
-    name: 'Correction fluid: brush it over walls and ground to erase them. Shaded ground is permanent',
+    name: 'Correction fluid: brush it over walls, ground and your own drawings to erase them. Shaded ground is permanent',
     icon: 'whiteout',
     tool: true,
     width: 0.8,

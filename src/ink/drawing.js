@@ -6,6 +6,7 @@ import { axlePoint, movePin, pin, toLocal, toWorld, wheelCentre, wheelRadius } f
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { Cords } from './cords.js';
+import { brushOf, cutDrawing, erasedFromParts, gapToBrush } from './cut.js';
 import { Eraser, ERASER_WIDTH } from './eraser.js';
 import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
@@ -30,6 +31,7 @@ const HOLD_REACH = 0.2; // moving further than this in that time starts a line i
 const MAX_STRETCH = 0.3; // metres between a line and what it touched before they no longer join
 
 const HUB_REACH = { share: 0.35, least: 0.2, most: 0.45 }; // how near a wheel's centre a line starts or ends right on it, as a share of the radius and in metres
+const AXLE_PLAY = 0.1; // metres that the ink around an axle may move when a drawing is cut
 const PUZZLED = 0.3; // seconds that a pen is held still inside a shape before it tells about the bucket
 
 const SKETCH_REACH = 0.28; // how near a sketch the pen must be held to ink it
@@ -1137,7 +1139,7 @@ export class Drawing {
 
   #snap(stroke, hinge) {
     const { body, bend, parts, welds } = stroke;
-    const motion = { velocity: body.linvel(), spin: body.angvel(), origin: body.translation(), mass: 1 };
+    const motion = motionOf(stroke);
     const at = toWorld(body, moveBy(bend.poseOf(hinge.part, 1, hinge.point), hinge.at));
     const { line: color } = hinge.part.ink;
     const axles = this.#axlesOf([stroke]);
@@ -1145,13 +1147,7 @@ export class Drawing {
     this.bits.spray(at, color, 9, 5);
     emit('snap', { ...at, color });
 
-    const groups = split(parts, welds, bend.sidesOf(hinge));
-    const pieces = groups.map((group) => this.#build(group));
-    for (const { art } of parts) if (!groups.some((g) => g.parts.some((part) => part.art === art))) art.dispose();
-    for (const piece of pieces) {
-      setMotion(piece, [motion]);
-      if (stroke.glue) this.glue.stick(piece, [...stroke.glue]);
-    }
+    const pieces = this.#replace(stroke, split(parts, welds, bend.sidesOf(hinge)), motion);
     // Each wheel stays on the piece that its axle went through.
     const nearest = (p) => {
       const gap = (piece) => Math.min(...piece.parts.map((part) => nearestOn(part, toLocal(piece.body, p)).d));
@@ -1162,6 +1158,75 @@ export class Drawing {
       if (axle.frame === stroke) this.#attach(nearest(axle.at), axle.wheel, axle.at, axle.wheelAt);
       else this.#attach(axle.frame, nearest(axle.wheelAt), axle.at, axle.wheelAt);
     }
+  }
+
+  /** Put the drawings in the world that are left of one that was taken apart. They move on like it did. */
+  #replace(stroke, groups, motion) {
+    const pieces = groups.map((group) => this.#build(group));
+    for (const { art } of stroke.parts) if (!groups.some((g) => g.parts.some((part) => part.art === art))) art.dispose();
+    for (const piece of pieces) {
+      setMotion(piece, [motion]);
+      if (stroke.glue) this.glue.stick(piece, [...stroke.glue]);
+    }
+    return pieces;
+  }
+
+  /** Square metres of ink that correction fluid would erase on its way along these points. */
+  sizeUnder(points, width) {
+    const brush = brushOf([points], width);
+    return this.strokes.reduce((sum, stroke) => sum + sizeUnder(stroke, brush), 0) + this.cords.sizeUnder(brush);
+  }
+
+  /** Erase drawings and ropes where a brush of this width goes along these points. What is left falls apart. */
+  erase(points, width) {
+    const brush = brushOf([points], width);
+    const cut = this.strokes.filter((stroke) => sizeUnder(stroke, brush));
+    this.cords.cut(brush, (ink) => {
+      const art = new StrokeArt(ink);
+      this.#view.scene.add(art.group);
+      return art;
+    });
+    for (const stroke of cut) this.#cut(stroke, brush, cut);
+    if (cut.length) this.#physics.world.forEachRigidBody((body) => body.isDynamic() && body.wakeUp());
+  }
+
+  /** Erase what a brush covers of a drawing. `queue` lists the drawings that are being cut. */
+  #cut(stroke, brush, queue) {
+    const motion = motionOf(stroke);
+    // An axle holds on as long as the ink around it is still there.
+    const axles = this.#axlesOf([stroke]).map((axle) => {
+      const p = axle.frame === stroke ? axle.at : axle.wheelAt;
+      return { ...axle, p, gap: gapTo(stroke, p) };
+    });
+    const gas = stroke.parts.filter(({ fill }) => fill?.ink?.lift);
+    this.#takeApart(stroke);
+    const { parts, welds } = stroke;
+    const groups = cutDrawing(parts, welds, brush);
+    for (const { points, fill, ink } of gas) {
+      if (groups.some((group) => group.parts.some((part) => part.fill === fill))) continue;
+      for (const p of points) if (gapToBrush(brush, p) < (brush.width + ink.width) / 2) this.bits.spray(p, fill.ink.line, 3, 3);
+    }
+    const pieces = this.#replace(stroke, groups, motion);
+    const bare = new Set(); // the frames of wheels that came off
+    for (const { frame, wheel, at, wheelAt, p, gap } of axles) {
+      const piece = pieces.find((one) => gapTo(one, p) < gap + AXLE_PLAY);
+      if (piece) this.#attach(frame === stroke ? piece : frame, wheel === stroke ? piece : wheel, at, wheelAt);
+      else if (wheel === stroke) bare.add(frame);
+    }
+    for (const frame of bare) this.#rebuild(frame, queue);
+  }
+
+  /** Put a drawing together again, without the axles that it lost. */
+  #rebuild(stroke, queue) {
+    const motion = motionOf(stroke);
+    const axles = this.#axlesOf([stroke]);
+    this.#takeApart(stroke);
+    const [rebuilt] = this.#replace(stroke, [stroke], motion);
+    for (const { frame, wheel, at, wheelAt } of axles) {
+      this.#attach(frame === stroke ? rebuilt : frame, wheel === stroke ? rebuilt : wheel, at, wheelAt);
+    }
+    const i = queue.indexOf(stroke);
+    if (i >= 0) queue[i] = rebuilt;
   }
 
   /** Rub out the sketch nearest to a point. False if there is none within reach. */
@@ -1226,6 +1291,18 @@ function firstBit(points) {
   return end < 0 ? points : points.slice(0, end + 1);
 }
 
+const motionOf = ({ body }) => ({ velocity: body.linvel(), spin: body.angvel(), origin: body.translation(), mass: 1 });
+
+const sizeUnder = (stroke, brush) => erasedFromParts(stroke.parts.map((part) => inWorld(stroke, part)), brush);
+
+/** How far a place in the world is from the ink of a drawing, or from the inside of its closed shapes. */
+function gapTo(stroke, p) {
+  return Math.min(...stroke.parts.map((part) => {
+    const points = worldPoints(stroke, part);
+    return part.closed && containsPoint(points, p) ? 0 : nearestOn({ points, closed: part.closed }, p).d;
+  }));
+}
+
 /** Where the points of a part are in the world, as it is bent now. */
 function worldPoints({ body, bend }, part) {
   return (bend?.pointsOf(part) ?? part.points).map((p) => toWorld(body, p));
@@ -1268,8 +1345,8 @@ function setMotion({ body }, motions) {
 
 /** The round shape that makes a drawing a wheel, if nothing sticks out of it, or null. */
 function findWheel(parts) {
-  for (const { points, fill, ink } of parts) {
-    const radius = fill ? wheelRadius(points) : 0;
+  for (const { points, fill, ink, rims } of parts) {
+    const radius = fill && !rims ? wheelRadius(points) : 0;
     if (!radius) continue;
     const { centre } = lineMass(points, ink.width, true);
     if (parts.every((part) => part.points.every((p) => dist(p, centre) < radius * 1.3))) return { radius, centre };
