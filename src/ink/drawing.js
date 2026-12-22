@@ -7,10 +7,10 @@ import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
 import { BlotArt } from './blotArt.js';
 import { Cords } from './cords.js';
-import { containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
+import { containsPoint, dist, lineMass, pathLength, signedArea, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
 import { BLOT, BRUSHES, dip, INKS, PENCIL } from './inks.js';
-import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
+import { nearestOn, OVER_LENGTH, partMass, runsAlong, split, touches, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
@@ -83,14 +83,12 @@ export class Drawing {
     this.reserves = new Reserves(ink);
     this.#brushes = brushes;
     this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids });
-    this.#ink = dip(Object.keys(ink)[0]);
+    this.#ink = dip(Object.keys(ink)[0], brushes.includes('pen') ? 'pen' : brushes[0]);
     this.#selected = this.#ink.id;
     this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
     this.joinRing = this.#makeJoinRing();
-    this.liftLabel = document.createElement('div');
-    this.liftLabel.className = 'ink-cost ink-lift';
-    this.liftLabel.hidden = true;
-    document.body.append(this.liftLabel);
+    this.liftLabel = makeLabel('ink-lift');
+    this.stackLabel = makeLabel('ink-stack');
     this.bits = new Bits(view.scene);
     this.#listen(view.canvas);
     this.#reportTool();
@@ -198,6 +196,7 @@ export class Drawing {
     this.#listeners.abort();
     this.joinRing.removeFromParent();
     this.liftLabel.remove();
+    this.stackLabel.remove();
     this.hud.dispose();
   }
 
@@ -223,6 +222,7 @@ export class Drawing {
     this.#showRing();
     this.#showCosts();
     this.#showLift();
+    this.#showStack();
     for (const { parts, bend, flexing, wasFlexing } of this.strokes) {
       for (const part of parts) {
         if (part.wet) part.wet = part.art.dry(realDt);
@@ -302,9 +302,7 @@ export class Drawing {
       line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink });
       this.sketches = this.sketches.filter((sketch) => sketch !== line.sketch);
     } else {
-      line.art = new StrokeArt(ink);
-      line.art.dry(0);
-      this.#view.scene.add(line.art.group);
+      line.art = this.#wetArt(ink);
       if (anchor) {
         this.#hold(line, anchor.stroke);
         this.#continue(line, anchor);
@@ -320,9 +318,7 @@ export class Drawing {
     const tie = this.cords.tieAt(at, ink);
     const start = this.#pens[ink.brush].findStart(tie ? this.cords.placeOf(tie) : at, this.#blocks);
     if (!start) return;
-    const art = new StrokeArt(ink);
-    art.dry(0);
-    this.#view.scene.add(art.group);
+    const art = this.#wetArt(ink);
     this.#line = { ink, art, points: [start], base: [], held: new Map(), changed: true, joins: false, tie };
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
@@ -459,6 +455,27 @@ export class Drawing {
     if (line.sketch) line.sketch.set(path, { points: path, closed: false });
     else line.art.setShape({ points: line.points, closed: false });
     line.joins = !line.art?.ink.limp && path.length > 2 && loopOf(path) !== null;
+    line.stack = line.art && !line.joins && !line.ink.limp ? this.#stackUnder(line) : 1;
+  }
+
+  /** How many times as strong the line under the pen gets: 2 while it goes over one of its own kind. */
+  #stackUnder({ ink, base, points }) {
+    const last = firstBit([...points].reverse());
+    if (pathLength(last) < OVER_LENGTH) return 1;
+    // What this line has drawn already counts as well, once the pen has turned back on it.
+    const before = unfold(points, ink.width).slice(0, -1).map((piece) => ({ points: piece, ink }));
+    const below = this.strokes.flatMap((stroke) => stroke.parts.filter(({ closed }) => !closed).map((part) => inWorld(stroke, part)));
+    const along = [...before, ...below].filter((part) => part.points.length > 1 && runsAlong(last, ink, part));
+    return along.reduce((sum, part) => sum + part.ink.strength / ink.strength, 1);
+  }
+
+  #showStack() {
+    const stack = this.#line?.stack ?? 1;
+    this.stackLabel.hidden = stack === 1;
+    if (stack === 1) return;
+    this.stackLabel.textContent = `${Number(stack.toFixed(1))}× as strong`;
+    const { x, y } = this.#cursor;
+    this.stackLabel.style.transform = `translate(${x}px, ${y}px) translate(-50%, 28px)`;
   }
 
   /** Circles the start of a line that would close if let go, or the spot a new line would join. */
@@ -668,16 +685,14 @@ export class Drawing {
     this.#loop.targetTimeScale = 1;
     // Pay for the lines one after another, so that each is recorded with its own cost.
     for (const { sketch } of jobs) this.reserves.refund(sketch.ink, sketch.length);
-    for (const { sketch, line } of jobs) {
-      this.reserves.spend(sketch.ink, sketch.length);
+    const lines = jobs.flatMap(({ sketch, line }) => {
       this.#removeSketch(sketch);
-      line.art = new StrokeArt(line.ink);
-      line.art.dry(0);
-      this.#view.scene.add(line.art.group);
-      if (line.ink.limp) emit('line', line);
-      else this.#present(line);
-    }
-    const lines = jobs.map(({ line }) => line);
+      line.art = this.#wetArt(line.ink);
+      if (!line.ink.limp) return this.#present(line);
+      this.reserves.spend(sketch.ink, sketch.length);
+      emit('line', line);
+      return [line];
+    });
     const solid = lines.filter(({ ink }) => !ink.limp);
     if (solid.length) this.#solidifySoon(solid);
     for (const line of lines) if (line.ink.limp) this.#hang(line);
@@ -756,16 +771,39 @@ export class Drawing {
       this.#hang(line);
       return;
     }
-    this.#present(line);
-    this.#solidifySoon([line]);
+    this.reserves.refund(line.ink, length);
+    this.#solidifySoon(this.#present(line));
   }
 
-  /** Announce a finished ink line and show its final shape. */
+  #wetArt(ink) {
+    const art = new StrokeArt(ink);
+    art.dry(0);
+    this.#view.scene.add(art.group);
+    return art;
+  }
+
+  /**
+   * Pay for a finished ink line, announce it and show its final shape. Returns the lines it makes:
+   * one more each time the pen went back over it, because lines on top of each other are stronger.
+   */
   #present(line) {
-    emit('line', line);
-    line.shape = shapeStroke(this.#path(line));
-    // Until it is solid, a continued line shows only its new part. The old part is still there.
-    line.art.setShape(line.continues ? { points: line.points, closed: false } : line.shape);
+    // Going back over a line from its end draws on top of it, instead of making it longer.
+    if (line.continues && runsAlong(firstBit(line.points), line.ink, { points: line.base, ink: line.ink })) {
+      line.base = [];
+      line.continues = null;
+    }
+    const [first, ...others] = loopOf(this.#path(line)) ? [line.points] : unfold(line.points, line.ink.width);
+    line.points = first;
+    const { ink, held } = line;
+    const lines = [line, ...others.map((points) => ({ ink, held, points, base: [], art: this.#wetArt(ink) }))];
+    for (const one of lines) {
+      this.reserves.spend(ink, pathLength(one.points));
+      emit('line', one);
+      one.shape = shapeStroke(this.#path(one));
+      // Until it is solid, a continued line shows only its new part. The old part is still there.
+      one.art.setShape(one.continues ? { points: one.points, closed: false } : one.shape);
+    }
+    return lines;
   }
 
   #solidifySoon(lines) {
@@ -982,6 +1020,21 @@ export class Drawing {
     this.#view.scene.add(ring);
     return ring;
   }
+}
+
+function makeLabel(name) {
+  const label = document.createElement('div');
+  label.className = `ink-cost ${name}`;
+  label.hidden = true;
+  document.body.append(label);
+  return label;
+}
+
+/** The start of a path, just long enough to tell whether it runs along another line. */
+function firstBit(points) {
+  let length = 0;
+  const end = points.findIndex((p, i) => i > 0 && (length += dist(points[i - 1], p)) >= OVER_LENGTH);
+  return end < 0 ? points : points.slice(0, end + 1);
 }
 
 /** Where the points of a part are in the world, as it is bent now. */

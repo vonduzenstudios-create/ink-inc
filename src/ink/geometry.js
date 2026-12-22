@@ -10,6 +10,53 @@ export function pathLength(points) {
   return sum;
 }
 
+const FOLD_REACH = 0.25; // metres on both sides of a point that show whether the path turns back there
+
+/**
+ * Cut a path wherever it turns back on itself, as when someone goes over a line again without
+ * lifting the pen. Each piece starts where the one before it ends.
+ * @param width how wide the line is, because the way back has to overlap the way there
+ */
+export function unfold(points, width) {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + dist(points[i - 1], points[i]));
+  // How far apart the path is a little before and a little after each point. It is near 0 at a fold.
+  const spread = points.map((_, i) => {
+    let [a, b] = [i, i];
+    while (a > 0 && at[i] - at[a] < FOLD_REACH) a--;
+    while (b < points.length - 1 && at[b] - at[i] < FOLD_REACH) b++;
+    const isShort = at[i] - at[a] < FOLD_REACH || at[b] - at[i] < FOLD_REACH;
+    return isShort ? Infinity : dist(points[a], points[b]) / (at[b] - at[a]);
+  });
+  const pieces = [];
+  let start = 0;
+  for (let i = 0; i < points.length; i++) {
+    if (spread[i] > 0.4) continue;
+    let sharpest = i;
+    while (i < points.length && spread[i] <= 0.4) {
+      if (spread[i] < spread[sharpest]) sharpest = i;
+      i++;
+    }
+    const there = points.slice(start, sharpest + 1);
+    const back = points.filter((_, k) => k > sharpest && at[k] - at[sharpest] < 2 * FOLD_REACH);
+    // Otherwise it is only a sharp corner.
+    if (!back.every((p) => distToPath(there, p) < width)) continue;
+    pieces.push(there);
+    start = sharpest;
+  }
+  return [...pieces, points.slice(start)];
+}
+
+function distToPath(points, p) {
+  let best = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const along = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
+    best = Math.min(best, dist(p, lerp(a, b, Math.min(1, Math.max(0, along / (dist(a, b) ** 2 || 1))))));
+  }
+  return best;
+}
+
 /** Points at even steps along a path. A closed path does not repeat its first point. */
 export function resample(points, spacing, closed = false) {
   const path = closed ? [...points, points[0]] : points;

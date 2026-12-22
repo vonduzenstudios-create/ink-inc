@@ -45,7 +45,7 @@ function makeRun(used = 3000, { frames = 300, clock = frames, on = level } = {})
     player: { x: track(spawn.x, exit.x), y: track(spawn.y, exit.y + 0.8), pose: still, speed: still, ledgeX: still, ledgeY: still, climb: still, left: still, right: still },
     movers: [],
     bodies: [],
-    lines: [{ at: 10, ink: 'black', brush: 'medium', until: 10, width: 18, points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
+    lines: [{ at: 10, ink: 'black', brush: 'pen', until: 10, width: 18, points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
     pours: [],
     events: [],
   };
@@ -143,7 +143,7 @@ test('the score comes from the replay, and broken or impossible ones are refused
   };
   const fakes = {
     'ink that was not paid for': change((run) => (run.lines[0].spent = 100)),
-    'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'medium', blots: [], spent: -500 })),
+    'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'pen', blots: [], spent: -500 })),
     'a share that is not what was used': change((run) => (run.share = 1)),
     'more ink than there is': change((run) => (run.lines[0].spent = 15000)),
     'no clock': change((run) => delete run.clock),
@@ -243,12 +243,12 @@ test('scores and times are easy to read', () => {
 });
 
 test('blots count as ink, and only where there is rope to tie to them', () => {
-  const on = { ...level, rope: true };
+  const on = { ...level, brushes: ['rope', 'pen', 'marker'] };
   const run = makeRun(3000, { on });
   run.blots = [{ at: 1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }];
   run.share = 1 - 4500 / 14000;
   assert.equal(checkRun(run, on).used, 4500);
   assert.throws(() => checkRun(run, level), /ink/);
-  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'bold' }] }, on), /blot/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'marker' }] }, on), /blot/);
   assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], spent: 10 }] }, on), /blot/);
 });

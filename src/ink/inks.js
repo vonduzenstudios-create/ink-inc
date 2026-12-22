@@ -6,16 +6,18 @@ export const METRES_PER_UNIT = 1.7;
  * width is in metres and cost multiplies the ink used per metre. Open lines bend under a load:
  * stiffness is in N·m² (higher bends less) and strength in N·m (the most bending a line takes
  * before it snaps). As for a real beam, stiffness grows with about the cube of the width and
- * strength with its square. Closed shapes don't bend.
+ * strength with its square. Closed shapes don't bend. Drawing over a line adds the two together.
+ * The marker comes in later levels, and is worth having because it is about as strong as three pen
+ * lines on top of each other, stiffer than five, and costs only half as much again as one.
  *
  * A limp line isn't solid at all. It is a rope, which hangs from what its ends are tied to (see
- * cords.js). Only levels with `rope: true` have that brush.
+ * cords.js).
  */
 export const BRUSHES = {
   rope: { name: 'Rope: hangs from whatever it is tied to. Hold still to make a blot to tie it to', width: 0.07, cost: 0.25, limp: true },
-  fine: { name: 'Fine brush: half the ink, but it bends and can snap', width: 0.1, cost: 0.5, stiffness: 6500, strength: 7000 },
-  medium: { name: 'Medium brush', width: 0.18, cost: 1, stiffness: 38000, strength: 22500 },
-  bold: { name: 'Bold brush: holds the most weight, but uses twice the ink', width: 0.32, cost: 2, stiffness: 213000, strength: 71500 },
+  fine: { name: 'Fine pen: half the ink, but it bends and can snap', width: 0.1, cost: 0.5, stiffness: 6500, strength: 7000 },
+  pen: { name: 'Pen: draw over a line to make it stronger', width: 0.18, cost: 1, stiffness: 38000, strength: 22500 },
+  marker: { name: 'Marker: as strong as three pen lines, for half the ink', width: 0.32, cost: 1.5, stiffness: 213000, strength: 71500 },
 };
 
 /**
@@ -71,8 +73,8 @@ export const INKS = {
  */
 export const BLOT = { r: 0.2, cost: 1.5 };
 
-/** The brushes that a level has. */
-export const brushesOf = (level) => Object.keys(BRUSHES).filter((id) => level.rope || !BRUSHES[id].limp);
+/** The brushes that a level has, from thin to thick. It lists their ids in `brushes`. */
+export const brushesOf = ({ brushes = ['pen'] }) => Object.keys(BRUSHES).filter((id) => brushes.includes(id));
 
 /** Draws sketches, which are free and have no physics. */
 export const PENCIL = {
@@ -85,7 +87,7 @@ export const PENCIL = {
 const ROPE_CORE = 0xd09a55;
 
 /** An ink as it comes out of a brush. Every drawn line carries one of these. */
-export function dip(inkId, brushId = 'medium') {
+export function dip(inkId, brushId = 'pen') {
   const ink = INKS[inkId];
   const { width, cost, limp = false, stiffness, strength } = BRUSHES[brushId];
   const line = ink.width ? { width: ink.width, cost: ink.cost, limp: Boolean(ink.limp) } : { width, cost: ink.cost * cost, limp };

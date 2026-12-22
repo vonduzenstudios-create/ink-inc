@@ -6,8 +6,8 @@ const SKY = 45; // a drawn seesaw can throw the player 25 m up
 
 /**
  * Level 4, the first open one. A bare yard and a wall far too high to jump, with no single
- * right answer. With the fine brush, box stairs, a wall jump off a tall box and a launch from
- * a drawn seesaw all leave about the same ink. The view goes well above the wall for launches.
+ * right answer. Box stairs, a wall jump off a tall box and a launch from a drawn seesaw all
+ * leave about the same ink. The view goes well above the wall for launches.
  */
 export const gymClass = {
   id: 'gym-class',
@@ -15,7 +15,8 @@ export const gymClass = {
   hint: 'Get up the wall. Any way you like.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 19.5, y: TOP },
-  ink: { black: 24 },
+  ink: { black: 36 },
+  brushes: ['pen'],
   time: 45,
   bounds: { left: -2, right: 24, bottom: -1, top: 19 },
   solids: [
