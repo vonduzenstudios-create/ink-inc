@@ -13,6 +13,8 @@ const TOOLS = {
   glue: { body: '#e3edf1', cone: '#f08a3c' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
+  eraser: { draw: eraser },
+  bucket: { draw: bucket },
 };
 
 /**
@@ -57,19 +59,41 @@ export class Cursor {
   }
 }
 
-function picture({ body, cone }, r, tip, size) {
-  // Drawn pointing down, then leaned to the right. The white edge keeps it clear of dark ink.
-  const shape = 'M0 0L-5.5-12V-32q0-3 3-3h5q3 0 3 3v20z';
+function picture({ body, cone, draw = pen }, r, tip, size) {
+  // The white edge keeps it clear of dark ink.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
     <g transform="translate(${tip} ${size - tip})" stroke-linejoin="round" fill="none">
       <circle r="${r}" stroke="#fff" stroke-width="4.5"/>
-      <g transform="rotate(42)">
-        <path d="${shape}" stroke="#fff" stroke-width="7"/>
-        <path d="${shape}" fill="${body}" stroke="${OUTLINE}" stroke-width="3"/>
-        <path d="M0 0L-5.5-12h11z" fill="${cone}" stroke="${OUTLINE}" stroke-width="2.5"/>
-        <path d="M0 0L-2.3-5h4.6z" fill="${OUTLINE}"/>
-      </g>
+      ${draw(body, cone)}
       <circle r="${r}" stroke="${OUTLINE}" stroke-width="2"/>
     </g>
   </svg>`;
+}
+
+/** Drawn pointing down, then leaned to the right. */
+function pen(body, cone) {
+  const shape = 'M0 0L-5.5-12V-32q0-3 3-3h5q3 0 3 3v20z';
+  return `<g transform="rotate(42)">
+    <path d="${shape}" stroke="#fff" stroke-width="7"/>
+    <path d="${shape}" fill="${body}" stroke="${OUTLINE}" stroke-width="3"/>
+    <path d="M0 0L-5.5-12h11z" fill="${cone}" stroke="${OUTLINE}" stroke-width="2.5"/>
+    <path d="M0 0L-2.3-5h4.6z" fill="${OUTLINE}"/>
+  </g>`;
+}
+
+function eraser() {
+  const shape = 'M-7 0h14v-28h-14z';
+  return `<g transform="rotate(42)">
+    <path d="${shape}" stroke="#fff" stroke-width="7"/>
+    <path d="${shape}" fill="#4f7fd6" stroke="${OUTLINE}" stroke-width="3"/>
+    <path d="M-7 0h14v-11h-14z" fill="#f58fa8" stroke="${OUTLINE}" stroke-width="2.5"/>
+  </g>`;
+}
+
+/** Tipped over, with ink running from its lip to the tip. */
+function bucket() {
+  const pail = 'M4-14L16-31L31-20L22-5Z';
+  return `<path d="${pail}M0 0q-1-10 6-13" stroke="#fff" stroke-width="7"/>
+    <path d="${pail}" fill="#b9c0cf" stroke="${OUTLINE}" stroke-width="3"/>
+    <path d="M0 0C-4-8-1-17 6-17L12-10C6-11 3-8 0 0z" fill="${OUTLINE}" stroke="${OUTLINE}" stroke-width="1.5"/>`;
 }

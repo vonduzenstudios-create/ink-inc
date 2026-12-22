@@ -95,11 +95,17 @@ export const brushesOf = ({ brushes = ['pen'] }) => Object.keys(BRUSHES).filter(
 
 /** Draws sketches, which are free and have no physics. */
 export const PENCIL = {
-  name: 'Plan mode: time stands still, but the clock runs. Sketch for free, right-click to erase. Pick a pen to go on',
+  name: 'Pencil: sketch for free, while time stands still. Hold the pen on a sketch to ink it',
   icon: 'pencil',
   line: 0x6f727a,
   core: 0xd3d5da,
 };
+
+/** Rubs out sketches (see eraser.js). */
+export const ERASER = { name: 'Eraser: rubs out pencil sketches, but never ink', icon: 'eraser', line: 0xf58fa8, core: 0x4f7fd6 };
+
+/** Fills shapes with the pen's ink. The pens themselves only draw. */
+export const BUCKET = { name: 'Paint bucket: hold inside a closed shape to fill it with ink, which makes it heavier', icon: 'bucket', line: 0x141416, core: 0x8c93a6 };
 
 /** A limp line is told from a pen line by its colour, and a tight one from a slack one. */
 export const CORD_CORES = { slack: 0xd09a55, tight: 0x9b6bff };
