@@ -11,7 +11,7 @@ const SHELF = 5.4;
 export const heavyThoughts = {
   id: 'heavy-thoughts',
   name: 'Heavy Thoughts',
-  hint: 'Hold the mouse inside a closed shape to fill it with ink. A heavy weight dropped from high up launches you. Coffee washes ink away.',
+  hint: 'Press 4 for the paint bucket and hold it inside a closed shape to fill it with ink. A heavy weight dropped from high up launches you. Coffee washes ink away.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 20.5, y: SHELF },
   ink: { black: 26 },
