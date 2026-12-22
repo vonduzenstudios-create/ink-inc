@@ -23,9 +23,9 @@ import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
 import { gradeFor } from './grade.js';
-import { Header } from './header.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
+import { Toolbar } from './toolbar.js';
 
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
 const SOAKED = 0.5; // seconds the player can stand in painted water deeper than that, so a splash is harmless
@@ -51,7 +51,7 @@ export class Game {
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
     });
-    this.header = new Header({
+    this.bar = new Toolbar({
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
@@ -59,7 +59,7 @@ export class Game {
       onRestart: () => this.restart(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
-    this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
+    this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -97,7 +97,7 @@ export class Game {
       input: { read: () => this.#readInput(), dispose: () => this.input.dispose() },
     });
     this.drawing = new Drawing({
-      physics: this.physics, view: this.view, loop: this.loop, ink, killY: bounds.bottom - 10,
+      physics: this.physics, view: this.view, loop: this.loop, bar: this.bar, ink, killY: bounds.bottom - 10,
       brushes: brushesOf(data),
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
@@ -165,8 +165,8 @@ export class Game {
       this.controls = new Controls(playback, { name, onClose: () => this.stopWatching() });
       this.onStopWatching = onClose;
       this.report.hide();
-      this.header.show(this.index);
-      this.header.showTime(null);
+      this.bar.show(this.index);
+      this.bar.showTime(null);
       playback.open();
     });
   }
@@ -197,7 +197,7 @@ export class Game {
     this.hasBegun ||= isPlanning || reserves.share < 1;
     if (!this.hasBegun) return;
     this.clock += realDt;
-    this.header.showTime(this.clock);
+    this.bar.showTime(this.clock);
   }
 
   /** Just before each physics step. */
@@ -252,12 +252,12 @@ export class Game {
     if (this.watching) {
       this.watching.render(realDt);
       this.controls.update();
-      this.header.showUndo(false);
+      this.bar.showUndo(false);
       this.visuals.render(alpha, realDt);
       return;
     }
     this.physics.render(alpha);
-    this.header.showUndo(this.#canUndo);
+    this.bar.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
@@ -296,8 +296,8 @@ export class Game {
     this.soaked = 0;
     this.crush.reset();
     this.hasBegun = false;
-    this.header.show(this.index);
-    this.header.showTime(0);
+    this.bar.show(this.index);
+    this.bar.showTime(0);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
@@ -408,7 +408,7 @@ export class Game {
     const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
     const isRecord = this.progress.record(id, score.total);
-    this.header.show(this.index);
+    this.bar.show(this.index);
     this.report.show({
       ...gradeFor(score.total),
       score,

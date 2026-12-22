@@ -6,7 +6,8 @@ import './game.css';
 export class Report {
   #writing = null;
 
-  constructor({ onRetry, onNext, onWatch }) {
+  /** @param stage the part of the page that it covers */
+  constructor({ stage, onRetry, onNext, onWatch }) {
     this.root = document.createElement('div');
     this.root.className = 'report';
     this.root.hidden = true;
@@ -30,7 +31,7 @@ export class Report {
     this.part('retry').addEventListener('click', onRetry);
     this.part('watch').addEventListener('click', onWatch);
     this.part('next').addEventListener('click', onNext);
-    document.body.append(this.root);
+    stage.append(this.root);
   }
 
   get isOpen() {
