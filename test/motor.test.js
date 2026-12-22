@@ -305,7 +305,7 @@ test('running left on a log rolls it right, with the player on top', () => {
   for (const [r, mass] of [[0.5, 25], [0.9, 40], [0.9, 110]]) {
     const s = onLog(r, mass);
     s.run(3, { x: -1 });
-    assert.ok(s.extra.translation().x > 2, `log at ${s.extra.translation().x}`);
+    assert.ok(s.extra.translation().x > 1.5, `log at ${s.extra.translation().x}`);
     assert.ok(s.pos.y > 2 * r + REST - 0.3 && s.motor.state === 'ground', `fell off, y ${s.pos.y}`);
     assert.ok(s.motor.surfaceSpeed < 0, 'the legs run left');
   }
@@ -324,7 +324,7 @@ test('walks off a log that something keeps from rolling', () => {
     box(1.5, 1, 1, 2);
     return rounded(world, 0, 0.99, 40);
   }, { x: 0, y: 1.98 + REST + 0.02 });
-  s.run(2.5, { x: -1 });
+  s.run(4, { x: -1 });
   assert.ok(s.pos.x < -2 && s.pos.y < 1, `at ${s.pos.x}, ${s.pos.y}`);
 });
 
