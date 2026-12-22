@@ -93,6 +93,12 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
+## Racing a ghost
+
+"Race" under a replay, or the ghost beside a run in the top 100, puts that run on the page while you play: the player and all they drew, at 10% opacity. The ghost starts with your clock and starts over whenever you do. It keeps the pace that the run had on the clock, so it also goes on while you draw or plan. It touches nothing, makes no sound and isn't in your own replay. It stays until you press the × beside the clock or go to another level. Crates, erased walls and painted water of the other run are not shown.
+
+Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`). For older ones it is made up from the time they took in all, so they arrive on time, but may be early or late on the way.
+
 ## Code layout
 
 - `src/main.js` starts the game and runs the list of systems.
@@ -105,9 +111,10 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.
 - `src/weather/` has water and wind. `pool.js` makes the waves, `air.js` the wind that flows around things, and `silhouette.js` works out which spaces in a drawing are sealed or can hold water. `weather.js` uses all three to push whatever moves, and to lift what is filled with helium. `paint.js` is the water that players paint, made of small drops that push each other apart, and `shell.js` keeps the drops out of drawings and the ground. The files that end in `Art.js` draw it.
 - `src/replay/` records a run and plays it back without physics. `format.js` describes the saved format and has no dependencies, so a server can read it too.
+- `src/race/` has the ghost to race against. `src/replay/pace.js` works out where it is at any time on the clock.
 - `src/scores/` has the top 100 boards, and `server/` has the server that stores them.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
-- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. Add `#2` to the address to open the second level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
+- `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. The first five have only the pen, and every level has the pencil.
 
 ## Top 100 boards
 

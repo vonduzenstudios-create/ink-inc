@@ -12,6 +12,8 @@ import { whiteout } from '../ink/whiteout.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
+import { Race } from '../race/race.js';
+import { resultOf, Sign } from '../race/sign.js';
 import { Controls } from '../replay/controls.js';
 import { decode, encode } from '../replay/format.js';
 import { Playback } from '../replay/playback.js';
@@ -23,6 +25,7 @@ import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
+import { Contents } from './contents.js';
 import { gradeFor } from './grade.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
@@ -40,8 +43,10 @@ export class Game {
   replay = null;
   /** The replay on the screen, if any. */
   watching = null;
+  /** The ghost that the player races against, if any. It stays until they pick another level or send it away. */
+  race = null;
 
-  constructor({ view, loop, levels }) {
+  constructor({ view, loop, levels, chapters = [{ name: 'Levels', levels }] }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
@@ -52,15 +57,18 @@ export class Game {
     this.scores = createScores({
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
+      onRace: async (level, { name, replay }) => this.startRace(await decode(replay), name),
     });
+    this.contents = new Contents({ chapters, progress: this.progress, onPick: (i) => this.turnTo(i) });
     this.bar = new Toolbar({
       levels,
       progress: this.progress,
-      onPick: (i) => this.turnTo(i),
+      onContents: () => this.contents.open(this.index),
       onUndo: () => this.undo(),
       onRestart: () => this.restart(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
+    this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
@@ -82,6 +90,7 @@ export class Game {
     this.#unload();
     this.index = index;
     const data = this.levels[index];
+    if (this.race && !this.race.isOn(data)) this.stopRace();
     this.physics = createPhysics();
     const { RAPIER, world } = this.physics;
     const { scene } = this.view;
@@ -160,7 +169,7 @@ export class Game {
    * Show a saved run on a new page, from the bytes that were saved. Rejects if they are no valid
    * replay, and then nothing changes. onClose is called when the player closes the replay.
    */
-  async watch(bytes, { name = 'Replay', onClose = () => {} } = {}) {
+  async watch(bytes, { name = 'Replay', isOwn = false, onClose = () => {} } = {}) {
     const run = await decode(bytes);
     const playback = new Playback({ run, view: this.view, loop: this.loop, visuals: this.visuals });
     this.visuals.turnPage(() => {
@@ -168,7 +177,10 @@ export class Game {
       const index = this.levels.findIndex(({ id }) => id === run.level.id);
       if (index >= 0) this.index = index;
       this.watching = playback;
-      this.controls = new Controls(playback, { name, onClose: () => this.stopWatching() });
+      const onRace = index >= 0 && (() => this.startRace(run, isOwn ? null : name));
+      this.controls = new Controls(playback, { name, onRace, onClose: () => this.stopWatching() });
+      this.race?.hide();
+      this.raceSign.show(null);
       this.onStopWatching = onClose;
       this.report.hide();
       this.bar.show(this.index);
@@ -185,9 +197,33 @@ export class Game {
     onStopWatching();
   }
 
+  /**
+   * Race against a decoded run, as a ghost that starts over whenever the player does.
+   * @param name whose run it is, or null for the player's own
+   */
+  startRace(run, name) {
+    this.stopRace();
+    const index = this.levels.findIndex(({ id }) => id === run.level.id);
+    this.race = new Race({
+      run, name, view: this.view,
+      getLevel: () => this.level,
+      isUnderWater: (at) => this.weather?.isUnderWater(at) ?? false,
+    });
+    this.race.hide();
+    if (this.watching || index !== this.index) this.turnTo(index);
+    else this.restart();
+  }
+
+  /** Send the ghost away. The player's own run goes on. */
+  stopRace() {
+    this.race?.dispose();
+    this.race = null;
+    this.raceSign.show(null);
+  }
+
   async #watchOwn() {
     const bytes = await this.replay;
-    if (bytes) await this.watch(bytes, { name: 'Your run' });
+    if (bytes) await this.watch(bytes, { name: 'Your run', isOwn: true });
   }
 
   /**
@@ -280,6 +316,9 @@ export class Game {
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
     this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing });
+    // Once the player is through the door, their clock stands still, but the ghost runs on.
+    const isRunning = this.state === 'play' || this.state === 'hurt';
+    this.race?.render(isRunning ? this.clock : this.race.time + realDt, realDt);
   }
 
   /** Part of the ground was erased, or all of it is back. */
@@ -312,6 +351,8 @@ export class Game {
     this.hasBegun = false;
     this.bar.show(this.index);
     this.bar.showTime(0);
+    this.race?.restart();
+    this.raceSign.show(this.race);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
   }
@@ -430,6 +471,7 @@ export class Game {
       seconds: result.seconds,
       best: this.progress.best(id),
       isRecord,
+      race: this.race && resultOf(this.race, this.clock),
       hasNext: this.index + 1 < this.levels.length,
     });
     this.scores?.finish(this.report.part('scores'), {

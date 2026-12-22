@@ -1,0 +1,50 @@
+.ghost-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: rgb(20 20 22 / 0.4);
+  font: 700 20px/1 Caveat, cursive;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.race-sign {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  color: #565b69;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ghost-tag[hidden],
+.race-sign[hidden] {
+  display: none;
+}
+
+.race-sign span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-sign button {
+  width: 28px;
+  height: 28px;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #141416;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.race-sign button:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 2px;
+}
