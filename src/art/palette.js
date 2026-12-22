@@ -1,5 +1,6 @@
 export const PAPER = 0xfbfaf6;
 export const INK = 0x141416;
+export const ACCENT = 0xff5a36; // inside the player's lines
 export const GRASS = 0x4fae4a;
 export const CLOUD = 0x6db6ea;
 export const WOOD = 0xe0913a;

@@ -65,6 +65,14 @@ export class InkStrokes {
     }
   }
 
+  /** A filled shape around a middle point. The last point is the first one again. */
+  fan(middle, points, color) {
+    this.z += 0.002;
+    for (let i = 0; i + 1 < points.length; i++) {
+      this.triangle(middle.x, middle.y, points[i].x, points[i].y, points[i + 1].x, points[i + 1].y, color);
+    }
+  }
+
   /** `width(t)` is the full width at t from 0 to 1 along the points. */
   line(points, width, color, closed = false) {
     this.z += 0.002;

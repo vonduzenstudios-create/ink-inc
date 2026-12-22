@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { outlinedShape } from '../art/lines.js';
+import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Ground } from './ground.js';
 import { Seesaw } from './seesaw.js';
@@ -28,6 +29,12 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
     movable.push({ body, outline, art, home: { x, y } });
+  }
+
+  for (const spec of data.boulders ?? []) {
+    const boulder = makeBoulder(spec, { RAPIER, world, physics });
+    root.add(boulder.art);
+    movable.push(boulder);
   }
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));

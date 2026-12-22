@@ -10,7 +10,7 @@ const box = (x, y, w, h) => [
 /**
  * A test area, not one of the real levels. Metres; outlines run counter-clockwise.
  * Left to right: 3 m ledge, wall-jump shaft, open floor, 30° slope, wide gap with a
- * pillar, a seesaw, a long hill to roll things down, and a windy pond.
+ * pillar, a seesaw, a long hill with a boulder on it, and a windy pond.
  */
 export const playground = {
   id: 'playground',
@@ -51,12 +51,15 @@ export const playground = {
     { color: STONE, superglue: true, points: box(-6.2, 2.4, 0.8, 6) },
     { color: STONE, superglue: true, points: box(-2.4, 2.4, 0.8, 6) },
     { color: STONE, points: box(18.4, -5, 1.2, 7.5) },
+    { color: STONE, points: box(34.9, 0.9, 0.7, 1.7) },
   ],
   crates: [
     { x: 4.4, y: 0.5, size: 1, color: WOOD },
     { x: 4.4, y: 1.5, size: 1, color: WOOD },
     { x: 28.7, y: 4.1, size: 1.2, color: WOOD },
   ],
+  // Held up by a post, which correction fluid can take away. Then it rolls down the hill at the player.
+  boulders: [{ x: 33.72, y: 3.52, r: 1.5, color: STONE }],
   // The crate holds it down. A bucket of water on the other end lifts it.
   seesaws: [{ x: 27, y: 3, height: 0.9, left: 2.3, right: 2.3 }],
   // A windy pond past the hill, to float and sail things on.

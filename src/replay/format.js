@@ -25,7 +25,7 @@
  *                                speed is how far they lean, in hundredths of a radian. Crouched on
  *                                the ground or in the air, how high the space is there, in centimetres
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
- *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame. Then the
+ *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to or that snaps ends, and new bodies start in its place
@@ -72,7 +72,8 @@ export const WATER_STEP = 60; // frames between two looks at all the drops
 const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce'];
+// Add new ones at the end. The last ones are deaths, see src/deaths. The player is 'gone' from that frame on.
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -256,7 +257,8 @@ function readLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['crates', 'seesaws', 'stains', 'clouds']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['crates', 'seesaws', 'stains', 'clouds', 'boulders']) list(level[kind] ?? [], 100).forEach(place);
+  check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);

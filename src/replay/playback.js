@@ -53,7 +53,12 @@ export class Playback {
     this.weather = run.level.water || run.level.winds || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
-    this.ghost = new Ghost({ run, scene: this.#root });
+    this.ghost = new Ghost({
+      run,
+      scene: this.#root,
+      getSolids: () => this.level.solids,
+      isUnderWater: (at) => this.weather?.isUnderWater(at) ?? false,
+    });
     this.bits = new Bits(this.#root);
     this.pen = penArt();
     this.pen.rotation.z = -0.62;

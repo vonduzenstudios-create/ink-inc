@@ -1,6 +1,9 @@
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { on } from '../core/events.js';
+import { Crush } from '../deaths/crush.js';
+import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
+import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
@@ -24,9 +27,9 @@ import { Header } from './header.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
 
-const HURT_SECONDS = 0.45;
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
 const SOAKED = 0.3; // seconds the player can stand in painted water deeper than that, so a splash is harmless
+const DEEP = 3; // metres of water under the player that make a difference to how they sink
 const FALL_ROOM = 3; // how far below the level the player can fall
 
 /** Runs one level at a time: loading, falling and thorns, reaching the exit, and grading. */
@@ -42,6 +45,7 @@ export class Game {
     this.levels = levels;
     this.visuals = new Visuals({ view, loop, getPlayer: () => this.watching?.ghost ?? this.player });
     this.recorder = new Recorder(this);
+    this.crush = new Crush();
     this.progress = new Progress();
     this.scores = createScores({
       levels,
@@ -83,6 +87,8 @@ export class Game {
       RAPIER, world, scene, spawn, bottom: -Infinity,
       findRope: (hands, reach) => this.drawing.cords.within(hands, reach),
       isAfloat: (body) => this.weather?.isAfloat(body) ?? false,
+      getSolids: () => this.level.solids,
+      isUnderWater: (at) => this.weather?.isUnderWater(at) ?? false,
       input: { read: () => this.#readInput(), dispose: () => this.input.dispose() },
     });
     this.drawing = new Drawing({
@@ -111,7 +117,9 @@ export class Game {
       return;
     }
     this.level.reset();
+    this.player.body.setEnabled(true);
     this.player.reset();
+    this.player.deaths.clear();
     this.drawing.reset();
     this.weather?.reset();
     this.weatherArt?.reset();
@@ -166,13 +174,16 @@ export class Game {
   fixedUpdate(dt) {
     if (this.watching) return;
     if (this.state === 'hurt') {
-      this.hurtTime -= dt;
-      if (this.hurtTime <= 0) this.#comeBack();
+      this.hurtTime += dt;
+      const skipped = this.#pressed() && this.hurtTime > SKIP_AFTER;
+      if (skipped || this.hurtTime >= this.hurtSeconds) this.#comeBack();
+      else this.player.wait(dt);
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
     this.#tick();
     this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
+    if (this.state === 'play') this.crush.before(this.physics.world);
     this.physics.step(dt);
     this.level.ground.settle();
     if (this.weather?.paint) this.#flow(dt);
@@ -182,7 +193,7 @@ export class Game {
       this.drawing.dissolveCords(stains.map((stain) => stain.collider));
     }
     this.visuals.fixedUpdate();
-    if (this.state === 'play') this.#check();
+    if (this.state === 'play') this.#check(dt);
     this.recorder.frame();
   }
 
@@ -246,6 +257,7 @@ export class Game {
     this.scores?.leave();
     this.clock = 0;
     this.soaked = 0;
+    this.crush.reset();
     this.hasBegun = false;
     this.header.show(this.index);
     this.header.showTime(0);
@@ -265,32 +277,77 @@ export class Game {
     this.header.showTime(this.clock * FIXED_DT);
   }
 
-  #check() {
+  #check(dt) {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
     const rim = this.drawing.rimAround(this.player.motor.box);
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
-      this.#hurt();
-    } else if (this.soaked > SOAKED) this.#hurt();
-    else if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
+      this.#drown();
+      return;
+    }
+    if (this.soaked > SOAKED) {
+      this.#drown();
+      return;
+    }
+    const crushed = this.crush.after(this.player.motor, dt);
+    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt('burst');
+    else if (crushed) this.#flatten(crushed);
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
 
-  /** The player bursts into ink and starts over. Drawings and used ink stay as they are. */
-  #hurt() {
-    this.state = 'hurt';
-    this.hurtTime = HURT_SECONDS;
+  /** Their ink bleeds out into the water, for which its height over their feet and its depth below them matter. */
+  #drown() {
     const { x, y } = this.#feet;
-    this.player.puffs.burst(x, y + 0.5, 1.2);
-    this.player.puffs.burst(x, y + 1, 0.8);
+    const reach = (step, most) => {
+      let far = 0;
+      while (far < most && this.weather.isUnderWater({ x, y: y + step * (far + 0.1) })) far += 0.1;
+      return far;
+    };
+    const above = reach(1, DEEP);
+    const floor = crossing({ x, y: y + 0.1 }, { x, y: y - DEEP }, this.level.solids);
+    this.#hurt('bleed', above, Math.min(reach(-1, DEEP), floor ? Math.max(0, y - floor.y) : DEEP));
+  }
+
+  /** They are flattened against a wall, or else against whatever is under their feet. */
+  #flatten({ kind, a, b, body: heavy }) {
+    const { body, senses } = this.player.motor;
+    const at = { ...body.translation() };
+    const below = senses.ray({ x: at.x, y: at.y - BODY.halfHeight / 2 }, { x: 0, y: -1 }, BODY.halfHeight);
+    if (below) body.setTranslation({ x: at.x, y: below.point.y + BODY.halfHeight }, true);
+    this.crush.carryOn(heavy);
+    this.#hurt(kind, a, b);
+  }
+
+  /**
+   * The player dies in one of the ways in src/deaths, and then starts over. Drawings and used ink
+   * stay as they are. Until they are back nothing can touch them, so a boulder rolls on.
+   */
+  #hurt(kind, a = 0, b = 0) {
+    this.state = 'hurt';
+    this.hurtTime = 0;
+    this.hurtSeconds = DEATHS[kind].seconds;
+    this.heldX = this.input.read().x;
+    this.recorder.markDeath(kind, a, b);
+    this.player.die(kind, a, b);
     this.player.figure.mesh.visible = false;
     this.player.motor.leaveRope();
     this.player.body.setLinvel({ x: 0, y: 0 }, true);
+    this.player.body.setEnabled(false);
+  }
+
+  /** True if a control was pressed just now, rather than still held from before. */
+  #pressed() {
+    const { x, jumpPressed, upPressed } = this.input.read();
+    const turned = x !== 0 && x !== this.heldX;
+    this.heldX = x;
+    return jumpPressed || upPressed || turned;
   }
 
   #comeBack() {
     this.state = 'play';
+    this.crush.reset();
+    this.player.body.setEnabled(true);
     this.player.reset();
     this.player.figure.mesh.visible = true;
   }
