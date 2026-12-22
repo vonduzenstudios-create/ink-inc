@@ -54,9 +54,10 @@ class Whiteout {
   }
 
   release() {
-    this.hold();
     const stroke = this.#stroke;
     if (!stroke) return;
+    stroke.changed = true; // loose pieces may have moved under it
+    this.hold();
     this.#stroke = null;
     const { ink, reserves, drawing } = this.#kit;
     // Rounded like a replay saves it, so that a replay erases exactly the same.

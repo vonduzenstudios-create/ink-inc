@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { StrokeArt } from '../ink/art.js';
-import { dist, pathLength, resample } from '../ink/geometry.js';
+import { containsPoint, dist, pathLength, resample } from '../ink/geometry.js';
 import { BRUSHES, CORD_CORES, dip, INKS } from '../ink/inks.js';
 import { feltShape, shownPose } from '../weather/things.js';
 import { ANGLE, BEND_POINTS, CORD_POINTS, CORD_STEP } from './format.js';
 
 const SPACING = 0.12; // metres between the points of a line that is drawn again
+const LOOKS = 24; // places to look at across a shape, each way, to see how much of it is inked
 
 export function toPoints(flat) {
   return Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
@@ -37,11 +38,10 @@ export class InkBody {
       art.group.position.z = 0;
       this.group.add(art.group);
       const stages = [
-        { blots: part.blots, ink: inkOf({ ...part, ink: part.fill }) },
-        ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ blots: stop.pour.blots, ink: inkOf({ ...part, ink: stop.pour.ink }), stop })),
+        { share: shareOf(part, points), ink: inkOf({ ...part, ink: part.fill }) },
+        ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ share: shareOf(stop.pour, points), ink: inkOf({ ...part, ink: stop.pour.ink }), stop })),
       ];
-      const reach = part.closed ? Math.max(...points.map((p) => dist(p, points[0]))) : 0;
-      return { art, points, closed: part.closed, stages, reach, bends: saved.bends[i], shown: '', filled: '' };
+      return { art, points, closed: part.closed, stages, bends: saved.bends[i], shown: '', filled: 0 };
     });
     for (const at of toPoints(saved.hubs)) {
       const gap = ({ points }) => Math.min(...points.map((p) => dist(p, at)));
@@ -128,26 +128,40 @@ function along(values, axis, t, count = BEND_POINTS) {
 }
 
 function fillTo(part, progressOf) {
-  let blots = [];
+  let share = 0;
   let ink = null;
   for (const stage of part.stages) {
     const progress = stage.stop ? progressOf(stage.stop) : 1;
     if (progress <= 0) break;
-    const before = blots;
     ink = stage.ink;
-    blots = Array.from({ length: stage.blots.length / 3 }, (_, i) => {
-      const [x, y, r] = stage.blots.slice(i * 3, i * 3 + 3).map((v) => v / 100);
-      if (progress === 1) return { x, y, r };
-      // Ink that filled the shape was saved as reaching far past it.
-      const [start, end] = [before[i]?.r ?? 0, r].map((radius) => Math.min(radius, part.reach * 1.1));
-      return { x, y, r: Math.sqrt(start ** 2 + (end ** 2 - start ** 2) * progress) };
-    });
+    share += (stage.share - share) * progress;
   }
-  const key = JSON.stringify(blots);
-  if (key === part.filled) return;
-  part.filled = key;
-  const empty = Array.from({ length: 8 }, () => ({ x: 0, y: 0, r: 0 }));
-  part.art.showFill({ ink, blots: empty.map((none, i) => blots[i] ?? none) });
+  if (share === part.filled) return;
+  part.filled = share;
+  part.art.showFill({ ink, share });
+}
+
+/** How full a shape is, from 0 to 1. Old runs saved round patches of ink, so measure what they cover. */
+export function shareOf({ full, blots }, outline) {
+  if (full !== undefined) return full / 1000;
+  if (!blots.length) return 0;
+  const [xs, ys] = [outline.map((p) => p.x), outline.map((p) => p.y)];
+  const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let inside = 0;
+  let inked = 0;
+  for (let i = 0.5; i < LOOKS; i++) {
+    for (let j = 0.5; j < LOOKS; j++) {
+      const p = { x: left + ((right - left) * i) / LOOKS, y: bottom + ((top - bottom) * j) / LOOKS };
+      if (!containsPoint(outline, p)) continue;
+      inside++;
+      for (let k = 0; k < blots.length; k += 3) {
+        if (Math.hypot(p.x - blots[k] / 100, p.y - blots[k + 1] / 100) > blots[k + 2] / 100) continue;
+        inked++;
+        break;
+      }
+    }
+  }
+  return inside ? inked / inside : 0;
 }
 
 /** A rope or trampoline in a replay. */

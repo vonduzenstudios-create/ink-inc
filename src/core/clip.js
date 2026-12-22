@@ -55,6 +55,11 @@ export function grow(area, metres) {
   return out;
 }
 
+const THIN = 0.14; // metres; what is left of a cut area has to be thicker than this somewhere
+
+/** What is left of an area once another was cut out of it, in pieces. Slivers are dropped. */
+export const piecesLeft = (area, erased) => piecesOf(tidy(subtract(area, erased))).filter((piece) => grow(piece, -THIN / 2).length);
+
 /** Drop points that make no difference to how a cut looks. */
 export const tidy = (area) => Clipper.CleanPolygons(area, TINY).filter((ring) => ring.length > 2);
 

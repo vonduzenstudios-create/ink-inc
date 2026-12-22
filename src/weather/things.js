@@ -60,6 +60,7 @@ export function levelThing({ body, outline, art }) {
 export function levelScenery({ outline, art }) {
   return {
     key: art,
+    shape: outline, // a new one once it was cut
     outlines: () => [{ points: outline, closed: true, width: 0.1 }],
     pose: shownPose(art),
     art,

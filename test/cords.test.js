@@ -20,7 +20,7 @@ const PLENTY = 1000; // units of glue that never tear
 before(loadPhysics);
 
 /** A floor at y = 0, the player and an empty page. */
-function setup({ spawn = { x: -20, y: 0.82 }, solids = [] } = {}) {
+function setup({ spawn = { x: -20, y: 0.82 }, solids = [], movers = [] } = {}) {
   const physics = createPhysics();
   const { RAPIER, world } = physics;
   world.createCollider(RAPIER.ColliderDesc.cuboid(100, 1).setTranslation(0, -1), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
@@ -31,7 +31,7 @@ function setup({ spawn = { x: -20, y: 0.82 }, solids = [] } = {}) {
   const strokes = [];
   const motor = new Motor({ RAPIER, world, spawn, findRope: (at, reach) => cords.within(at, reach) });
   const glue = new Glue({ ink: { ...INKS.glue, id: 'glue' }, scene: new THREE.Scene(), physics, getStrokes: () => strokes });
-  const cords = new Cords({ physics, getStrokes: () => strokes, getMotor: () => motor, solids, glue });
+  const cords = new Cords({ physics, getStrokes: () => strokes, getMovers: () => movers, getMotor: () => motor, solids, glue });
   physics.step(DT);
   const sim = {
     physics, strokes, motor, cords, glue, top: -Infinity, low: Infinity,
@@ -321,6 +321,30 @@ test('ground that is taken away lets go of what was tied to it', () => {
   assert.ok(cord.ties[0].ground);
   sim.cords.reshape([LEDGE]);
   assert.ok(cord.ties[0]);
+  sim.cords.reshape([]);
+  assert.equal(cord.ties[0], null);
+});
+
+test('a rope stays tied to a piece of ground that comes loose, and to the half it is on when that is cut', () => {
+  const movers = [];
+  const sim = setup({ solids: [LEDGE], movers });
+  const { RAPIER, world } = sim.physics;
+  const place = { x: 0.05, y: 3 };
+  const cord = sim.cords.add({ points: [{ x: 0, y: 3 }, { x: 3, y: 3 }], ink: CORD, art, ties: [sim.cords.tieAt(place), null] });
+  const add = (from, to) => {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(place.x, place.y));
+    movers.push({ body, outline: [{ x: from, y: -1 }, { x: to, y: -1 }, { x: to, y: 1 }, { x: from, y: 1 }] });
+    return movers.at(-1);
+  };
+  const whole = add(-2, 1);
+  sim.cords.reshape([]);
+  assert.equal(cord.ties[0].body, whole.body);
+  const half = add(-0.5, 1);
+  whole.outline = [{ x: -2, y: -1 }, { x: -1, y: -1 }, { x: -1, y: 1 }, { x: -2, y: 1 }];
+  sim.cords.reshape([]);
+  assert.equal(cord.ties[0].body, half.body);
+  world.removeRigidBody(half.body);
+  movers.pop();
   sim.cords.reshape([]);
   assert.equal(cord.ties[0], null);
 });

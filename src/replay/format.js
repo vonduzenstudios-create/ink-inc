@@ -28,15 +28,18 @@
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to or that snaps ends, and new bodies start in its place
- *                parts  [{ ink, brush, width, closed, points, blots, fill }]  relative to the body.
- *                       fill is the ink inside. Runs from before there were several have none
+ *                parts  [{ ink, brush, width, closed, points, blots, full, fill }]  relative to the body.
+ *                       fill is the ink inside. Runs from before there were several have none.
+ *                       full is how full it is, in thousandths. In runs from before ink spread
+ *                       evenly it is left out, and blots are the round patches that were inked
  *                hubs   [x, y, ...]  axles
  *                bends  { part: tracks }  how a part is bent. Open: how far each of BEND_POINTS
  *                       places along it moved, as x, y, x, y, ... Closed: x, y, angle
  *   lines      [{ at, until, ink, brush, width, points, spent }]  each line of the pen. It shows from
  *              frame `at` until it becomes part of a body
- *   pours      [{ at, body, part, blots, ink, brush, spent }]  each time a shape was filled. body is -1
- *              if the shape was gone by then
+ *   pours      [{ at, body, part, blots, full, ink, brush, spent }]  each time a shape was filled. body is -1
+ *              if the shape was gone by then. full is as for parts, once the pour was done. With
+ *              it, blots only holds the place where the pen was, as [x, y, 0]
  *   cords      [{ from, to, ink, brush, width, tight, x, y }]  ropes, and trampolines (tight), seen on frames from <= f < to.
  *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
@@ -144,6 +147,7 @@ function readRun(run) {
   };
   const frame = (n) => whole(n, 0, frames - 1);
   const ink = (o) => ({ ink: text(o.ink), brush: text(o.brush) });
+  const full = (o) => (o.full === undefined ? {} : { full: whole(o.full, 0, 1000) });
 
   check(typeof run.share === 'number' && run.share >= 0 && run.share <= 1, 'share');
   const bodies = list(run.bodies, 1000).map((body) => {
@@ -152,7 +156,7 @@ function readRun(run) {
     const parts = list(body.parts, 200, 1).map((part) => {
       check(typeof part.closed === 'boolean', 'part');
       const points = readPoints(part.points, part.closed ? 3 : 2);
-      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3), fill: text(part.fill ?? part.ink) };
+      return { ...ink(part), width: whole(part.width, 1, 200), closed: part.closed, points, blots: numbers(part.blots, 24, 3), ...full(part), fill: text(part.fill ?? part.ink) };
     });
     check(isObject(body.bends), 'bends');
     const bends = Object.fromEntries(
@@ -187,7 +191,7 @@ function readRun(run) {
     pours: inOrder(list(run.pours, 2000).map((pour) => {
       const body = whole(pour.body, -1, bodies.length - 1);
       const part = body < 0 ? 0 : whole(pour.part, 0, bodies[body].parts.length - 1);
-      return { at: frame(pour.at), body, part, blots: numbers(pour.blots, 24, 3), ...ink(pour), spent: whole(pour.spent, 0, MAX_VALUE) };
+      return { at: frame(pour.at), body, part, blots: numbers(pour.blots, 24, 3), ...full(pour), ...ink(pour), spent: whole(pour.spent, 0, MAX_VALUE) };
     })),
     paints: inOrder(list(run.paints ?? [], 1000).map((paint) => ({
       at: frame(paint.at),

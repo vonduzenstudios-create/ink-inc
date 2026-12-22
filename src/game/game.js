@@ -188,7 +188,7 @@ export class Game {
 
   /** Everything that water and wind can push. */
   get #things() {
-    return [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)];
+    return [...this.drawing.strokes.map(drawnThing), ...this.level.movers.filter(({ gone }) => !gone).map(levelThing)];
   }
 
   /** Painted water flows around where everything is after the physics step. */
@@ -229,7 +229,8 @@ export class Game {
     const { motor } = this.player;
     const { ledge } = motor;
     const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
-    if (ledge?.body?.isFixed() && !this.level.ground.holds(inside)) motor.letGo();
+    const { ground } = this.level;
+    if (ledge?.body?.isValid() && (ledge.body.isFixed() ? !ground.holds(inside) : ground.isGoneFrom(ledge.body, inside))) motor.letGo();
   }
 
   get #feet() {

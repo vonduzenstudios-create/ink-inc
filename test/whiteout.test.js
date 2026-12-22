@@ -14,7 +14,7 @@ import { Playback } from '../src/replay/playback.js';
 import { Recorder } from '../src/replay/recorder.js';
 
 const DT = 1 / 60;
-const data = {
+const small = {
   id: 'test',
   spawn: { x: 0, y: 1 },
   exit: { x: 0.5, y: 0 },
@@ -25,7 +25,7 @@ const data = {
 
 before(loadPhysics);
 
-function setUp() {
+function setUp(data = small) {
   const scene = new THREE.Scene();
   const physics = createPhysics();
   const { RAPIER, world } = physics;
@@ -69,7 +69,8 @@ test('a stroke ends where the bottle runs out', () => {
 });
 
 test('a replay erases the same ground, and the score server checks what it took', async () => {
-  const { scene, physics, level, reserves, drawing, brush } = setUp();
+  const data = { ...small, ink: { black: 5, whiteout: 15 } };
+  const { scene, physics, level, reserves, drawing, brush } = setUp(data);
   const { RAPIER, world } = physics;
   const input = { x: 0, up: false, down: false, jumpHeld: false, jumpPressed: false, upPressed: false };
   const player = new Player({ RAPIER, world, scene, spawn: data.spawn, input: { read: () => input } });
@@ -87,13 +88,22 @@ test('a replay erases the same ground, and the score server checks what it took'
   brush({ x: 5, y: 0.2 }, { x: 5, y: -1.6 }, { x: 7.4, y: -1.6 }, { x: 7.4, y: 0.2 });
   assert.equal(level.movers.length, 1, 'a block came loose');
   step(60);
-  recorder.markExit(reserves.share, 75);
+  // Cut the block in two while it is still leaning and falling over.
+  const [{ body }] = level.movers;
+  body.setAngvel(2, true);
+  step(10);
+  const { x, y } = body.translation();
+  assert.ok(Math.abs(body.rotation()) > 0.05);
+  brush({ x, y: y + 1 }, { x, y: y - 1 });
+  assert.equal(level.movers.length, 2, 'two halves');
+  step(60);
+  recorder.markExit(reserves.share, 145);
   step(5);
   const run = await decode(await encode(recorder.finish()));
   checkRun(run, data);
-  const [paint] = run.paints;
-  const cheap = { ...run, share: 0.9, paints: [{ ...paint, spent: paint.spent / 2 | 0 }] };
-  cheap.share = 1 - cheap.paints[0].spent / 10000;
+  const [paint, second] = run.paints;
+  const cheap = { ...run, share: 0.9, paints: [{ ...paint, spent: paint.spent / 2 | 0 }, second] };
+  cheap.share = 1 - (cheap.paints[0].spent + second.spent) / 20000;
   assert.throws(() => checkRun(cheap, data), /a hole that takes/);
 
   const view = { scene: new THREE.Scene(), snap() {}, follow() {} };
@@ -105,9 +115,14 @@ test('a replay erases the same ground, and the score server checks what it took'
   };
   showAt(playback.duration);
   assert.deepEqual(outlines(playback.level), outlines(level));
-  const { position } = playback.level.movers[0].art;
-  const block = level.movers[0].body.translation();
-  assert.ok(Math.hypot(position.x - block.x, position.y - block.y) < 0.02);
+  assert.equal(playback.level.movers.length, 2);
+  level.movers.forEach((mover, i) => {
+    const { outline, art } = playback.level.movers[i];
+    assert.deepEqual(outline, mover.outline);
+    const at = mover.body.translation();
+    assert.ok(Math.hypot(art.position.x - at.x, art.position.y - at.y) < 0.02);
+    assert.ok(Math.abs(art.rotation.z - mover.body.rotation()) < 0.01);
+  });
   showAt(0.05);
   assert.deepEqual(outlines(playback.level), [data.solids[0].points]);
   assert.equal(playback.level.movers.length, 0);
