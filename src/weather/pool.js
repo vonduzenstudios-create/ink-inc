@@ -242,6 +242,12 @@ export class Pool {
     return space ? this.surfaceIn(space.cell, x, alpha) : -Infinity;
   }
 
+  /** How deep the water is at x, in the space at y. */
+  depthAt(x, y) {
+    const space = this.spaceAt(x, y);
+    return space ? Math.max(0, this.surfaceIn(space.cell, x) - this.cells[space.cell].floor) : 0;
+  }
+
   /** The same for a cell, as seen from x. */
   surfaceIn(cell, x, alpha = 1) {
     const { column } = this.cells[cell];

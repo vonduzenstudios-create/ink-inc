@@ -121,6 +121,29 @@ test('water that runs into a pool becomes part of it', () => {
   assert.ok(Math.abs(weather.pools[0].volume - before - area) < 1e-6);
 });
 
+test('water painted in a dry pit stays there, also in a level that has a pond', () => {
+  const ground = [[-40, -9], [30, -9], [30, 3], [6, 3], [6, 0], [4, 0], [4, 7], [3, 7], [3, 0], [0, 0], [0, 3], [-20, 3], [-24, -3], [-36, -3], [-40, 3]];
+  const { paint, pour, run, weather } = page(ground, [{ x: -40, y: 0, w: 17 }]);
+  const { volume } = weather.pools[0];
+  pour(0.2, 0.2, 2.7, 4.5);
+  const { count } = paint;
+  run(4);
+  assert.equal(paint.count, count);
+  assert.ok(Math.abs(weather.pools[0].volume - volume) < 1e-6, 'the pond gets none of it');
+  assert.equal(weather.poolAt(1.5, -0.05), undefined, 'the bed of the pit is dry');
+});
+
+test('a little water that falls far slumps instead of bursting', () => {
+  const { paint, pour, run } = page(PIT);
+  pour(2.5, 3.5, 1, 1);
+  let up = 0;
+  run(3, () => {
+    for (let i = 0; i < paint.count; i++) up = Math.max(up, paint.vy[i]);
+  });
+  assert.ok(up < 5, `it shoots up at ${up.toFixed(1)} m/s`);
+  assert.ok(!paint.isMoving, 'it is at rest after three seconds');
+});
+
 test('calm water wakes up when the ground is erased', () => {
   const { paint, pour, run, weather } = page(PIT);
   pour(0.2, 0.2, 5.6, 0.8);
