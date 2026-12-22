@@ -10,10 +10,11 @@ const FLOOR = -5.5;
 export const firstStroke = {
   id: 'first-stroke',
   name: 'First Stroke',
-  hint: 'Hold the mouse button to draw. Lines are solid and fall when you let go. Use little ink and be quick for a better grade.',
+  hint: 'Hold the mouse button to draw. Lines are solid and fall when you let go. Draw over a line to make it stronger. Use little ink and be quick for a better grade.',
   spawn: { x: 2, y: 0.85 },
   exit: { x: 30, y: 0 },
-  ink: { black: 14 },
+  ink: { black: 20 },
+  brushes: ['pen'],
   time: 30,
   bounds: { left: -2, right: 35, bottom: -6.5, top: 11 },
   solids: [

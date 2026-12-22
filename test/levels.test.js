@@ -67,7 +67,7 @@ test('thorns hurt feet, except inside a loop with a thick enough rim', () => {
   const feet = { x: 5, y: 0.2 };
   assert.ok(bed.hurts(feet));
   assert.ok(bed.hurts(feet, BRUSHES.fine.width));
-  assert.ok(!bed.hurts(feet, BRUSHES.medium.width));
+  assert.ok(!bed.hurts(feet, BRUSHES.pen.width));
 });
 
 test('the pen stops at coffee, also with a filter that looks at bodies', () => {

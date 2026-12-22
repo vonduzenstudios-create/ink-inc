@@ -11,9 +11,9 @@ export function toPoints(flat) {
   return Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2] / 100, y: flat[i * 2 + 1] / 100 }));
 }
 
-/** Ink as it looked then. Kinds of ink that are gone from the game look like the pen. */
+/** Ink as it looked then. Inks and brushes that are gone from the game look like the pen. */
 export const inkOf = ({ ink, brush, width }) => ({
-  ...dip(Object.hasOwn(INKS, ink) ? ink : 'black', Object.hasOwn(BRUSHES, brush) ? brush : 'medium'),
+  ...dip(Object.hasOwn(INKS, ink) ? ink : 'black', Object.hasOwn(BRUSHES, brush) ? brush : 'pen'),
   width: width / 100,
 });
 

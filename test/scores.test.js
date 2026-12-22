@@ -37,7 +37,7 @@ function makeRun(used = 3000, { frames = 300, clock = frames, on = level } = {})
   return {
     v: 1,
     level: layout,
-    share: 1 - used / 14000,
+    share: shareLeft(used, on),
     frames,
     ticks: Math.max(frames, clock),
     exit: frames - 1,
@@ -45,7 +45,7 @@ function makeRun(used = 3000, { frames = 300, clock = frames, on = level } = {})
     player: { x: track(spawn.x, exit.x), y: track(spawn.y, exit.y + 0.8), pose: still, speed: still, ledgeX: still, ledgeY: still, climb: still, left: still, right: still },
     movers: [],
     bodies: [],
-    lines: [{ at: 10, ink: 'black', brush: 'medium', until: 10, width: 18, points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
+    lines: [{ at: 10, ink: 'black', brush: 'pen', until: 10, width: 18, points: [0, 0, Math.floor(metres * 100), 0], spent: used }],
     pours: [],
     events: [],
   };
@@ -77,7 +77,7 @@ test('ink and time both score, and time runs out without costing ink points', ()
 
 test('the database gives every run the same score as the game', async () => {
   for (const on of levels) {
-    const runs = Array.from({ length: 80 }, (_, i) => ({ used: (i * 7919) % 26000, seconds: ((i * 613) % 7000) / 60 }));
+    const runs = Array.from({ length: 80 }, (_, i) => ({ used: (i * 7919) % 40000, seconds: ((i * 613) % 7000) / 60 }));
     const answers = await env.DB.batch(
       runs.map(({ used, seconds }) =>
         env.DB.prepare(`SELECT ${scoreSql('r', on)} AS total FROM (SELECT CAST(?1 AS INTEGER) AS used, ?2 AS seconds) r`).bind(used, seconds)),
@@ -143,7 +143,7 @@ test('the score comes from the replay, and broken or impossible ones are refused
   };
   const fakes = {
     'ink that was not paid for': change((run) => (run.lines[0].spent = 100)),
-    'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'medium', blots: [], spent: -500 })),
+    'negative ink': change((run) => run.pours.push({ at: 1, body: -1, part: 0, ink: 'black', brush: 'pen', blots: [], spent: -500 })),
     'a share that is not what was used': change((run) => (run.share = 1)),
     'more ink than there is': change((run) => (run.lines[0].spent = 15000)),
     'no clock': change((run) => delete run.clock),
@@ -220,9 +220,9 @@ test('a page from before an update is told so', async () => {
 
 test('changing the ink or time keeps the board, and changing the layout starts a new one', () => {
   assert.equal(new Set(levels.map(boardOf)).size, levels.length);
-  const more = { ...level, ink: { black: 20 }, time: 99, hint: 'New', clouds: [] };
+  const more = { ...level, ink: { black: 25 }, time: 99, hint: 'New', clouds: [] };
   assert.equal(boardOf(more), board);
-  assert.equal(shareLeft(5000, more), 0.75);
+  assert.equal(shareLeft(5000, more), 0.8);
   assert.notEqual(boardOf({ ...level, exit: { x: 29, y: 0 } }), board);
 });
 
@@ -230,7 +230,7 @@ test('runs from before time counted stay on the board, and a better score replac
   await post('Ann', makeRun(9000));
   await env.DB.prepare('UPDATE runs SET used = ?1, seconds = ?2').bind(2000, 40).run();
   assert.equal((await read('Ann')).you.used, 2000);
-  assert.equal((await post('Ann', makeRun(9100))).improved, false);
+  assert.equal((await post('Ann', makeRun(13000))).improved, false);
   assert.equal((await post('Ann', makeRun(3000))).improved, true);
 });
 
@@ -243,12 +243,12 @@ test('scores and times are easy to read', () => {
 });
 
 test('blots count as ink, and only where there is rope to tie to them', () => {
-  const on = { ...level, rope: true };
+  const on = { ...level, brushes: ['rope', 'pen', 'marker'] };
   const run = makeRun(3000, { on });
   run.blots = [{ at: 1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }];
-  run.share = 1 - 4500 / 14000;
+  run.share = shareLeft(4500, on);
   assert.equal(checkRun(run, on).used, 4500);
   assert.throws(() => checkRun(run, level), /ink/);
-  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'bold' }] }, on), /blot/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'marker' }] }, on), /blot/);
   assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], spent: 10 }] }, on), /blot/);
 });
