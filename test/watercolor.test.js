@@ -33,8 +33,8 @@ function page(ground, water) {
     physics,
     weather,
     paint: weather.paint,
-    draw(line, brush = 'fine') {
-      const part = makePart(physics, shapeStroke(line), { ...dip('black'), ...(brush === 'fine' && { width: 0.1 }) });
+    draw(line, brush = 'thin') {
+      const part = makePart(physics, shapeStroke(line), { ...dip('black'), ...(brush === 'thin' && { width: 0.1 }) });
       const stroke = { ...createBody(physics, [part]), parts: [part], welds: [] };
       strokes.push(stroke);
       return stroke;

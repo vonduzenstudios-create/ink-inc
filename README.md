@@ -17,7 +17,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 ## Pens
 
-Every level lists which `brushes` it has. The pencil only sketches, and is always there. The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine pen.
+Every level lists which `brushes` it has. The pencil only sketches, and is always there. The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
 
 ## Helium
 
@@ -27,13 +27,14 @@ Pick the balloon and hold inside a closed shape to fill it with helium. The shap
 
 Pick the drop and paint: the water falls, splashes, runs downhill and collects in whatever can hold it. Drag for a stroke, or hold still for a blob that grows. A label shows its weight, and one unit is 55 kg. Water has real weight and pushes on everything it touches, so a filled bucket tips a seesaw, a stream turns a wheel, and hollow drawings float in a flooded pit. Standing in water deeper than 35 cm sends the player back to the start, but a splash does no harm. It is in the test area, `?playground`, and a level gets it by listing `watercolor` in its `ink`.
 
-## Glue, rope and elastic
+## Glue and the fine tip
 
-These are only in the test area so far, `?playground`. A level gets the rope brush by listing `rope` in its `brushes`, and elastic and glue by listing them in its `ink`.
+These are only in the test area so far, `?playground`. A level gets the fine-tip pen by listing `fineTip` in its `brushes`, and glue by listing it in its `ink`.
 
-- **Glue:** brush it on the page, and whatever is drawn there sticks, even in mid-air. So does a drawing that glue is brushed over. Nothing collides with the glue itself. A dab costs 1 unit and holds 40 kg for good. With more than that on it, it turns red and tears, the sooner the heavier: a platform on one dab falls about 0.6 s after the player lands on it, and one on two dabs' worth lasts almost 3 s. Weight far out to the side counts for more. Glue feels less than half of the weight on a rope or elastic, so a dab holds a swinging player. The numbers are at the top of `src/ink/glue.js`.
-- **Rope:** draw from some glue and let go, and it falls into a hanging rope. Draw between two dabs to make one to cross. Rope is also tied to drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
-- **Elastic:** stretch it between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it.
+- **Glue:** brush it on the page, and whatever is drawn there sticks, even in mid-air. So does a drawing that glue is brushed over. Nothing collides with the glue itself. A dab costs 1 unit and holds 40 kg for good. With more than that on it, it turns red and tears, the sooner the heavier: a platform on one dab falls about 0.6 s after the player lands on it, and one on two dabs' worth lasts almost 3 s. Weight far out to the side counts for more. Glue feels less than half of the weight on a rope or trampoline, so a dab holds a swinging player. The numbers are at the top of `src/ink/glue.js`.
+- **Fine tip:** a floppy line for a quarter of the pen's ink. What you draw decides what it is, and its colour shows which while you draw: brown is slack and violet is tight. It is tied to glue, drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where.
+- **Slack, a rope:** draw from some glue and let go, and it falls into a hanging rope. Draw it with a sag between two dabs to make one to cross. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
+- **Tight, a trampoline:** draw it straight between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it. From below it is a rope, to hang from, cross and leap on top of. A steep one can be climbed.
 
 ## Correction fluid
 
@@ -52,7 +53,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
 - `src/core/ground.js` is the level's ground, which correction fluid can cut. `terrain.js` works out the shapes, without physics or art.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has rope and elastic; `chain.js` works out how a limp line hangs, `band.js` how a stretched one pushes back, and `route.js` how it runs around the ground.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `glue.js` has the glue and what sticks to it. `cords.js` has the lines of the fine tip; `chain.js` works out how a limp line hangs, `band.js` how a tight one pushes back, and `route.js` how it runs around the ground.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.

@@ -4,19 +4,24 @@ import { pushes } from './band.js';
 import { moveBy } from './bend.js';
 import { Chain } from './chain.js';
 import { containsPoint, dist, pathLength, resample } from './geometry.js';
+import { CORD_CORES } from './inks.js';
 import { nearestOn, pieceAt } from './parts.js';
 import { cornersOf, press, spread, tighten } from './route.js';
 
 /*
- * Ropes and elastic: lines that aren't solid, but hang from what their ends are tied to. That is
+ * Lines of the fine-tip pen. They aren't solid, but hang from what their ends are tied to. That is
  * glue on the page (glue.js), a drawing, or something in the level. They hang, swing and drape by
- * themselves (chain.js). Elastic that is stretched between two ties is a trampoline (band.js).
+ * themselves (chain.js). One that was drawn straight between two ties is tight, and a trampoline to
+ * whoever lands on it (band.js).
  */
 
 const SPACING = 0.18; // metres between the points of a line
 const MAX_NODES = 90;
 const ROPE_STIFFNESS = 8e5; // newtons to stretch a rope to twice its length
 const ELASTIC_STIFFNESS = 8e4;
+const STRAIGHT = 0.07; // how far a line may stray from the shortest way and still be tight, as a share of its length,
+const STRAIGHT_LEAST = 0.25; // but always this many metres
+const HELD_SLACK = 1.015; // how much longer a tight line gets while the player hangs from it
 const SOFTER = 1.5; // metres added to the length of elastic to work out how stiff it is, so short ones aren't walls
 const TAUT = 0.88; // length of elastic at rest, compared to the distance it was stretched over
 const TOO_FAR = 4; // stretched to this many times its length, elastic slips off what pulls on it
@@ -33,27 +38,31 @@ const DRAG_ALONG = 0.55; // share of its speed that a line keeps while it slides
 const SKIN = 0.004;
 const CORNER_GAP = 0.06; // metres that stretched elastic stays off a corner of the ground
 
-/** A rope or a piece of elastic. The player holds on to it by its distance `s` from the start. */
+/**
+ * A line of the fine-tip pen. A tight one is a trampoline from above, and a rope to whoever hangs
+ * from it. The player holds on to it by its distance `s` from the start.
+ */
 export class Cord {
   gone = false;
   wobble = null; // how elastic still swings after something left it
+  wasHeld = false; // whether the player hung from it one step ago
   age = 0;
 
-  /** @param shortest how long it is when pulled tight between its ties */
-  constructor({ points, ink, art, ties, shortest = Infinity }) {
+  /** @param tight the length it is pulled tight over, or 0 if it hangs slack */
+  constructor({ points, ink, art, ties, tight = 0 }) {
     this.ink = ink;
     this.art = art;
     this.ties = ties;
-    this.elastic = ink.id === 'elastic';
-    const path = pathLength(points);
+    this.tight = tight > 0;
+    const path = this.tight ? tight * HELD_SLACK : pathLength(points);
     this.route = null; // where stretched elastic runs with nothing on it: its ends, and corners of the ground
     this.path = null; // and where it runs now
-    this.length = this.elastic ? Math.min(path, shortest) * TAUT : path;
+    this.rest = tight * TAUT; // its length as a band with nothing pulling on it
     const count = Math.max(4, Math.min(MAX_NODES, Math.round(path / SPACING) + 1));
-    this.chain = new Chain(resample(points, path / (count - 1)), {
-      length: this.length,
+    this.chain = new Chain(resample(points, pathLength(points) / (count - 1)), {
+      length: path,
       density: ink.density * ink.width,
-      stiffness: this.elastic ? ELASTIC_STIFFNESS : ROPE_STIFFNESS,
+      stiffness: ROPE_STIFFNESS,
     });
     this.met = new Map(); // what each straight piece of elastic has near it: { side, on }
     this.before = this.points;
@@ -63,15 +72,33 @@ export class Cord {
     return this.chain.nodes.map(({ x, y }) => ({ x, y }));
   }
 
+  get length() {
+    return this.chain.length;
+  }
+
   /** This many points along it, with one on every bend if it is stretched. */
   outline(count) {
     if (this.path) return spread(this.path, count);
     return Array.from({ length: count }, (_, k) => this.pointAt((this.length * k) / (count - 1)));
   }
 
-  /** Tied at both ends, so that one can cross it. */
+  /** Tied at both ends. */
   get span() {
     return Boolean(this.ties[0] && this.ties[1]);
+  }
+
+  /** Tied at both ends, and level enough to cross it hand over hand instead of climbing it. */
+  get crossable() {
+    const { nodes } = this.chain;
+    const [a, b] = [nodes[0], nodes.at(-1)];
+    return this.span && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) / 3;
+  }
+
+  /** Which way along it, 1 or -1, leads down from what it hangs from. */
+  get down() {
+    if (!this.span) return this.ties[0] ? 1 : -1;
+    const { nodes } = this.chain;
+    return nodes[0].y > nodes.at(-1).y ? 1 : -1;
   }
 
   pointAt(s) {
@@ -94,6 +121,11 @@ export class Cord {
     const { i, t } = this.chain.locate(s);
     const [a, b] = [this.chain.nodes[i], this.chain.nodes[i + 1]];
     return { x: a[kx] + (b[kx] - a[kx]) * t, y: a[ky] + (b[ky] - a[ky]) * t };
+  }
+
+  /** True while the player presses into it from above. */
+  get isUnderPlayer() {
+    return [...this.met.values()].some((known) => known.get('player')?.on);
   }
 
   /** Someone grabs it here at this speed, and it moves on with them. */
@@ -157,14 +189,29 @@ export class Cords {
     return this.#solids.some(({ points }) => containsPoint(points, p) || nearestOn({ points, closed: true }, p).d < SKIN * 5);
   }
 
+  /** The colour that a line is going to have if it is let go like this. */
+  coreOf(points, ties) {
+    return CORD_CORES[this.#tightOver(points, ties) ? 'tight' : 'slack'];
+  }
+
+  /** The length of the shortest way between two ties if the line was drawn along that, or else 0. */
+  #tightOver(points, ties) {
+    if (!ties[0] || !ties[1]) return 0;
+    const route = tighten(points, this.#corners);
+    const length = pathLength(route);
+    const room = Math.max(STRAIGHT_LEAST, STRAIGHT * length);
+    return points.every((p) => nearestOn({ points: route, closed: false }, p).d < room) ? length : 0;
+  }
+
   /** Make a finished line part of the world. */
   add({ points, ink, art, ties }) {
     const path = [...points];
     // Lines are tied to the very spot, not just near it.
     if (ties[0]) path.unshift(this.placeOf(ties[0]));
     if (ties[1]) path.push(this.placeOf(ties[1]));
-    const cord = new Cord({ points: path, ink, art, ties, shortest: ties[0] && ties[1] ? pathLength(tighten(path, this.#corners)) : Infinity });
+    const cord = new Cord({ points: path, ink, art, ties, tight: this.#tightOver(path, ties) });
     this.list.push(cord);
+    cord.art.tint(CORD_CORES[cord.tight ? 'tight' : 'slack']);
     cord.art.setShape({ points: cord.points, closed: false });
     return cord;
   }
@@ -183,13 +230,13 @@ export class Cords {
    * What a line that starts or ends at a point would be tied to, or null.
    * @param from where the line started, if this is its end
    */
-  tieAt(at, { width = 0.1, from = null, elastic = false } = {}) {
+  tieAt(at, { width = 0.1, from = null } = {}) {
     const near = (p) => from && dist(p, from) < 0.3; // both ends in the same place
     const stuck = this.#glue?.tieAt(at);
     if (stuck && !near(stuck.at)) return stuck;
     const tie = this.#drawingAt(at, DRAWING_REACH + width / 2);
     if (tie) return near(this.placeOf(tie)) ? null : tie;
-    return this.#groundAt(at, GROUND_REACH + width / 2, elastic ? null : from);
+    return this.#groundAt(at, GROUND_REACH + width / 2, from);
   }
 
   #drawingAt(at, reach) {
@@ -220,7 +267,7 @@ export class Cords {
     if (d > reach && !found.isInside) return null;
     if (from && dist(found.point, from) < 0.3) return null;
     // A rope that is let down to the floor should hang free, not be nailed to it.
-    if (from && from.y > at.y + 0.5 && (at.y - y) / (d || 1) > FLOOR) return null;
+    if (from && from.y > at.y + 0.5 && from.y - at.y > Math.abs(from.x - at.x) && (at.y - y) / (d || 1) > FLOOR) return null;
     const body = found.collider.parent();
     return body && !body.isFixed() ? { body, local: toLocal(body, { x, y }) } : { at: { x, y }, ground: this.#isOnGround({ x, y }) };
   }
@@ -241,7 +288,8 @@ export class Cords {
     let best = null;
     let least = Infinity;
     for (const cord of this.list) {
-      if (cord.elastic || (!cord.ties[0] && !cord.ties[1])) continue;
+      if (!cord.ties[0] && !cord.ties[1]) continue;
+      if (cord.isUnderPlayer) continue; // they bounce on it
       const { nodes, spacing } = cord.chain;
       for (let i = 0; i < nodes.length - 1; i++) {
         const [a, b] = [nodes[i], nodes[i + 1]];
@@ -277,10 +325,13 @@ export class Cords {
       cord.age += dt;
       this.#keepTies(cord);
       const ends = cord.ties.map((tie) => tie && this.#endOf(tie));
-      cord.route = cord.elastic && ends[0] && ends[1] ? this.#routeOf(cord, ends) : null;
+      cord.route = cord.tight && ends[0] && ends[1] ? this.#routeOf(cord, ends) : null;
       cord.path = null;
-      if (cord.route) this.#stretch(cord, ends, dt);
+      // It doesn't give under someone who hangs from it, or crossing it would be like a bungee jump.
+      const isHeld = this.#getMotor()?.grip?.cord === cord;
+      if (cord.route && !isHeld) this.#stretch(cord, ends, dt);
       else this.#hang(cord, ends, dt);
+      cord.wasHeld = isHeld;
       if (cord.chain.nodes.every(({ y }) => y < killY)) this.remove(cord);
     }
   }
@@ -403,12 +454,13 @@ export class Cords {
   #routeOf(cord, [a, b]) {
     const last = cord.route ?? cord.chain.nodes.map(({ x, y }) => ({ x, y }));
     const route = tighten([{ x: a.x, y: a.y }, ...last, { x: b.x, y: b.y }], this.#corners);
-    return pathLength(route) > cord.length ? route : null;
+    return pathLength(route) > cord.rest ? route : null;
   }
 
   /** Elastic between two ties. It pulls them together, and throws back what presses into it. */
   #stretch(cord, ends, dt) {
     const { route } = cord;
+    cord.chain.setLength(pathLength(route) * HELD_SLACK); // for whoever grabs it next
     const things = this.#thingsNear(cord);
     const met = cord.met;
     cord.met = new Map();
@@ -433,7 +485,7 @@ export class Cords {
     });
 
     let path = [route[0], ...pieces.flatMap((piece) => piece.path.slice(1))];
-    if (pathLength(path) > cord.length * TOO_FAR) {
+    if (pathLength(path) > cord.rest * TOO_FAR) {
       // Let whatever it is through, until it is clear of the band again.
       for (const { known } of pieces) known.clear();
       for (const piece of pieces) piece.side = 0;
@@ -449,8 +501,8 @@ export class Cords {
     // And something light that lands on it has to be slowed down over several steps, or it would
     // come off faster than it came.
     const heaviest = Math.max(0, ...path.map(({ thing }) => thing?.body.mass() ?? 0)) || Infinity;
-    const stiffness = Math.min(ELASTIC_STIFFNESS / (cord.length + SOFTER), 0.5 / (ease * dt * dt || 1e-9), (0.1 * heaviest) / dt ** 2);
-    const pull = stiffness * Math.max(0, pathLength(path) - cord.length);
+    const stiffness = Math.min(ELASTIC_STIFFNESS / (cord.rest + SOFTER), 0.5 / (ease * dt * dt || 1e-9), (0.1 * heaviest) / dt ** 2);
+    const pull = stiffness * Math.max(0, pathLength(path) - cord.rest);
     this.#pull(cord.ties[0], scaled(u, pull * dt), dt);
     this.#pull(cord.ties[1], scaled(v, pull * dt), dt);
     this.#bear(cord, [u, v], pull, this.#throw(path, first, pull, dt));
@@ -534,8 +586,9 @@ export class Cords {
     }
     const met = known.get(key);
     if (!met) return 0;
-    // The player can jump up through a band to land on it.
-    if (motor && normal.y * met.side < -0.5) return 0;
+    // The player bounces only on top of it. They can jump up through it to get there, and a steep
+    // one is there to climb.
+    if (motor && normal.y * met.side < 0.5) return 0;
     if (!met.on) {
       met.on = true;
       const v = motor?.velocity;
@@ -583,6 +636,14 @@ export class Cords {
       const { a, b, normal, side } = pressed;
       const deepest = Math.max(...pressed.path.map((p) => Math.abs((p.x - a.x) * normal.x + (p.y - a.y) * normal.y)));
       cord.wobble = { size: -side * Math.min(0.5, deepest), age: 0, a, b, normal };
+    } else if (cord.wasHeld) {
+      // It snaps straight again from wherever they pulled it.
+      const offs = pieces.flatMap(({ a, b, normal }) => nodes.map((p) => {
+        const along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / dist(a, b) ** 2;
+        return { a, b, normal, off: along > 0 && along < 1 ? (p.x - a.x) * normal.x + (p.y - a.y) * normal.y : 0 };
+      }));
+      const { a, b, normal, off } = offs.reduce((most, one) => (Math.abs(one.off) > Math.abs(most.off) ? one : most));
+      cord.wobble = { size: Math.max(-0.5, Math.min(0.5, off)), age: 0, a, b, normal };
     } else if (cord.wobble) {
       cord.wobble.age += dt;
       if (cord.wobble.age > 1.2) cord.wobble = null;

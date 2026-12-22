@@ -448,7 +448,7 @@ export class Motor {
     this.jumping = this.skidding = false;
     this.lastWallJump = null;
     this.surfaceSpeed = 0;
-    this.enter(cord.span ? 'cross' : 'rope');
+    this.enter(cord.crossable ? 'cross' : 'rope');
     this.emit('grab', { speed: Math.max(0, -vel.y), vx: vel.x });
     return true;
   }
@@ -471,7 +471,7 @@ export class Motor {
       Object.assign(vel, swing);
       if (input.down) return;
       vel.x += input.x * MOVE.ropeJumpX;
-      vel.y = Math.max(0, vel.y * 0.6) + MOVE.jumpSpeed * MOVE.ropeJump;
+      vel.y = Math.max(0, vel.y * 0.6) + MOVE.jumpSpeed * (cord.tight ? MOVE.tightJump : MOVE.ropeJump);
       this.jumping = true;
       this.sinceJumpPress = Infinity;
       if (input.x) this.facing = input.x;
@@ -479,11 +479,11 @@ export class Motor {
       return;
     }
 
-    const state = cord.span ? 'cross' : 'rope';
+    const state = cord.crossable ? 'cross' : 'rope';
     if (state !== this.state) this.enter(state);
     const along = cord.tangentAt(grip.s);
     const wish = Number(input.up) - Number(input.down);
-    const sideways = cord.span && Math.abs(along.x) > 0.3;
+    const sideways = cord.crossable && Math.abs(along.x) > 0.3;
     let climb = 0;
     if (input.x && sideways) climb = input.x * Math.sign(along.x) * MOVE.crossSpeed;
     else if (wish && Math.abs(along.y) > 0.3) {
@@ -531,7 +531,7 @@ export class Motor {
     let lean = clamp(vel.x * 0.05, -0.35, 0.35);
     if (this.state === 'rope') {
       const { x, y } = grip.cord.tangentAt(grip.s);
-      const up = grip.cord.ties[0] ? -1 : 1;
+      const up = -grip.cord.down;
       lean = clamp(Math.atan2(x * up, y * up), -1.3, 1.3);
     }
     lean = this.rope.lean + (lean - this.rope.lean) * (1 - Math.exp(-12 * dt));

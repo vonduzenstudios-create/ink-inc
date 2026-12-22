@@ -216,7 +216,7 @@ test('each ink drains only its own reserve, by the cost of the brush', () => {
   assert.equal(reserves.left.black, 10);
   assert.equal(reserves.left.test, 8);
   assert.equal(reserves.share, 0.9);
-  reserves.spend(dip('test', 'fine'), 1.7);
+  reserves.spend(dip('test', 'fineTip'), 3.4);
   assert.equal(reserves.left.test, 7);
   reserves.spend(dip('test', 'marker'), 1.7);
   assert.equal(reserves.left.test, 4);
@@ -256,18 +256,16 @@ function loadBridge(brush, span, weight, drop = 0) {
   return before - middle();
 }
 
-test('every brush holds the player, and thicker lines bend less', () => {
-  const [fine, pen, marker] = SOLID.map((brush) => {
+test('every solid brush holds the player, and thicker lines bend less', () => {
+  const [pen, marker] = SOLID.map((brush) => {
     assert.notEqual(loadBridge(brush, 4.5, 60, 1.5), null, `${brush} holds a jump`);
     return loadBridge(brush, 3, 60);
   });
-  assert.ok(fine > 0.05 && fine < 0.2, `fine sags ${fine} m`);
-  assert.ok(pen < fine / 3, `pen sags ${pen} m`);
+  assert.ok(pen > 0.005 && pen < 0.07, `pen sags ${pen} m`);
   assert.ok(marker < pen / 3, `marker sags ${marker} m`);
 });
 
 test('thicker lines hold heavier loads before they snap', () => {
-  assert.equal(loadBridge('fine', 4.5, 300), null);
   assert.notEqual(loadBridge('pen', 4.5, 300), null);
   assert.equal(loadBridge('pen', 4.5, 1000), null);
   assert.notEqual(loadBridge('marker', 4.5, 1000), null);
@@ -307,7 +305,7 @@ const flat = (from, to, y = 0) => [{ x: from, y }, { x: to, y }];
 test('a line joins another where they touch, and only a brace stops them bending', async () => {
   const physics = await worldWithFloor();
   const single = drawJoined(physics, [flat(0, 4, 5)]);
-  const branched = drawJoined(physics, [flat(0, 4, 5)], [[{ x: 2, y: 5 }, { x: 2, y: 7 }], 'fine']);
+  const branched = drawJoined(physics, [flat(0, 4, 5)], [[{ x: 2, y: 5 }, { x: 2, y: 7 }]]);
   assert.equal(branched.welds.length, 1);
   assert.ok(branched.bend.hinges.length > single.bend.hinges.length, 'the branch bends too');
   const arch = [{ x: 1, y: 5 }, { x: 2, y: 6 }, { x: 3, y: 5 }];
@@ -320,10 +318,10 @@ test('a line joins another where they touch, and only a brace stops them bending
 
 test('drawing along a line makes it stronger, but not unbreakable', async () => {
   const physics = await worldWithFloor();
-  const { bend, parts } = drawJoined(physics, [flat(0, 4, 5), 'fine'], [flat(0.5, 3.5, 5.05), 'fine']);
+  const { bend, parts } = drawJoined(physics, [flat(0, 4, 5)], [flat(0.5, 3.5, 5.05)]);
   const middle = bend.hinges.filter(({ at }) => Math.abs(at.x) < 1);
   assert.ok(middle.length > 10 && middle.every(({ part }) => part === parts[0]));
-  assert.ok(middle.every(({ strength }) => strength === 2 * BRUSHES.fine.strength));
+  assert.ok(middle.every(({ strength }) => strength === 2 * BRUSHES.pen.strength));
 });
 
 test('a drawing that snaps keeps its branches on the side they were drawn on', async () => {
@@ -332,7 +330,7 @@ test('a drawing that snaps keeps its branches on the side they were drawn on', a
     physics,
     [flat(0, 4, 5)],
     [[{ x: 1, y: 5 }, { x: 1, y: 7 }]],
-    [ellipse(3, 5.6, 0.5, 0.5), 'fine'],
+    [ellipse(3, 5.6, 0.5, 0.5)],
   );
   const hinge = bend.hinges.find(({ part, at }) => part === parts[0] && Math.abs(at.x) < 0.1);
   const [left, right] = split(parts, welds, bend.sidesOf(hinge)).sort((a, b) => a.parts[0].points[0].x - b.parts[0].points[0].x);
@@ -348,7 +346,7 @@ test('a joined drawing lands and comes to rest in one piece', async () => {
     [flat(0, 4, 2)],
     [[{ x: 0.5, y: 2 }, { x: 0.2, y: 1 }]],
     [[{ x: 3.5, y: 2 }, { x: 3.8, y: 1 }], 'marker'],
-    [[{ x: 2, y: 2 }, { x: 2, y: 3.5 }], 'fine'],
+    [[{ x: 2, y: 2 }, { x: 2, y: 3.5 }]],
   );
   for (let i = 0; i < 5 / DT; i++) {
     physics.step(DT);

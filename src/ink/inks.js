@@ -10,12 +10,11 @@ export const METRES_PER_UNIT = 1.7;
  * The marker comes in later levels, and is worth having because it is about as strong as three pen
  * lines on top of each other, stiffer than five, and costs only half as much again as one.
  *
- * A limp line isn't solid at all. It is a rope, which hangs from what its ends are tied to (see
- * cords.js).
+ * A limp line isn't solid at all. It hangs as a rope from what its ends are tied to, or is a
+ * trampoline if it was drawn straight between two ties (see cords.js).
  */
 export const BRUSHES = {
-  rope: { name: 'Rope: hangs from whatever it is tied to, such as glue', width: 0.07, cost: 0.25, limp: true },
-  fine: { name: 'Fine pen: half the ink, but it bends and can snap', width: 0.1, cost: 0.5, stiffness: 6500, strength: 7000 },
+  fineTip: { name: 'Fine tip: a floppy line to tie to things, such as glue. Drawn straight between two of them it is a trampoline, and otherwise a rope', width: 0.09, cost: 0.25, limp: true },
   pen: { name: 'Pen: draw over a line to make it stronger', width: 0.18, cost: 1, stiffness: 38000, strength: 22500 },
   marker: { name: 'Marker: as strong as three pen lines, for half the ink', width: 0.32, cost: 1.5, stiffness: 213000, strength: 71500 },
 };
@@ -28,8 +27,6 @@ export const BRUSHES = {
  * An ink with fillOnly can't draw lines. It is poured into closed shapes drawn with another ink.
  * lift is how many kg each filled square metre holds up. One unit of helium holds up 43 kg, and
  * the player weighs 60, so a level's helium decides how much can ever fly there.
- *
- * An ink with a width of its own is drawn the same with every brush.
  *
  * An ink with `tool: true` draws no lines and fills no shapes. It is brushed onto the page by a
  * tool of its own (see `tools` in drawing.js), as wide as `width`. If a stroke costs a
@@ -59,16 +56,6 @@ export const INKS = {
     friction: 0.8,
     restitution: 0.1,
     cost: 1,
-    fillCost: 2,
-  },
-  elastic: {
-    name: 'Elastic: stretch it between two places, such as two dabs of glue, and jump on it',
-    limp: true,
-    width: 0.1,
-    line: 0x141416,
-    core: 0x9b6bff,
-    density: 30,
-    cost: 0.5,
     fillCost: 2,
   },
   // One unit is 1.4 square metres of water, which weighs 55 kg.
@@ -114,14 +101,12 @@ export const PENCIL = {
   core: 0xd3d5da,
 };
 
-const ROPE_CORE = 0xd09a55;
+/** A limp line is told from a pen line by its colour, and a tight one from a slack one. */
+export const CORD_CORES = { slack: 0xd09a55, tight: 0x9b6bff };
 
 /** An ink as it comes out of a brush. Every drawn line carries one of these. */
 export function dip(inkId, brushId = 'pen') {
   const ink = INKS[inkId];
   const { width, cost, limp = false, stiffness, strength } = BRUSHES[brushId];
-  const line = ink.width ? { width: ink.width, cost: ink.cost, limp: Boolean(ink.limp) } : { width, cost: ink.cost * cost, limp };
-  // A rope is told from a pen line by its colour.
-  const core = line.limp && !ink.limp ? ROPE_CORE : ink.core;
-  return { ...ink, id: inkId, brush: brushId, ...line, core, stiffness, strength };
+  return { ...ink, id: inkId, brush: brushId, width, cost: ink.cost * cost, limp, core: limp ? CORD_CORES.slack : ink.core, stiffness, strength };
 }

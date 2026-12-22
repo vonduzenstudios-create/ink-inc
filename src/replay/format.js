@@ -37,7 +37,7 @@
  *              frame `at` until it becomes part of a body
  *   pours      [{ at, body, part, blots, ink, brush, spent }]  each time a shape was filled. body is -1
  *              if the shape was gone by then
- *   cords      [{ from, to, ink, brush, width, x, y }]  ropes and elastic, seen on frames from <= f < to.
+ *   cords      [{ from, to, ink, brush, width, tight, x, y }]  ropes, and trampolines (tight), seen on frames from <= f < to.
  *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
  *   paints     [{ at, until, ink, width, points, spent }]  each stroke that was brushed onto the page with
@@ -201,7 +201,7 @@ function readRun(run) {
       const from = frame(cord.from);
       const to = whole(cord.to, from + 1, frames);
       const read = (saved) => list(saved, CORD_POINTS, CORD_POINTS).map((t) => track(t, Math.ceil((to - from) / CORD_STEP)));
-      return { from, to, ...ink(cord), width: whole(cord.width, 1, 200), x: read(cord.x), y: read(cord.y) };
+      return { from, to, ...ink(cord), width: whole(cord.width, 1, 200), tight: cord.tight === true, x: read(cord.x), y: read(cord.y) };
     }),
     water: inOrder(list(run.water ?? [], 2000).map((drops) => {
       check(typeof drops.all === 'boolean', 'water');

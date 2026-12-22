@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { StrokeArt } from '../ink/art.js';
 import { dist, pathLength, resample } from '../ink/geometry.js';
-import { BRUSHES, dip, INKS } from '../ink/inks.js';
+import { BRUSHES, CORD_CORES, dip, INKS } from '../ink/inks.js';
 import { feltShape, shownPose } from '../weather/things.js';
 import { ANGLE, BEND_POINTS, CORD_POINTS, CORD_STEP } from './format.js';
 
@@ -150,13 +150,14 @@ function fillTo(part, progressOf) {
   part.art.showFill({ ink, blots: empty.map((none, i) => blots[i] ?? none) });
 }
 
-/** A rope or elastic in a replay. */
+/** A rope or trampoline in a replay. */
 export class InkCord {
   #shown = '';
 
   constructor(saved) {
     this.saved = saved;
     this.art = new StrokeArt(inkOf(saved));
+    this.art.tint(CORD_CORES[saved.tight ? 'tight' : 'slack']);
   }
 
   show(frame) {
@@ -169,9 +170,8 @@ export class InkCord {
     if (key === this.#shown) return;
     this.#shown = key;
     const pieces = (CORD_POINTS - 1) * 5;
-    // Elastic is straight between its bends. Rope curves.
-    const straight = this.saved.ink === 'elastic';
-    this.points = straight ? toPoints(values) : Array.from({ length: pieces + 1 }, (_, k) => ({
+    // A tight line is straight between its bends. A rope curves.
+    this.points = this.saved.tight ? toPoints(values) : Array.from({ length: pieces + 1 }, (_, k) => ({
       x: along(values, 0, k / pieces, CORD_POINTS) / 100,
       y: along(values, 1, k / pieces, CORD_POINTS) / 100,
     }));

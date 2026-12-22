@@ -193,6 +193,11 @@ export class StrokeArt {
     return t < 1;
   }
 
+  /** Give the core another colour. */
+  tint(color) {
+    for (const kept of [this.wetColor, this.dryColor, this.coreMaterial.uniforms.color.value]) kept.set(color);
+  }
+
   /** Redden the core of a line as it gets close to snapping. */
   showStrain(strain) {
     const t = Math.min(1, Math.max(0, strain * 1.4 - 0.4));
