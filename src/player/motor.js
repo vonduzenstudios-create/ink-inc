@@ -362,6 +362,8 @@ export class Motor {
       if (!input.x) rate = MOVE.airBrake;
       else if (vel.x * input.x < 0) rate = MOVE.airTurn;
       else if (Math.abs(vel.x) > MOVE.runSpeed) rate = MOVE.airBrake; // keep extra speed for a while
+      // In the air they can't push anything loose harder than with their feet on the ground.
+      if (input.x && this.senses.wall(pos, input.x)?.body?.isDynamic()) rate = Math.min(rate, MOVE.pushAccel);
       vel.x = approach(vel.x, target, rate * dt);
       if (input.x) this.facing = input.x;
     }
@@ -589,12 +591,45 @@ export class Motor {
     const point = toWorld(body, local);
     this.ledge.point = point;
     const goal = { x: point.x - side * (BODY.halfWidth + 0.01), y: point.y - MOVE.hangReach };
-    vel.x = clamp((goal.x - pos.x) / dt, -8, 8);
-    vel.y = clamp((goal.y - pos.y) / dt, -8, 8);
-    if (body?.isDynamic()) {
-      body.applyImpulseAtPoint({ x: 0, y: -this.weightSpeed(dt) * BODY.mass }, point, true);
-    }
+    this.pullTowards(goal, 8, dt, pos, vel);
     return Math.hypot(goal.x - pos.x, goal.y - pos.y);
+  }
+
+  /**
+   * Move towards `goal` by holding the ledge. Something loose only gets the player's weight from
+   * that, where the player is, which is a little outside its edge. Moving into it would push it as
+   * hard as it takes to get there, however heavy it is, so the player slides along it instead.
+   */
+  pullTowards(goal, fastest, dt, pos, vel) {
+    const { body } = this.ledge;
+    const to = {
+      x: clamp((goal.x - pos.x) / dt, -fastest, fastest),
+      y: clamp((goal.y - pos.y) / dt, -fastest, fastest),
+    };
+    if (body?.isDynamic()) {
+      const weight = -this.weightSpeed(dt) * BODY.mass;
+      body.applyImpulseAtPoint({ x: 0, y: weight }, { x: pos.x, y: this.ledge.point.y }, true);
+      this.slideAlong(body, dt, pos, to);
+    }
+    Object.assign(vel, to);
+  }
+
+  /** Take away the part of a velocity that would press the player into a body. */
+  slideAlong(body, dt, pos, vel) {
+    for (let tries = 0; tries < 3; tries++) {
+      const speed = Math.hypot(vel.x, vel.y);
+      if (speed < 1e-3) return;
+      const way = { x: vel.x / speed, y: vel.y / speed };
+      const hit = this.senses.cast(this.senses.full, pos, way, speed * dt, (c) => c.parent()?.handle === body.handle);
+      if (!hit) return;
+      const { normal, point, distance } = hit;
+      const under = velocityAt(body, point);
+      const into = (under.x - vel.x) * normal.x + (under.y - vel.y) * normal.y;
+      const room = (-distance * (way.x * normal.x + way.y * normal.y)) / dt;
+      if (into <= room + 1e-3) return;
+      vel.x += normal.x * (into - room);
+      vel.y += normal.y * (into - room);
+    }
   }
 
   updateHang(dt, input, pos, vel) {
@@ -657,11 +692,7 @@ export class Motor {
       x: point.x + this.climbFrom.x + (to.x - this.climbFrom.x) * shift - to.out * lean,
       y: point.y + this.climbFrom.y + (to.y - this.climbFrom.y) * rise,
     };
-    vel.x = clamp((goal.x - pos.x) / dt, -10, 10);
-    vel.y = clamp((goal.y - pos.y) / dt, -10, 10);
-    if (body?.isDynamic()) {
-      body.applyImpulseAtPoint({ x: 0, y: -this.weightSpeed(dt) * BODY.mass }, point, true);
-    }
+    this.pullTowards(goal, 10, dt, pos, vel);
     if (Math.hypot(goal.x - pos.x, goal.y - pos.y) > 0.6) {
       this.letGo();
     } else if (t >= 1) {

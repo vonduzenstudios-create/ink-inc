@@ -135,14 +135,23 @@ export class Senses {
 
   /** The top edge of a wall within reach of the hands. */
   ledge(pos, side) {
-    const x = pos.x + side * (BODY.halfWidth + 0.13);
+    const near = this.ledgeAt(pos, side, 0.13);
+    if (near) return near;
+    // Below its top a wall may bulge or lean out, as hand-drawn ones do, and keep the body away.
+    if (!this.cast(this.full, pos, { x: side, y: 0 }, 0.13)) return null;
+    return this.ledgeAt(pos, side, 0.26) ?? this.ledgeAt(pos, side, 0.39);
+  }
+
+  /** The same, for an edge up to `reach` from the player's side. */
+  ledgeAt(pos, side, reach) {
+    const x = pos.x + side * (BODY.halfWidth + reach);
     const top = pos.y + MOVE.hangReach + MOVE.grabRangeUp;
     const hit = this.ray({ x, y: top }, { x: 0, y: -1 }, MOVE.grabRangeUp + MOVE.grabRangeDown);
     // Distance 0 means the ray began inside something: the wall goes on up.
     if (!hit || hit.distance < 0.001 || hit.normal.y < 0.75) return null;
     // Find the wall's face just below its top edge.
     const face = this.ray(
-      { x: pos.x, y: hit.point.y - 0.05 }, { x: side, y: 0 }, BODY.halfWidth + 0.13,
+      { x: pos.x, y: hit.point.y - 0.05 }, { x: side, y: 0 }, BODY.halfWidth + reach,
     );
     if (!face) return null;
     // The hands go up and then over. Inside a loop its rim is in the way, so the player can't
