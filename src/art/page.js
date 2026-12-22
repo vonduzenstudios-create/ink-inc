@@ -8,6 +8,8 @@ export const page = {
   time: { value: 0 },
   /** 0 is full colour, 1 is pencil gray. */
   drain: { value: 0 },
+  /** Which way things fall. It turns when the page is tipped (see core/tilt.js). */
+  down: { value: new THREE.Vector2(0, -1) },
   /** Left edge of the page, and the top, in world metres. */
   corner: { value: new THREE.Vector2(-1e4, 0) },
   /** Stains on this page: x, y, radius. */

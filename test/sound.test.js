@@ -4,7 +4,7 @@ import { DEATHS } from '../src/deaths/index.js';
 import { INKS, BRUSHES } from '../src/ink/inks.js';
 import { Crowd } from '../src/sound/crowd.js';
 import { paceOf } from '../src/sound/engine.js';
-import { knockSound, rubbing, savedKnocks } from '../src/sound/knocks.js';
+import { gravityAt, knockSound, rubbing, savedKnocks, savedMotion } from '../src/sound/knocks.js';
 import { BAR, notesOf, ROUND_BARS } from '../src/sound/music.js';
 import { samplesOf } from '../src/sound/samples.js';
 import { Settings } from '../src/sound/settings.js';
@@ -78,6 +78,17 @@ test('a replay tells when something hit the ground, and how fast', () => {
   assert.equal(knocks.length, 1);
   assert.ok(Math.abs(knocks[0].frame - 138) <= 3, `at frame ${knocks[0].frame}`);
   assert.ok(Math.abs(knocks[0].speed - 12.6) < 2, `at ${knocks[0].speed} m/s`);
+});
+
+test('on a tipped page, sliding along with gravity is no knock', () => {
+  // A second of free fall on a page that is tipped by 30 degrees.
+  const { x: gx, y: gy } = gravityAt(Math.PI / 6);
+  const track = (g) => Array.from({ length: 60 }, (_, i) => Math.round(50 * g * (i / 60) ** 2));
+  const fall = { x: track(gx), y: track(gy), angle: track(0) };
+  assert.ok(gx > 0 && gy < 0);
+  assert.equal(savedKnocks({ mass: 80, size: 0.5 }, fall, 0, () => Math.PI / 6).length, 0);
+  assert.equal(savedMotion({}, fall, 30, Math.PI / 6).isHeld, false);
+  assert.equal(savedMotion({}, { x: track(0), y: track(0), angle: track(0) }, 30, Math.PI / 6).isHeld, true);
 });
 
 test('a wheel rolls, a box scrapes, and what falls or rides on wheels does neither', () => {

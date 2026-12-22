@@ -2,7 +2,7 @@ import { FRAME_RATE } from './format.js';
 
 const PEN_SPEED = 13; // metres per second
 const LINE_TIME = [0.35, 1.6]; // seconds, at least and at most
-const POUR_TIME = 0.8;
+export const POUR_TIME = 0.8;
 
 /**
  * When everything is shown. The game nearly stands still while the player draws, so on the
@@ -47,7 +47,8 @@ export class Timeline {
   }
 }
 
-function lineTime(points) {
+/** Seconds that the pen takes for a line. */
+export function lineTime(points) {
   let length = 0;
   for (let i = 2; i < points.length; i += 2) length += Math.hypot(points[i] - points[i - 2], points[i + 1] - points[i - 1]) / 100;
   return Math.min(LINE_TIME[1], Math.max(LINE_TIME[0], length / PEN_SPEED));

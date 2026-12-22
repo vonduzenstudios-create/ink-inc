@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { ACCENT as ACCENT_HEX, INK as INK_HEX } from '../art/palette.js';
+import { INK as INK_HEX } from '../art/palette.js';
+import { accentLine } from '../looks/colors.js';
+import { Outfit } from '../looks/outfit.js';
+import { worn } from '../looks/worn.js';
 import { BONES, smooth } from './poses.js';
 import { InkStrokes } from './inkStrokes.js';
 
 const INK = new THREE.Color(INK_HEX);
-const ACCENT = new THREE.Color(ACCENT_HEX);
 const PAPER = new THREE.Color(0xfffdf6);
 const BLUE_FACE = new THREE.Color(0x8fb4ea);
 const BLUE_LINE = new THREE.Color(0x3f6fd0);
@@ -56,9 +58,14 @@ const noise = (n) => {
 
 /** The stick figure, drawn from a pose. */
 export class Figure {
-  constructor() {
-    this.strokes = new InkStrokes();
+  black = INK;
+
+  /** @param getLook what they wear, see src/looks. Without it, that is what whoever is on the page wears */
+  constructor(getLook = worn) {
+    this.strokes = new InkStrokes({ capacity: 12000 });
     this.mesh = this.strokes.mesh;
+    this.getLook = getLook;
+    this.outfit = new Outfit();
   }
 
   /**
@@ -66,15 +73,18 @@ export class Figure {
    * `ink(p)` is the share of its width that a line still has at a point, and `face` how much of
    * the head is filled in. `breath` is how much they
    * have left, from 1 to 0: their cheeks puff out as they hold it, and they turn blue.
+   * `room` is how high the space is that they are in, which presses a hat down.
    */
-  draw(pose, turn, time, { warp = null, ink = null, face = ink ? 0 : 1, breath = 1 } = {}) {
+  draw(pose, turn, time, { warp = null, ink = null, face = ink ? 0 : 1, breath = 1, room = Infinity } = {}) {
     const { strokes } = this;
     this.warp = warp ?? ((p) => p);
     this.ink = ink;
     this.face = face;
     this.cheeks = smooth((1 - breath) / 0.12) * smooth(breath / 0.12);
     const blue = smooth((0.8 - breath) / 0.7);
-    this.accent = ACCENT.clone().lerp(BLUE_LINE, blue);
+    const look = this.getLook();
+    const accent = accentLine(look.ink, BLUE_LINE, blue);
+    this.accent = () => accent(this.seed, time);
     this.paper = PAPER.clone().lerp(BLUE_FACE, blue);
     this.frame = Math.floor(time * BOIL_RATE);
     this.seed = 0;
@@ -97,12 +107,16 @@ export class Figure {
       y: neck.y + Math.cos(headLean) * (BONES.head + 0.02),
     };
 
+    const body = { shoulders, head, lean: pose.lean + pose.bend * 0.5, headLean };
+    this.outfit.begin(this, look, { body, at: this.mesh.position, turn: this.turn, time, room });
+    this.outfit.behind();
     this.arm(shoulders, pose.farHandX, pose.farHandY);
     this.leg(hip, pose.farFootX, pose.farFootY, pose.farFootA);
     this.leg(hip, pose.nearFootX, pose.nearFootY, pose.nearFootA);
     this.stroke(limb(hip, middle, neck), 1, 1);
     this.head(head);
     this.headAt = { x: head.x * this.turn, y: head.y };
+    this.outfit.front();
     this.arm(shoulders, pose.nearHandX, pose.nearHandY);
     strokes.end();
   }
@@ -134,7 +148,7 @@ export class Figure {
       this.strokes.fan(this.warp(middle), points.map((p) => this.warp(lerpPoint(middle, p, this.face))), this.paper);
     }
     this.line(points, () => BOLD * 0.95, INK, true);
-    this.line(points, () => INNER, this.accent, true);
+    this.line(points, () => INNER, this.accent(), true);
   }
 
   /** A dark line with the coloured one inside. Sizes scale the width at each end. */
@@ -144,7 +158,12 @@ export class Figure {
     const thick = (t) =>
       (startSize + (endSize - startSize) * t) * (1 + 0.07 * Math.sin(t * 5 + noise(seed) * 6));
     this.line(flipped, (t) => BOLD * thick(t), INK);
-    this.line(flipped, (t) => INNER * thick(t), this.accent);
+    this.line(flipped, (t) => INNER * thick(t), this.accent());
+  }
+
+  /** Something they wear, filled in. It goes from their picture when their face does. */
+  fill(middle, points, color) {
+    if (this.face) this.strokes.fan(this.warp(middle), points.map((p) => this.warp(lerpPoint(middle, p, this.face))), color);
   }
 
   line(points, width, color, closed = false) {

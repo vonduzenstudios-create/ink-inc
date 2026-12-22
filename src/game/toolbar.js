@@ -3,14 +3,14 @@ import { clock } from '../scores/text.js';
 import { gradeFor } from './grade.js';
 
 /**
- * The bar at the top of the page: the tools, the level's name and hint, a tab for each page and the
- * clock. It takes up room of its own, so it never covers the game (see View.stage).
+ * The bar at the top of the page: the tools, the level's name and hint, a button for the table of
+ * contents and the clock. It takes up room of its own, so it never covers the game (see View.stage).
  */
 export class Toolbar {
   #hint = '';
   #message = '';
 
-  constructor({ levels, progress, onPick, onUndo, onRestart, onBoard = null }) {
+  constructor({ levels, progress, onContents, onUndo, onRestart, onCatalog = null, onBoard = null }) {
     this.levels = levels;
     this.progress = progress;
     this.root = document.createElement('header');
@@ -25,16 +25,24 @@ export class Toolbar {
     this.title.innerHTML = '<h1></h1><p></p>';
     this.pages = document.createElement('nav');
     this.pages.className = 'pages';
-    this.pages.setAttribute('aria-label', 'Levels');
+    this.pages.setAttribute('aria-label', 'This page');
 
-    this.tabs = levels.map((level, i) => this.#button(level.name, () => onPick(i)));
+    this.contents = this.#button('Contents: pick another level', onContents);
+    this.contents.className = 'contents-button';
+    this.contents.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.5M9 6h11M4 12h.5M9 12h11M4 18h.5M9 18h11"/></svg><b></b>';
     const restart = this.#button('Start this page over (R)', onRestart);
     restart.className = 'restart';
     restart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M4.5 4v4.5H9"/></svg>';
     this.undo = this.#button('Undo your last pencil sketch, while the pencil is in hand (Ctrl+Z)', onUndo);
     this.undo.className = 'undo';
     this.undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10H8.5"/></svg>';
-    this.pages.append(...this.tabs, this.undo, restart);
+    this.pages.append(this.contents, this.undo, restart);
+    if (onCatalog) {
+      const catalog = this.#button('Catalog: spend your good boy points', onCatalog);
+      catalog.className = 'catalog-tab';
+      catalog.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 4.8 7 4.3 3.5 4.5v13.5c3.5-.2 6.5.3 8.5 2 2-1.7 5-2.2 8.5-2V4.5C17 4.3 14 4.8 12 6.5zM12 6.5V20"/></svg>';
+      this.pages.append(catalog);
+    }
     if (onBoard) {
       const board = this.#button('Top 100 for this page', onBoard);
       board.className = 'board';
@@ -89,11 +97,7 @@ export class Toolbar {
     this.title.querySelector('h1').textContent = `${index + 1}. ${level.name}`;
     this.#hint = level.hint;
     this.#write();
-    this.tabs.forEach((tab, i) => {
-      const best = this.progress.best(this.levels[i].id);
-      tab.innerHTML = `${i + 1}${best === null ? '' : `<b>${gradeFor(best).grade}</b>`}`;
-      if (i === index) tab.setAttribute('aria-current', 'page');
-      else tab.removeAttribute('aria-current');
-    });
+    const best = this.progress.best(level.id);
+    this.contents.querySelector('b').textContent = best === null ? '' : gradeFor(best).grade;
   }
 }

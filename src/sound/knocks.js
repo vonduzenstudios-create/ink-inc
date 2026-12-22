@@ -46,15 +46,23 @@ export function rubbing(movers) {
   return out;
 }
 
+/** True if something carries it: it doesn't speed up the way it would fall. */
+const isHeld = (dvx, dvy, { x, y }, seconds) => (dvx * x + dvy * y) / (x * x + y * y) < seconds * 0.5;
+
+/** Gravity on a page that is tipped by some radians, as in core/physics.js. */
+export const gravityAt = (angle) => ({ x: GRAVITY * Math.sin(angle), y: -GRAVITY * Math.cos(angle) });
+
 /** Watches the bodies of the physics world while it runs. */
 export class LiveKnocks {
   #known = new Map();
 
   /**
    * Call it after each step with everything that moves: things that also have a `body`.
+   * `gravity` is { x, y }, because it turns when the page is tipped.
    * Calls onKnock({ thing, x, y, speed }), and returns how everything moves, for `rubbing`.
    */
-  watch(things, dt, isAfloat, onKnock) {
+  watch(things, dt, gravity, isAfloat, onKnock) {
+    const fall = Math.hypot(gravity.x, gravity.y) * dt;
     const known = this.#known;
     this.#known = new Map();
     const moving = [];
@@ -68,16 +76,16 @@ export class LiveKnocks {
       const before = known.get(key);
       if (!before) continue;
       now.last = before.last * Math.exp(-dt / SETTLES);
-      const speed = Math.hypot(vx - before.vx, vy - before.vy + GRAVITY * dt) + Math.abs(now.spin - before.spin) * size * 0.4;
+      const speed = Math.hypot(vx - before.vx - gravity.x * dt, vy - before.vy - gravity.y * dt) + Math.abs(now.spin - before.spin) * size * 0.4;
       const afloat = isAfloat(body);
       const { x, y } = body.translation();
-      if (speed > Math.max(LEAST + GRAVITY * dt, now.last) && !(afloat && speed < 3)) {
+      if (speed > Math.max(LEAST + fall, now.last) && !(afloat && speed < 3)) {
         now.last = speed * 1.3;
-        onKnock({ thing, x, y, speed: speed - GRAVITY * dt });
+        onKnock({ thing, x, y, speed: speed - fall });
       }
       if (body.isSleeping()) continue;
       thing.x = x;
-      moving.push({ thing, vx, vy, spin: now.spin, isHeld: !afloat && vy - before.vy > -GRAVITY * dt * 0.5 });
+      moving.push({ thing, vx, vy, spin: now.spin, isHeld: !afloat && isHeld(vx - before.vx, vy - before.vy, gravity, dt) });
     }
     return moving;
   }
@@ -95,15 +103,19 @@ function motionAt({ x, y, angle }, i, span = SPAN) {
   return { before: read(a, i), after: read(i, b) };
 }
 
-/** Every knock in a saved track that starts at frame `from`: [{ frame, thing, x, y, speed }]. */
-export function savedKnocks(thing, track, from = 0) {
+/**
+ * Every knock in a saved track that starts at frame `from`: [{ frame, thing, x, y, speed }].
+ * tiltAt gives how far the page was tipped in each frame, in radians.
+ */
+export function savedKnocks(thing, track, from = 0, tiltAt = () => 0) {
   const found = [];
-  const fall = (GRAVITY * SPAN) / FRAME_RATE;
+  const seconds = SPAN / FRAME_RATE;
   const count = track.x.length;
   const speeds = new Float32Array(count);
   for (let i = SPAN; i < count - SPAN; i++) {
     const { before, after } = motionAt(track, i);
-    speeds[i] = Math.hypot(after.vx - before.vx, after.vy - before.vy + fall) - fall + Math.abs(after.spin - before.spin) * thing.size * 0.4;
+    const { x, y } = gravityAt(tiltAt(from + i));
+    speeds[i] = Math.hypot(after.vx - before.vx - x * seconds, after.vy - before.vy - y * seconds) - GRAVITY * seconds + Math.abs(after.spin - before.spin) * thing.size * 0.4;
   }
   for (let i = SPAN; i < count - SPAN; i++) {
     if (speeds[i] < SAVED_LEAST) continue;
@@ -116,9 +128,9 @@ export function savedKnocks(thing, track, from = 0) {
 }
 
 /** How a saved thing moves at a frame, for `rubbing`, or null at the ends of its track. */
-export function savedMotion(thing, track, i) {
+export function savedMotion(thing, track, i, tilt = 0) {
   if (i < SPAN || i >= track.x.length - SPAN) return null;
   const { before, after } = motionAt(track, i);
   thing.x = track.x[i] / 100;
-  return { thing, vx: (before.vx + after.vx) / 2, vy: (before.vy + after.vy) / 2, spin: (before.spin + after.spin) / 2, isHeld: after.vy - before.vy > (-GRAVITY * SPAN * 0.5) / FRAME_RATE };
+  return { thing, vx: (before.vx + after.vx) / 2, vy: (before.vy + after.vy) / 2, spin: (before.spin + after.spin) / 2, isHeld: isHeld(after.vx - before.vx, after.vy - before.vy, gravityAt(tilt), SPAN / FRAME_RATE) };
 }

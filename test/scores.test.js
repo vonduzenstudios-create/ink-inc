@@ -6,8 +6,8 @@ import { checkRun } from '../server/check.js';
 import { checkName } from '../server/names.js';
 import worker from '../server/worker.js';
 import { levels } from '../src/levels/index.js';
-import { encode } from '../src/replay/format.js';
-import { toText } from '../src/scores/bytes.js';
+import { decode, encode } from '../src/replay/format.js';
+import { toBytes, toText } from '../src/scores/bytes.js';
 import { boardOf, scoreOf, scoreSql, shareLeft } from '../src/scores/rules.js';
 import { clock, percent } from '../src/scores/text.js';
 
@@ -184,11 +184,11 @@ test('the board shows 100 runs, and the lowest of very many are dropped', async 
   for (let i = 0; i < 305; i++) {
     add.push(env.DB.prepare('INSERT INTO players (id, key_hash, name) VALUES (?1, ?2, ?3)').bind(i + 1, `h${i}`, `P${i}`));
     add.push(
-      env.DB.prepare('INSERT INTO runs VALUES (?1, ?2, ?3, ?4, 9, 1, ?1, ?1)').bind(`r${i}`, board, i + 1, 5000 + i * 14),
+      env.DB.prepare('INSERT INTO runs VALUES (?1, ?2, ?3, ?4, 9, 1, ?1, ?1)').bind(`r${i}`, board, i + 1, 5000 + i * 40),
     );
   }
   await env.DB.batch(add);
-  const { you } = await post('Ann', makeRun(6400, { frames: 540 }));
+  const { you } = await post('Ann', makeRun(9000, { frames: 540 }));
   assert.equal(you.rank, 102);
   const { runs, you: ann } = await read('Ann');
   assert.equal(runs.length, 100);
@@ -237,7 +237,7 @@ test('runs from before time counted stay on the board, and a better score replac
   await post('Ann', makeRun(9000));
   await env.DB.prepare('UPDATE runs SET used = ?1, seconds = ?2').bind(2000, 40).run();
   assert.equal((await read('Ann')).you.used, 2000);
-  assert.equal((await post('Ann', makeRun(13000))).improved, false);
+  assert.equal((await post('Ann', makeRun(17000))).improved, false);
   assert.equal((await post('Ann', makeRun(3000))).improved, true);
 });
 
@@ -260,4 +260,13 @@ test('glue counts as ink, and only in a level that has some', () => {
   assert.throws(() => checkRun(run, level), /paint/);
   assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], ink: 'black' }] }, on), /paint/);
   assert.throws(() => checkRun({ ...run, paints: [{ ...run.paints[0], spent: 1000 }, more] }, on), /patch|share/);
+});
+
+test('what a player wore stays with their run, and is worth nothing', async () => {
+  const run = makeRun();
+  const dressed = { ...run, look: { hat: 'crown', shoes: 'from a later version' } };
+  assert.deepEqual(checkRun(dressed, level), checkRun(run, level));
+  const { you } = await post('Ada', dressed);
+  const saved = await ask(`/runs/${you.id}`);
+  assert.deepEqual((await decode(toBytes(saved.replay))).look, dressed.look);
 });

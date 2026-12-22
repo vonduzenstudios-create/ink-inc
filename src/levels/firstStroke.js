@@ -4,16 +4,17 @@ const FLOOR = -5.5;
 
 /**
  * Level 1. The chasm is too wide to jump, but a pillar stands partway across. The first
- * gap is an easy jump. The second is wider than the longest wall jump, so it takes a plank.
- * One line over everything also holds, and costs about twice the ink.
+ * gap is an easy jump, and one line holds over it. The second is wider than the longest wall jump, so
+ * it takes a plank, and teaches that long ones need more than one line: a single one sags and gives
+ * way, and drawn twice it holds. There is ink for a failed try and the doubled plank after it.
  */
 export const firstStroke = {
   id: 'first-stroke',
   name: 'First Stroke',
-  hint: 'Hold the mouse button to draw. Lines are solid and fall when you let go. Draw over a line to make it stronger. Use little ink and be quick for a better grade.',
+  hint: 'Hold the mouse button to draw. Lines are solid and fall when you let go. Long lines sag, so draw over them to make them stronger. Use little ink and be quick for a better grade.',
   spawn: { x: 2, y: 0.85 },
   exit: { x: 30, y: 0 },
-  ink: { black: 20 },
+  ink: { black: 30 },
   brushes: ['pen'],
   time: 45,
   bounds: { left: -2, right: 35, bottom: -6.5, top: 11 },

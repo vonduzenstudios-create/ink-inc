@@ -165,12 +165,12 @@ test('a ball bounces on elastic, and a car is pulled by it', () => {
 test('a light drawing hangs from a rope with the player on it', () => {
   const sim = setup({ spawn: { x: 1, y: 3.5 } });
   // A bridge over nothing, held up by a rope at each end.
-  const bridge = sim.draw([{ x: -2, y: 5 }, { x: 4, y: 5 }]);
-  sim.tie(CORD, [{ x: -2, y: 9 }, { x: -2, y: 5 }], [true, false]);
-  sim.tie(CORD, [{ x: 4, y: 9 }, { x: 4, y: 5 }], [true, false]);
+  const bridge = sim.draw([{ x: -1.5, y: 5 }, { x: 3.5, y: 5 }]);
+  sim.tie(CORD, [{ x: -1.5, y: 9 }, { x: -1.5, y: 5 }], [true, false]);
+  sim.tie(CORD, [{ x: 3.5, y: 9 }, { x: 3.5, y: 5 }], [true, false]);
   const hanging = sim.tie(CORD, [{ x: 1, y: 5 }, { x: 1, y: 2 }], [false, false]);
   assert.ok(hanging.ties[0].stroke === bridge && !hanging.ties[1]);
-  sim.run(4);
+  sim.run(10);
   assert.equal(sim.motor.state, 'rope');
   assert.ok(Math.abs(bridge.body.translation().y - 5) < 0.6, `bridge at ${bridge.body.translation().y}`);
   assert.ok(Math.abs(bridge.body.angvel()) < 0.5);
@@ -300,7 +300,7 @@ test('a stuck line bends under the player but keeps its place in the glue', () =
   sim.run(2);
   assert.equal(sim.motor.state, 'ground');
   const points = bend.pointsOf(part).map((p) => ({ x: p.x + body.translation().x, y: p.y + body.translation().y }));
-  assert.ok(Math.abs(points[4].y - 4) < 0.05, `glued at ${points[4].y}`);
+  assert.ok(Math.abs(points[4].y - 4) < 0.1, `glued at ${points[4].y}`);
   assert.ok(points.at(-1).y < 3.97 && points.at(-1).y > 3.2, `tip at ${points.at(-1).y}`);
 });
 

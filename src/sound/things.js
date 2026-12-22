@@ -52,10 +52,9 @@ export function savedThing(body, pours = []) {
   return { key: body, material: drawnMaterial(parts), mass, size: far, frame: body.hubs.length > 0 };
 }
 
-const WEIGHT = { crate: 30, stone: 90, plank: 14 }; // kilograms per square metre, as in src/core
-
-/** The same for something that belongs to the level. */
+/** The same for something that belongs to the level. A replay has its body too, which never moves. */
 export function savedMover(mover) {
-  const { material = 'stone', outline } = mover;
-  return { key: mover, material, mass: areaOf(outline) * (WEIGHT[material] ?? 42), size: reachOf(outline), frame: false };
+  const { body, material = 'stone', outline } = mover;
+  body.recomputeMassPropertiesFromColliders(); // the physics would do that in its first step
+  return { key: mover, material, mass: body.mass(), size: reachOf(outline), frame: false };
 }

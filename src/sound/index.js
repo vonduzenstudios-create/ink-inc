@@ -127,8 +127,8 @@ export class Sound {
   /** Call after each physics step. */
   fixedUpdate(dt) {
     if (!this.#engine) return;
-    const { weather } = this.#game;
-    const moving = this.#knocks.watch(liveThings(this.#game, this.#sizes), dt, (body) => weather?.isAfloat(body) ?? false, (knock) => this.#onKnock(knock));
+    const { weather, physics } = this.#game;
+    const moving = this.#knocks.watch(liveThings(this.#game, this.#sizes), dt, physics.world.gravity, (body) => weather?.isAfloat(body) ?? false, (knock) => this.#onKnock(knock));
     this.#rubbing = rubbing(moving);
   }
 
@@ -277,7 +277,7 @@ export class Sound {
     const { run, level, frame } = playback;
     if (this.#saved?.playback !== playback) {
       const tracks = run.bodies.map((body, i) => ({ thing: savedThing(body, run.pours.filter((pour) => pour.body === i)), track: body, from: body.from }));
-      const knocks = tracks.flatMap(({ thing, track, from }) => savedKnocks(thing, track, from));
+      const knocks = tracks.flatMap(({ thing, track, from }) => savedKnocks(thing, track, from, playback.tiltAt));
       this.#saved = { playback, tracks, knocks, movers: new Map(), frame: -1 };
     }
     const saved = this.#saved;
@@ -286,7 +286,7 @@ export class Sound {
       if (saved.movers.has(mover) || mover.gone || !run.movers[i]) return;
       const thing = savedMover(mover);
       saved.movers.set(mover, { thing, track: run.movers[i], from: 0 });
-      saved.knocks.push(...savedKnocks(thing, run.movers[i]));
+      saved.knocks.push(...savedKnocks(thing, run.movers[i], 0, playback.tiltAt));
     });
     const went = frame - saved.frame;
     if (went > 0 && went < SKIPPED) {
@@ -296,7 +296,7 @@ export class Sound {
     saved.frame = frame;
     const i = Math.floor(frame);
     const all = [...saved.tracks, ...saved.movers.values()].filter(({ thing }) => !thing.key.gone);
-    this.#rubbing = rubbing(all.flatMap(({ thing, track, from }) => savedMotion(thing, track, i - from) ?? []));
+    this.#rubbing = rubbing(all.flatMap(({ thing, track, from }) => savedMotion(thing, track, i - from, playback.tilt) ?? []));
   }
 }
 
