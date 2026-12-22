@@ -184,6 +184,17 @@ export class Drawing {
     return Boolean(this.#using || this.#line || this.#pouring || this.#pressed || this.#inking);
   }
 
+  /**
+   * What the player does on the page right now, as { tool, at }, or null. `at` is a place in the
+   * world. Sketches that turn into ink have a `speed` in metres per second instead.
+   */
+  get atWork() {
+    if (this.#inking) return { tool: this.#ink.brush, at: null, speed: INKING_SPEED };
+    if (this.#line) return { tool: this.#selected, at: this.#line.points.at(-1) };
+    if (this.#using || this.#pouring) return { tool: this.#selected, at: this.#view.screenToWorld(this.#cursor.x, this.#cursor.y) };
+    return null;
+  }
+
   /** Put a tool on the 'left' or 'right' mouse button. */
   select(id, button = 'left') {
     if (this.drawing || !this.#ids.includes(id)) return;
@@ -319,6 +330,7 @@ export class Drawing {
         const points = worldPoints(stroke, part);
         for (let i = 0; i < points.length; i += 3) this.bits.spray(points[i], part.ink.line, 1, 1.5);
       }
+      emit('dissolve', stroke.body.translation());
       this.#remove(stroke);
       if (stroke === this.#pouring?.stroke) this.#finish();
     }

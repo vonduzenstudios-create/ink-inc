@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { DOOR, INK } from '../art/palette.js';
+import { emit } from './events.js';
 
 const WIDTH = 1.3;
 const HEIGHT = 2.3;
@@ -14,6 +15,7 @@ export class ExitDoor {
   #leaf = new THREE.Group();
   #open = 0; // 0 is shut, 1 is wide open
   #shutting = false;
+  #isOpen = false; // or on its way there
 
   constructor({ x, y }) {
     this.x = x;
@@ -54,7 +56,7 @@ export class ExitDoor {
   }
 
   reset() {
-    this.#shutting = false;
+    this.#shutting = this.#isOpen = false;
     this.#open = 0;
     this.#pose();
   }
@@ -62,6 +64,10 @@ export class ExitDoor {
   update(dt, player) {
     const near = Math.hypot(player.x - this.x, player.y - this.y - 0.8) < OPEN_WITHIN;
     const goal = near && !this.#shutting ? 1 : 0;
+    if (Boolean(goal) !== this.#isOpen) {
+      this.#isOpen = Boolean(goal);
+      emit('door', { isOpen: this.#isOpen, x: this.x, y: this.y });
+    }
     this.#open += (goal - this.#open) * (1 - Math.exp(-dt * SWING));
     this.#pose();
   }

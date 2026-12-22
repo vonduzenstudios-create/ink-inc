@@ -10,6 +10,16 @@
  *   paintGone             the same object as in `paint`, once it is no longer on the page
  *   ground {solids, area}   part of the level's ground was erased, or all of it is back. area is a
  *                         box around what changed: {left, right, bottom, top}
+ *   player {type, x, y, speed, state}   the player did something: land, jump, wallJump, grab, climb, skid or bounce
+ *   die   {kind, x, y}    the player dies in one of the ways in src/deaths
+ *   splash {x, y, speed, size}   something hits the water
+ *   tear  {x, y}          glue gives way
+ *   dissolve {x, y}       a drawing dissolves in a coffee stain
+ *   door  {isOpen, x, y}  the exit opens as the player comes near, or shuts
+ *   pick, refuse {tool}   a tool was picked, or can't be used like that
+ *   page, restart, undo, finish   the page turns, the level starts over, a sketch is taken back, the grade is shown
+ *   sound {name, x, y}    plays any sound of src/sound/sounds.js, for what has no event of its own.
+ *                         Without x it has no place. gain, rate and bright can be added
  */
 const listeners = new Map();
 

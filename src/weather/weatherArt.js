@@ -1,3 +1,4 @@
+import { emit } from '../core/events.js';
 import { DropsArt, RainArt } from './dropsArt.js';
 import { PaintArt } from './paintArt.js';
 import { WaterArt } from './waterArt.js';
@@ -36,7 +37,10 @@ export class WeatherArt {
     this.wind?.render(dt, { x, y, width, height });
     this.shower?.render(dt, { x, y });
     if (!this.drops) return;
-    for (const splash of this.weather.splashes.splice(0)) this.drops.splash(splash);
+    for (const splash of this.weather.splashes.splice(0)) {
+      this.drops.splash(splash);
+      emit('splash', splash);
+    }
     this.#owed += this.rain * PATTER * width * dt;
     for (; this.#owed > 1; this.#owed--) {
       const at = x + (Math.random() - 0.5) * width;
