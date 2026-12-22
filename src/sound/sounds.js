@@ -116,6 +116,8 @@ export const SOUNDS = {
   crate: { peak: 0.5, versions: 4, crowded: true, make: knock([[290, 0.035, 1], [474, 0.03, 0.8], [862, 0.018, 0.4]], { click: 0.5, seconds: 0.25, hiss: 2600 }) },
   steel: { peak: 0.5, versions: 3, crowded: true, make: knock([[318, 0.16, 1], [877, 0.12, 0.6], [1715, 0.07, 0.4], [2830, 0.04, 0.2]], { click: 0.4, seconds: 0.8 }) },
   plank: { peak: 0.5, versions: 3, crowded: true, make: knock([[182, 0.07, 1], [505, 0.04, 0.6], [990, 0.02, 0.3]], { click: 0.4, seconds: 0.4 }) },
+  apple: { peak: 0.5, versions: 3, crowded: true, make: knock([[215, 0.03, 1], [388, 0.02, 0.5]], { click: 0.35, seconds: 0.2, hiss: 1500 }) },
+  book: { peak: 0.6, versions: 3, crowded: true, make: (v) => mix([knock([[96, 0.05, 1], [171, 0.03, 0.5]], { click: 0.3, seconds: 0.3, hiss: 1100 })(v), 1], [shape(filter(noise(0.25, 170 + v), 'band', 1500), pluck(0.004, 0.05)), 0.35]) },
   stone: { peak: 0.8, versions: 3, crowded: true, make: (v) => mix([knock([[52, 0.16, 1], [97, 0.09, 0.7], [183, 0.04, 0.3]], { click: 0.5, seconds: 0.7, hiss: 900 })(v), 1], [shape(filter(noise(0.5, 60 + v), 'low', 420), pluck(0.004, 0.09)), 0.8]) },
   roll: { loop: true, peak: 0.4, make: () => blend([scratch(150, 0.9, 0.7, 62, 2.2), 1], [scratch(520, 0.8, 0.8, 63, 2.2), 0.3]) },
   scrape: { loop: true, peak: 0.24, make: () => scratch(900, 0.6, 0.6, 64, 2) },

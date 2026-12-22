@@ -122,11 +122,12 @@ export class Terrain {
 }
 
 /** Boxes of ground that a level can't do without. */
-function neededBoxes({ spawn, exit, seesaws = [], thorns = [] }) {
+function neededBoxes({ spawn, exit, basket, seesaws = [], thorns = [] }) {
   const under = (x, y, half, depth) => ({ x: x - half, y: y - depth, w: half * 2, h: depth });
   return [
     under(spawn.x, spawn.y, START_ROOM, START_DEPTH),
     ...(exit ? [under(exit.x, exit.y + 0.1, DOOR_ROOM, 1)] : []),
+    ...(basket ? [under(basket.x, basket.y + 0.1, basket.w / 2 + 0.4, 1)] : []),
     ...seesaws.map(({ x, y, height }) => under(x, y + 0.1, height * 0.55 + 0.2, 1)),
     ...thorns.map(({ points }) => {
       const ys = points.map(({ y }) => y);

@@ -306,8 +306,14 @@ function readLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['crates', 'seesaws', 'stains', 'clouds', 'boulders']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
+  if (level.basket !== undefined) {
+    place(level.basket);
+    check(level.basket.w >= 0.2 && level.basket.w <= 100 && level.basket.h >= 0.2 && level.basket.h <= 100, 'level');
+  }
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);

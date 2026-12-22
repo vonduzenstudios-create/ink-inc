@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { outlinedShape } from '../art/lines.js';
+import { makeApple } from './apple.js';
+import { Basket } from './basket.js';
+import { makeBlock } from './block.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Ground } from './ground.js';
@@ -21,6 +24,11 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
 
   const movable = [];
+  const addMovable = (thing) => {
+    root.add(thing.art);
+    movable.push(thing);
+  };
+  for (const spec of data.blocks ?? []) addMovable(makeBlock(spec, { RAPIER, world, physics }));
   for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
@@ -36,11 +44,13 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     movable.push({ body, outline, art, steel, material: steel ? 'steel' : 'crate', home: { x, y } });
   }
 
-  for (const spec of data.boulders ?? []) {
-    const boulder = makeBoulder(spec, { RAPIER, world, physics });
-    root.add(boulder.art);
-    movable.push(boulder);
-  }
+  for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }));
+
+  // goal.js knows that these come last.
+  const apples = (data.apples ?? []).map((spec) => makeApple(spec, { RAPIER, world, physics }));
+  apples.forEach(addMovable);
+  const basket = data.basket ? new Basket(data.basket, { RAPIER, world }) : null;
+  if (basket) root.add(basket.group);
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
 
@@ -52,7 +62,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket) }) : null;
   if (exit) root.add(exit.group);
 
   movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank, material: 'plank' })));
@@ -76,6 +86,13 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     bounds: data.bounds,
     ink: data.ink,
     rain: data.rain ?? 0,
+    /**
+     * The exit of a level with a basket is locked until every apple is in there, and again if one
+     * comes out. whereIs gives the place of something that can move.
+     */
+    checkApples(whereIs) {
+      if (basket) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
+    },
     /** Put everything that can move back where it started. */
     reset() {
       ground.reset();
