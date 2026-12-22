@@ -253,3 +253,15 @@ test('flies on when a rising platform stops, as on a seesaw', () => {
   s.run(0.3);
   assert.ok(s.maxY > 0.5 + REST + 2, `thrown to ${s.maxY}`);
 });
+
+test('leaning on the front of a cart while riding it does not drive it', () => {
+  const s = setup(({ world, crate }) => {
+    const cart = crate(0, 0.25, 4, 0.5, 60);
+    cart.collider(0).setFriction(0);
+    cart.collider(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.1, 0.2).setTranslation(1.9, 0.45).setMass(5).setFriction(0), cart);
+    return cart;
+  }, { x: 0, y: 0.5 + REST + 0.02 });
+  s.run(3, { x: 1 });
+  assert.ok(Math.abs(s.extra.linvel().x) < 1.5, `cart moves at ${s.extra.linvel().x}`);
+});

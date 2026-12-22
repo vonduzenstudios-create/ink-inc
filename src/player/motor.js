@@ -4,6 +4,7 @@ import { Senses } from './senses.js';
 const approach = (value, target, amount) =>
   value < target ? Math.min(value + amount, target) : Math.max(value - amount, target);
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+const MAX_KICK = 0.6; // metres per second that one step can push back on loose ground
 const still = { x: 0, y: 0 };
 
 /** Velocity of a body at a world point. Fixed ground has none. */
@@ -187,10 +188,14 @@ export class Motor {
       }
     }
 
+    // Leaning on part of a car while standing on it must not drive it along. The push
+    // forward and the feet's push back only cancel out if the kick is never cut short.
+    if (body?.isDynamic() && input.x && this.senses.blocked(pos, input.x)) rate = Math.min(rate, MAX_KICK / dt);
+
     const speed = approach(before, target, rate * dt);
     // Feet push back on loose ground: running on a log makes it roll away.
     if (body?.isDynamic()) {
-      const kick = clamp(before - speed, -0.6, 0.6) * BODY.mass;
+      const kick = clamp(before - speed, -MAX_KICK, MAX_KICK) * BODY.mass;
       body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, this.ground.point, true);
     }
 

@@ -14,7 +14,7 @@ export const heavyThoughts = {
   hint: 'Hold the mouse inside a closed shape to fill it with ink. A heavy weight dropped from high up launches you. Coffee washes ink away.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 20.5, y: SHELF },
-  ink: { black: 24 },
+  ink: { black: 18 },
   bounds: { left: -2, right: 26, bottom: -2.5, top: 17 },
   solids: [
     {
