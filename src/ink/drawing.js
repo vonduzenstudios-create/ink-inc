@@ -312,14 +312,6 @@ export class Drawing {
     for (const { chain, ink } of this.cords.dissolve(colliders)) for (const p of chain.nodes) this.bits.spray(p, ink.line, 1, 1.5);
   }
 
-  /** Width of the thickest drawn loop with this point inside it, or 0. */
-  rimAround(at) {
-    const loops = this.strokes.flatMap(({ body, parts }) =>
-      parts.filter(({ closed, points }) => closed && containsPoint(points, toLocal(body, at))),
-    );
-    return Math.max(0, ...loops.map(({ ink }) => ink.width));
-  }
-
   /** Remove everything this added to the page, the scene and the world. */
   dispose() {
     this.reset();

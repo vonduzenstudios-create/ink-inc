@@ -3,11 +3,10 @@ import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { INK, THORN } from '../art/palette.js';
 
 const SPACING = 0.42;
-const PIERCED = 0.15; // metres; a drawn loop with a thinner rim doesn't keep thorns out
 
 /**
- * A bed of thorns along a path of ground points, running left to right. Thorns hurt feet
- * but are not solid, so drawings rest on the ground below and can stick up above the tips.
+ * A bed of thorns along a path of ground points, running left to right. Thorns are not solid:
+ * they poke through ink, so drawings rest on the ground below and can stick up above the tips.
  */
 export class Thorns {
   group = new THREE.Group();
@@ -47,11 +46,10 @@ export class Thorns {
   }
 
   /**
-   * True if feet at this point are among the thorns. The very tips are forgiving, and inside
-   * a drawn loop the feet are safe if its rim is thick enough.
+   * True if feet at this point are among the thorns. The very tips are forgiving. Only height
+   * keeps feet safe, whatever is drawn under or around them.
    */
-  hurts({ x, y }, rim = 0) {
-    if (rim > PIERCED) return false;
+  hurts({ x, y }) {
     const ground = this.#groundAt(x);
     return ground !== null && y < ground + this.height * 0.8 && y > ground - 1;
   }

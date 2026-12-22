@@ -62,12 +62,11 @@ for (const data of levels) {
   });
 }
 
-test('thorns hurt feet, except inside a loop with a thick enough rim', () => {
+test('thorns hurt feet up to near their tips', () => {
   const bed = new Thorns({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], height: 0.6 });
-  const feet = { x: 5, y: 0.2 };
-  assert.ok(bed.hurts(feet));
-  assert.ok(bed.hurts(feet, 0.1));
-  assert.ok(!bed.hurts(feet, BRUSHES.pen.width));
+  assert.ok(bed.hurts({ x: 5, y: BRUSHES.pen.width }), 'on a line or in a loop that lies on the ground');
+  assert.ok(!bed.hurts({ x: 5, y: 0.55 }), 'on something that holds them above the tips');
+  assert.ok(!bed.hurts({ x: 11, y: 0 }), 'beside the bed');
 });
 
 test('the pen stops at coffee, also with a filter that looks at bodies', () => {

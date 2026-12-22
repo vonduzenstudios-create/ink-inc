@@ -301,7 +301,6 @@ export class Game {
   #check(dt) {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
-    const rim = this.drawing.rimAround(this.player.motor.box);
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
       this.#drown();
@@ -312,7 +311,7 @@ export class Game {
       return;
     }
     const crushed = this.crush.after(this.player.motor, dt);
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt('burst');
+    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt('burst');
     else if (crushed) this.#flatten(crushed);
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
