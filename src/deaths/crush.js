@@ -8,7 +8,7 @@ const BLOW = 700; // and this much times its speed
 const ROLLING = 140; // what rolls over them has to weigh this much
 const RUNS_OVER = 3; // and move at least this fast over the ground
 const BOWLED = 0.08; // seconds that it has to keep pushing, unless it comes at that speed itself
-const PINNED = 2600; // newtons from both sides, as from 130 kg lying on them
+const LYING = 130; // kilograms that have to lie on them, or press them against a wall
 const PIN_TIME = 0.12; // seconds, so that a bump while jumping doesn't count
 const GRACE = 0.6; // seconds after a start, so that what lies at the start can push them out first
 const OPPOSITE = -0.6; // how much two pushes point at each other
@@ -16,7 +16,8 @@ const OPPOSITE = -0.6; // how much two pushes point at each other
 /**
  * Notices when something really heavy squashes the player. It goes by what touching things do in the
  * physics, so nothing has to be marked as deadly. What the player stands on or is inside of never
- * counts, and neither does what throws them up.
+ * counts, and neither does what throws them up. Nor does the player's own strength: running into a narrow
+ * gap can press as hard as a boulder.
  */
 export class Crush {
   #speeds = new Map(); // by handle, how heavy bodies moved before the step
@@ -105,13 +106,14 @@ export class Crush {
       if (!presses) continue;
       for (const q of pushes) {
         if (p.x * q.x + p.y * q.y > OPPOSITE || q.body?.handle === p.body.handle) continue;
-        const force = Math.min(p.force, q.force);
-        if (force <= most) continue;
+        const [ownP, ownQ] = ownPush(motor, p, q, dt);
+        const force = Math.min(p.force - ownP, q.force - ownQ);
+        if (force <= most || weightBehind(motor, p.body) < LYING) continue;
         most = force;
         wall = Math.abs(q.x) > 0.7 ? -Math.sign(q.x) : 0;
       }
     }
-    this.#pinned = most > PINNED ? this.#pinned + dt : 0;
+    this.#pinned = most > LYING * Math.abs(motor.world.gravity.y) ? this.#pinned + dt : 0;
     return this.#pinned > PIN_TIME ? { kind: 'squash', a: wall, b: 0 } : null;
   }
 }
@@ -121,4 +123,31 @@ function massAt({ body, at, x, y }) {
   const c = body.worldCom();
   const arm = (at.x - c.x) * y - (at.y - c.y) * x;
   return 1 / (1 / body.mass() + arm ** 2 / body.principalInertia());
+}
+
+/**
+ * How much of two pushes on the player, in newtons, is only there because they run into the gap
+ * between them. The narrower the gap, the harder it wedges them.
+ */
+function ownPush({ velocity }, p, q, dt) {
+  const across = p.x * q.y - p.y * q.x;
+  if (Math.abs(across) < 0.01) return [0, 0]; // flat on both sides, so there is no way to run into it
+  const push = (-velocity.x * BODY.mass) / dt; // what stops them
+  return [Math.max(0, (push * q.y) / across), Math.max(0, (-push * p.y) / across)];
+}
+
+/** The mass of a body and of everything loose that touches it, directly or through others. */
+function weightBehind({ world, body: player }, first) {
+  const found = new Map([[first.handle, first]]);
+  for (const body of found.values()) {
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i);
+      world.contactPairsWith(collider, (other) => {
+        const next = other.parent();
+        if (!next?.isDynamic() || next.handle === player.handle || found.has(next.handle)) return;
+        world.contactPair(collider, other, (manifold) => manifold.numSolverContacts() && found.set(next.handle, next));
+      });
+    }
+  }
+  return [...found.values()].reduce((sum, body) => sum + body.mass(), 0);
 }
