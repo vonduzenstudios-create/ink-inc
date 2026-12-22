@@ -10,7 +10,7 @@ const TOOLS = {
   pen: { body: '#3b6fd4', cone: '#ffd23f' },
   helium: { body: '#ff6fa3', cone: '#ffd6e4' },
   watercolor: { body: '#e0913a', cone: '#5aa9e6' },
-  glue: { body: '#c9b8f5', cone: '#9fe3f2' },
+  glue: { body: '#e3edf1', cone: '#f08a3c' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
 };
