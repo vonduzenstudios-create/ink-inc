@@ -50,7 +50,7 @@ export function createStrokeBody({ RAPIER, world }, { points, closed }, ink, pin
       .setAngularDamping(0.05)
       .setCcdEnabled(true),
   );
-  if (!closed) return { body, points: local, closed, fill: null, bend: new Bend({ RAPIER, world }, body, local, ink) };
+  if (!closed) return { body, points: local, closed, fill: null, bend: new Bend({ RAPIER, world }, body, local, ink, mass.area * ink.density) };
 
   // A loop drawn around something is a cage: only its outline is solid. An empty loop is
   // solid all through, which looks the same from outside and rolls more smoothly.

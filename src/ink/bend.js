@@ -1,5 +1,5 @@
 const LOAD_SMOOTHING = 0.2; // seconds, so a landing counts for more than standing, but not endlessly
-const SPRING = 24; // how fast the line springs to its bent shape, in radians per second
+const MAX_SPRING = 24; // how fast a short line springs to its bent shape, in radians per second
 const SPRING_DAMPING = 1.2; // heavily damped: a bouncier line shakes itself loose from its supports
 const MAX_TURN = 0.5; // radians between neighbouring pieces
 
@@ -12,8 +12,9 @@ const MAX_TURN = 0.5; // radians between neighbouring pieces
  * stretches when something as heavy as the player stands on something this light.
  */
 export class Bend {
-  /** @param points the line at rest, around the body's centre, with one collider per gap */
-  constructor({ RAPIER, world }, body, points, ink) {
+  /** @param points the line at rest, around the body's centre, with one collider per gap
+   *  @param mass its weight in kg, which the body only knows after the next step */
+  constructor({ RAPIER, world }, body, points, ink, mass) {
     this.world = world;
     this.body = body;
     this.stiffness = ink.stiffness;
@@ -29,7 +30,7 @@ export class Bend {
     this.fy = new Float64Array(n);
 
     this.axles = []; // points where wheels hold the line up
-    this.weight = body.mass() * Math.hypot(world.gravity.x, world.gravity.y);
+    this.weight = mass * Math.hypot(world.gravity.x, world.gravity.y);
 
     this.colliders = [];
     this.lengths = [];
@@ -43,6 +44,10 @@ export class Bend {
       this.colliders.push(world.createCollider(desc, body));
     }
     const total = this.lengths.reduce((a, b) => a + b, 0);
+    // How fast a real beam of this length and weight would swing. A quicker spring in a long line
+    // fights the supports it rests on, and shakes itself to pieces.
+    const beam = (Math.PI / total) ** 2 * Math.sqrt((this.stiffness * total) / mass);
+    this.spring = Math.min(MAX_SPRING, beam);
     this.share = points.map((_, i) => ((this.lengths[i - 1] ?? 0) + (this.lengths[i] ?? 0)) / 2 / total);
     this.#placeColliders();
   }
@@ -72,7 +77,7 @@ export class Bend {
 
       const spacing = (this.lengths[i - 1] + this.lengths[i]) / 2;
       const goal = clamp((-this.moment[i] * spacing) / this.stiffness, MAX_TURN);
-      const pull = SPRING * SPRING * (goal - this.turn[i]) - 2 * SPRING_DAMPING * SPRING * this.turnRate[i];
+      const pull = this.spring * this.spring * (goal - this.turn[i]) - 2 * SPRING_DAMPING * this.spring * this.turnRate[i];
       this.turnRate[i] += pull * dt;
       this.turn[i] += this.turnRate[i] * dt;
       motion = Math.max(motion, Math.abs(this.turnRate[i]));
