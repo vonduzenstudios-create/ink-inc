@@ -1,22 +1,34 @@
-import { INKS } from './inks.js';
+import { BRUSHES, INKS } from './inks.js';
 
 const KEY = 'ink-inc.mouse';
 
 /** The tools that only work on sketches. Time stands still while one is in hand (see Drawing.isPlanning). */
 export const isPlanner = (id) => id === 'pencil' || id === 'eraser';
 
-/** Without a choice, a mouse button holds the first of these that the other one doesn't hold. */
-const USUAL = { left: ['black', 'bucket'], right: ['eraser', 'black'] };
+/** Pens draw ink lines. Each is one of the BRUSHES, and they all draw with the same ink. */
+export const isPen = (id) => id in BRUSHES;
 
 /**
- * Every tool that a level has, in the order of their number keys. The ones that every level has come
- * first, so that they always have the same number.
- * @param ink the level's reserves
+ * Every tool in the game, in the order they have in the toolbar. Its place here is a tool's number
+ * key, so a tool has the same number in every level, and new ones go at the end.
  */
-export function toolsOf(ink) {
-  const ids = Object.keys(ink);
-  const isPen = (id) => !INKS[id].tool && !INKS[id].fillOnly;
-  return [...ids.filter(isPen), 'pencil', 'eraser', 'bucket', ...ids.filter((id) => !isPen(id))];
+const ORDER = ['pen', 'marker', 'fineTip', 'bucket', 'pencil', 'eraser', 'helium', 'glue', 'whiteout', 'watercolor'];
+
+/** The number key of a tool. The tenth is on 0. */
+export const keyOf = (id) => (ORDER.indexOf(id) + 1) % 10;
+
+/** Without a choice, a mouse button holds the first of these that the level has and the other one doesn't hold. */
+const USUAL = { left: ['pen', 'marker', 'fineTip', 'bucket'], right: ['eraser', 'pen'] };
+
+/**
+ * Every tool that a level has, in the order of the toolbar.
+ * @param ink the level's reserves
+ * @param brushes the ids of its brushes
+ */
+export function toolsOf(ink, brushes) {
+  const special = Object.keys(ink).filter((id) => INKS[id].tool || INKS[id].fillOnly);
+  const has = [...brushes, 'bucket', 'pencil', 'eraser', ...special];
+  return ORDER.filter((id) => has.includes(id));
 }
 
 /**
@@ -38,12 +50,9 @@ export class MouseTools {
     } catch {
       this.#chosen = {};
     }
+    // The pen was called after its ink before each brush was a tool.
+    for (const button of ['left', 'right']) if (this.#chosen[button] === 'black') this.#chosen[button] = 'pen';
     if (isPlanner(this.#chosen.left)) delete this.#chosen.left;
-  }
-
-  /** True once the player has ever picked a tool. */
-  get isChosen() {
-    return Boolean(this.#chosen.left || this.#chosen.right);
   }
 
   /** The tools as { left, right }. They are never the same. */
@@ -54,8 +63,8 @@ export class MouseTools {
   #heldOf(chosen) {
     const has = (id) => this.#tools.includes(id);
     const held = { left: has(chosen.left) ? chosen.left : null, right: has(chosen.right) ? chosen.right : null };
-    held.left ??= usual('left', held.right);
-    if (!held.right || held.right === held.left) held.right = usual('right', held.left);
+    held.left ??= this.#usual('left', held.right);
+    if (!held.right || held.right === held.left) held.right = this.#usual('right', held.left);
     return held;
   }
 
@@ -88,7 +97,11 @@ export class MouseTools {
   #with(chosen, id, button) {
     const held = this.#heldOf(chosen);
     if (button === 'left') return { ...chosen, left: id, ...(held.right === id && { right: held.left }) };
-    return { ...chosen, right: id, ...(held.left === id && { left: isPlanner(held.right) ? usual('left', id) : held.right }) };
+    return { ...chosen, right: id, ...(held.left === id && { left: isPlanner(held.right) ? this.#usual('left', id) : held.right }) };
+  }
+
+  #usual(button, other) {
+    return USUAL[button].find((id) => id !== other && this.#tools.includes(id));
   }
 
   #save() {
@@ -99,8 +112,6 @@ export class MouseTools {
     }
   }
 }
-
-const usual = (button, other) => USUAL[button].find((id) => id !== other);
 
 function safeStorage() {
   try {

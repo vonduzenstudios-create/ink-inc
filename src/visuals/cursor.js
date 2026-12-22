@@ -8,6 +8,8 @@ const LARGEST = 128; // browsers show no bigger cursors
 const OUTLINE = '#141416';
 const TOOLS = {
   pen: { body: '#3b6fd4', cone: '#ffd23f' },
+  marker: { body: '#d8475b', cone: '#f3c9cf' },
+  fineTip: { body: '#d09a55', cone: '#f6e3c5' },
   helium: { body: '#ff6fa3', cone: '#ffd6e4' },
   watercolor: { body: '#e0913a', cone: '#5aa9e6' },
   glue: { body: '#e3edf1', cone: '#f08a3c' },
@@ -46,7 +48,7 @@ export class Cursor {
 
   /** The ring's radius to half a pixel, or the nearest that fits. */
   #measure() {
-    const radius = (this.#width * window.innerHeight) / this.#view.height / 2;
+    const radius = (this.#width * this.#view.pixelsPerMetre) / 2;
     return Math.round(Math.min(LARGEST / 2 - MARGIN, Math.max(MARGIN, radius)) * 2) / 2;
   }
 
