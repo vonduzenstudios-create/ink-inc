@@ -24,8 +24,9 @@ export function checkRun(run, level) {
   demand(Math.abs(run.share - 1 + used / 1000 / capacityOf(level)) < 0.01, 'share');
   checkPath(run, level);
   demand(Number.isInteger(run.ticks) && run.ticks >= run.frames && run.ticks < 86_400 * 60, 'length');
-  // Frames leave out long waits, so the clock can only be longer than what they show.
-  demand(run.clock >= run.exit - firstAct(run) && run.clock <= run.ticks, 'clock');
+  // Frames leave out long waits, and time slows down or stops while the player
+  // draws and plans, so the clock can only be longer than what they show.
+  demand(run.clock >= run.exit - firstAct(run) && run.clock < 86_400 * 60, 'clock');
   return { used, seconds: run.clock / 60 };
 }
 

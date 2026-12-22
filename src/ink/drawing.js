@@ -67,6 +67,9 @@ export class Drawing {
   #pouring = null; // the closed shape being filled
   #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
   #sinceWeighed = 0; // real seconds
+  #beforePencil; // what was in hand before the pencil
+  #before = null; // the sketches as they were when the pencil was put down
+  #undo = null; // the sketches as they were before the last change, or null
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
@@ -111,7 +114,7 @@ export class Drawing {
       ]),
     );
     this.#selected = this.#ink.id;
-    this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
+    this.hud = new InkHud(this.reserves, brushes);
     this.joinRing = this.#makeJoinRing();
     this.liftLabel = makeLabel('ink-lift');
     this.stackLabel = makeLabel('ink-stack');
@@ -145,6 +148,8 @@ export class Drawing {
     // The pen's ink stays on the brush, because sketches are priced in it.
     if (id in this.reserves.capacity) INKS[id].fillOnly || INKS[id].tool || this.#dip(id, this.#ink.brush);
     else if (id !== 'pencil') return;
+    if (id !== this.#selected) this.#forgetUndo();
+    if (id === 'pencil' && this.#selected !== id) this.#beforePencil = this.#selected;
     this.#selected = id;
     this.#reportTool();
   }
@@ -166,6 +171,69 @@ export class Drawing {
     for (const sketch of this.sketches) sketch.ink = this.#ink;
   }
 
+  /** True in plan mode, with the pencil in hand. Time stands still then. */
+  get isPlanning() {
+    return this.enabled && this.#selected === 'pencil';
+  }
+
+  /** How fast time runs with what is in hand now. */
+  get #pace() {
+    if (this.isPlanning) return 0;
+    return this.drawing && this.#using?.slow !== false ? DRAWING_TIME_SCALE : 1;
+  }
+
+  /** Go on with what was in hand before the pencil. */
+  #stopPlanning() {
+    if (this.#selected === 'pencil') this.select(this.#beforePencil);
+  }
+
+  /** True if there is something to undo. Only what was sketched or erased since plan mode began can be. */
+  get canUndo() {
+    this.#noteStep();
+    return Boolean(this.#undo) && !this.drawing;
+  }
+
+  /** Take back the last sketch, or the last one that was erased. Only the last, so it can't be done twice. */
+  undo() {
+    if (!this.canUndo) return;
+    this.#restoreSketches(this.#undo);
+    this.#forgetUndo();
+  }
+
+  #forgetUndo() {
+    this.#before = this.#undo = null;
+  }
+
+  /** The pencil is about to be used. */
+  #startStep() {
+    if (!this.isPlanning) return;
+    this.#noteStep();
+    this.#before = this.#saveSketches();
+  }
+
+  /** Once the pencil is up, see whether it changed anything. */
+  #noteStep() {
+    if (!this.#before || this.drawing) return;
+    const before = this.#before;
+    this.#before = null;
+    const isSame = ({ sketch, raw }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length;
+    if (before.length !== this.sketches.length || !before.every(isSame)) this.#undo = before;
+  }
+
+  #saveSketches() {
+    return this.sketches.map((sketch) => ({ sketch, raw: sketch.raw, shape: sketch.shape }));
+  }
+
+  #restoreSketches(saved) {
+    const now = this.sketches;
+    for (const sketch of now) if (!saved.some((s) => s.sketch === sketch)) sketch.dispose();
+    this.sketches = saved.map(({ sketch, raw, shape }) => {
+      if (!now.includes(sketch) || sketch.raw !== raw) sketch.restore(this.#view.scene, raw, shape);
+      sketch.ink = this.#ink;
+      return sketch;
+    });
+  }
+
   /** Clear the page and refill every reserve. */
   reset() {
     this.#dropHeld(this.#line ?? this.#inking);
@@ -178,7 +246,6 @@ export class Drawing {
     this.cords.clear();
     this.#pouring = null;
     this.#pressed = null;
-    this.#loop.targetTimeScale = 1;
     for (const { art } of this.#waiting.flat()) art.dispose();
     this.#waiting = [];
     for (const stroke of [...this.strokes]) this.#remove(stroke);
@@ -186,6 +253,9 @@ export class Drawing {
     this.sketches = [];
     this.bits.clear();
     this.reserves.refill();
+    this.#forgetUndo();
+    this.#stopPlanning();
+    this.#loop.targetTimeScale = 1;
   }
 
   /** Dissolve every finished drawing that overlaps one of these colliders. The ink is lost. */
@@ -267,7 +337,8 @@ export class Drawing {
     }
     for (const stroke of this.strokes) stroke.wasFlexing = stroke.flexing;
     this.bits.update(realDt * this.#loop.timeScale);
-    this.hud.update({ selected: this.#selected, brush: this.#ink.brush, drawing: this.drawing, sketched: this.#sketched });
+    this.#loop.targetTimeScale = this.#pace;
+    this.hud.update({ selected: this.#selected, planning: this.isPlanning, brush: this.#ink.brush, sketched: this.#sketched, pen: this.drawing ? this.#cursor ?? this.#hover ?? { x: -1, y: -1 } : null });
   }
 
   #listen(canvas) {
@@ -276,11 +347,15 @@ export class Drawing {
     on(canvas, 'pointerdown', (e) => {
       if (!this.enabled) return;
       this.#hover = { x: e.clientX, y: e.clientY };
-      if (e.button === 2 && !this.drawing) this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
+      if (e.button === 2 && !this.drawing) {
+        this.#startStep();
+        this.#erase(this.#view.screenToWorld(e.clientX, e.clientY));
+      }
       if (e.button !== 0 || !e.isPrimary || this.drawing) return;
       canvas.setPointerCapture(e.pointerId);
       this.#cursor = { x: e.clientX, y: e.clientY };
       const at = this.#view.screenToWorld(e.clientX, e.clientY);
+      this.#startStep();
       if (this.#tool) this.#use(at);
       else if (!this.#press(at)) this.#begin(at);
     });
@@ -303,8 +378,10 @@ export class Drawing {
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     on(window, 'blur', () => this.#finish());
     on(window, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // those belong to the browser, or to undo
       const id = [...Object.keys(this.reserves.capacity), 'pencil'][Number(e.key) - 1];
-      if (id) this.select(id);
+      if (id === 'pencil' && this.#selected === id) this.#stopPlanning();
+      else if (id) this.select(id);
       if (e.code === 'KeyQ') this.#stepBrush(-1);
       if (e.code === 'KeyE') this.#stepBrush(1);
       if (e.code === 'KeyF' && !e.repeat) this.inkAll();
@@ -318,7 +395,6 @@ export class Drawing {
       return;
     }
     this.#using = this.#tool;
-    if (this.#using.slow !== false) this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
   #begin(at) {
@@ -354,7 +430,6 @@ export class Drawing {
       }
     }
     this.#line = line;
-    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
   /** Start a limp line, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
@@ -365,7 +440,6 @@ export class Drawing {
     if (!start) return;
     const art = this.#wetArt(ink);
     this.#line = { ink, art, points: [start], base: [], held: new Map(), changed: true, joins: false, tie };
-    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
   }
 
   /** What the end of a limp line would be tied to if it were let go here. */
@@ -602,7 +676,6 @@ export class Drawing {
     const inside = limp ? null : this.#fillableAt(at);
     if (!sketch && !inside) return false;
     this.#pressed = { sketch, inside, at, age: 0 };
-    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     return true;
   }
 
@@ -625,7 +698,6 @@ export class Drawing {
     const { at } = this.#pressed;
     if (dist(at, to) < HOLD_REACH) return;
     this.#pressed = null;
-    this.#loop.targetTimeScale = 1;
     this.#begin(at);
   }
 
@@ -653,7 +725,7 @@ export class Drawing {
       this.hud.refuseInkAll();
       return;
     }
-    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+    this.#stopPlanning();
     this.#beginInking(this.sketches, { all: true });
   }
 
@@ -664,7 +736,6 @@ export class Drawing {
     const refused = cost > this.reserves.left[this.#ink.id] + 1e-6 ? sketches : sketches.filter((s) => !isClear(s));
     if (refused.length) {
       for (const sketch of refused) sketch.refuse();
-      this.#loop.targetTimeScale = 1;
       return;
     }
     const held = new Map();
@@ -703,7 +774,6 @@ export class Drawing {
     if (next < 1) return;
 
     this.#inking = null;
-    this.#loop.targetTimeScale = 1;
     // Pay for the lines one after another, so that each is recorded with its own cost.
     for (const { sketch } of jobs) this.reserves.refund(sketch.ink, sketch.length);
     const lines = jobs.flatMap(({ sketch, line }) => {
@@ -762,7 +832,6 @@ export class Drawing {
     if (this.#using) {
       const tool = this.#using;
       this.#using = null;
-      this.#loop.targetTimeScale = 1;
       tool.release();
       return;
     }
@@ -771,12 +840,10 @@ export class Drawing {
       if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink, at: this.#pouring.local });
       this.#pouring = null;
       this.#pressed = null;
-      this.#loop.targetTimeScale = 1;
     }
     const line = this.#line;
     if (!line) return;
     this.#line = null;
-    this.#loop.targetTimeScale = 1;
     const length = pathLength(line.points);
     if (line.sketch) {
       // Too short to be meant: put back the sketch it continued, if any.

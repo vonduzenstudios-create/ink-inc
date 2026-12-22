@@ -17,7 +17,7 @@ export const gymClass = {
   exit: { x: 19.5, y: TOP },
   ink: { black: 36 },
   brushes: ['pen'],
-  time: 45,
+  time: 70,
   bounds: { left: -2, right: 24, bottom: -1, top: 19 },
   solids: [
     {

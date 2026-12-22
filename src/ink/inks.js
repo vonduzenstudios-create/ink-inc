@@ -95,7 +95,7 @@ export const brushesOf = ({ brushes = ['pen'] }) => Object.keys(BRUSHES).filter(
 
 /** Draws sketches, which are free and have no physics. */
 export const PENCIL = {
-  name: 'Pencil: sketch for free, right-click to erase. Hold the pen on a sketch to ink it',
+  name: 'Plan mode: time stands still, but the clock runs. Sketch for free, right-click to erase. Pick a pen to go on',
   icon: 'pencil',
   line: 0x6f727a,
   core: 0xd3d5da,

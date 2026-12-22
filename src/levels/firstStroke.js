@@ -15,7 +15,7 @@ export const firstStroke = {
   exit: { x: 30, y: 0 },
   ink: { black: 20 },
   brushes: ['pen'],
-  time: 30,
+  time: 45,
   bounds: { left: -2, right: 35, bottom: -6.5, top: 11 },
   solids: [
     {

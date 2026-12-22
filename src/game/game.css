@@ -33,6 +33,14 @@
   text-wrap: balance;
 }
 
+/* No room beside the pens. */
+@media (width < 1100px) {
+  .level-title {
+    top: auto;
+    bottom: 16px;
+  }
+}
+
 .level-time {
   position: fixed;
   top: 76px;
@@ -86,10 +94,17 @@
   paint-order: stroke;
 }
 
+/* Paper behind them, or they would be lost in front of the artwork. */
+.pages .undo,
 .pages .restart,
 .pages .board {
   border-color: transparent;
-  background: none;
+  background: #fbfaf6;
+}
+
+.pages .undo:disabled {
+  color: #b9bcc4;
+  cursor: default;
 }
 
 .pages svg {

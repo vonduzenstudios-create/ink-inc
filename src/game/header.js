@@ -4,7 +4,7 @@ import { gradeFor } from './grade.js';
 
 /** Level name and hint at the top of the screen, and a tab for each page. */
 export class Header {
-  constructor({ levels, progress, onPick, onRestart, onBoard = null }) {
+  constructor({ levels, progress, onPick, onUndo, onRestart, onBoard = null }) {
     this.levels = levels;
     this.progress = progress;
     this.title = document.createElement('div');
@@ -18,7 +18,10 @@ export class Header {
     const restart = this.#button('Start this page over (R)', onRestart);
     restart.className = 'restart';
     restart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M4.5 4v4.5H9"/></svg>';
-    this.pages.append(...this.tabs, restart);
+    this.undo = this.#button('Undo your last pencil sketch, while the pencil is in hand (Ctrl+Z)', onUndo);
+    this.undo.className = 'undo';
+    this.undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10H8.5"/></svg>';
+    this.pages.append(...this.tabs, this.undo, restart);
     if (onBoard) {
       const board = this.#button('Top 100 for this page', onBoard);
       board.className = 'board';
@@ -47,6 +50,11 @@ export class Header {
   showTime(seconds) {
     const text = seconds === null ? '' : clock(seconds);
     if (this.time.textContent !== text) this.time.textContent = text;
+  }
+
+  /** @param canUndo whether there is anything to undo now */
+  showUndo(canUndo) {
+    if (this.undo.disabled === canUndo) this.undo.disabled = !canUndo;
   }
 
   show(index) {

@@ -55,12 +55,17 @@ export class Game {
       levels,
       progress: this.progress,
       onPick: (i) => this.turnTo(i),
+      onUndo: () => this.undo(),
       onRestart: () => this.restart(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (!e.repeat) this.undo();
+      }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR') this.restart();
       if (e.code === 'Enter' && this.report.isOpen) {
@@ -127,6 +132,15 @@ export class Game {
     this.#start();
   }
 
+  /** Take back the last sketch, in plan mode. */
+  undo() {
+    if (this.#canUndo) this.drawing.undo();
+  }
+
+  get #canUndo() {
+    return !this.watching && this.drawing.canUndo;
+  }
+
   next() {
     if (this.index + 1 < this.levels.length) this.turnTo(this.index + 1);
   }
@@ -170,6 +184,22 @@ export class Game {
     if (bytes) await this.watch(bytes, { name: 'Your run' });
   }
 
+  /**
+   * Call at the start of every drawn frame. The clock runs on real time, so it doesn't slow down
+   * while the player draws or stand still while they plan. It starts with the first move, ink or
+   * plan, so looking at the level is free.
+   */
+  beginFrame(realDt) {
+    if (this.watching) return;
+    const { isPlanning, reserves } = this.drawing;
+    if (isPlanning) this.input.read(); // or a jump would wait until time goes on
+    if (this.state !== 'play' && this.state !== 'hurt') return;
+    this.hasBegun ||= isPlanning || reserves.share < 1;
+    if (!this.hasBegun) return;
+    this.clock += realDt;
+    this.header.showTime(this.clock);
+  }
+
   /** Just before each physics step. */
   fixedUpdate(dt) {
     if (this.watching) return;
@@ -180,7 +210,7 @@ export class Game {
       else this.player.wait(dt);
     }
     if (this.state !== 'hurt') this.player.fixedUpdate(dt);
-    this.#tick();
+    if (this.hasBegun) this.steps++;
     this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
     if (this.state === 'play') this.crush.before(this.physics.world);
@@ -218,10 +248,12 @@ export class Game {
     if (this.watching) {
       this.watching.render(realDt);
       this.controls.update();
+      this.header.showUndo(false);
       this.visuals.render(alpha, realDt);
       return;
     }
     this.physics.render(alpha);
+    this.header.showUndo(this.#canUndo);
     this.player.render(alpha);
     this.drawing.render(alpha, realDt);
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
@@ -255,7 +287,8 @@ export class Game {
     this.player.figure.mesh.visible = true;
     this.report.hide();
     this.scores?.leave();
-    this.clock = 0;
+    this.clock = 0; // real seconds
+    this.steps = 0; // of the physics, since the clock began
     this.soaked = 0;
     this.crush.reset();
     this.hasBegun = false;
@@ -263,18 +296,6 @@ export class Game {
     this.header.showTime(0);
     this.recorder.start(this.levels[this.index]);
     this.view.snap(this.player.position, this.level.bounds);
-  }
-
-  /**
-   * The clock starts with the first move or ink, so looking at the level and planning in pencil
-   * are free. It counts steps, so it nearly stands still while the player draws.
-   */
-  #tick() {
-    if (this.state !== 'play' && this.state !== 'hurt') return;
-    this.hasBegun ||= this.drawing.reserves.share < 1;
-    if (!this.hasBegun) return;
-    this.clock++;
-    this.header.showTime(this.clock * FIXED_DT);
   }
 
   #check(dt) {
@@ -356,7 +377,9 @@ export class Game {
     this.state = 'leaving';
     this.drawing.enabled = false;
     this.share = this.drawing.reserves.share;
-    this.recorder.markExit(this.share, this.clock);
+    // The move that starts the clock comes in the middle of a frame, so it can be a little behind.
+    this.clock = Math.max(Math.round(this.clock / FIXED_DT), this.steps) * FIXED_DT;
+    this.recorder.markExit(this.share, Math.round(this.clock / FIXED_DT));
   }
 
   /** The player steps to the middle of the doorway, then the door shuts behind them. */
@@ -372,7 +395,7 @@ export class Game {
     const { id } = level;
     // Counted like the server does. A run that is too long to save never gets there.
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
-    const result = { used, seconds: this.clock * FIXED_DT };
+    const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
     const isRecord = this.progress.record(id, score.total);
     this.header.show(this.index);

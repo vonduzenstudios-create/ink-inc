@@ -14,7 +14,8 @@ export class Loop {
   #accumulator = 0;
   #last = null;
 
-  constructor({ fixedUpdate, render }) {
+  constructor({ beginFrame = () => {}, fixedUpdate, render }) {
+    this.beginFrame = beginFrame;
     this.fixedUpdate = fixedUpdate;
     this.render = render;
   }
@@ -27,7 +28,9 @@ export class Loop {
   }
 
   advance(realDt) {
+    this.beginFrame(realDt);
     this.timeScale += (this.targetTimeScale - this.timeScale) * (1 - Math.exp(-realDt * 18));
+    if (Math.abs(this.targetTimeScale - this.timeScale) < 0.005) this.timeScale = this.targetTimeScale; // so it can really stop
     this.#accumulator += realDt * this.timeScale;
     while (this.#accumulator >= FIXED_DT) {
       this.#accumulator -= FIXED_DT;

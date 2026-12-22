@@ -15,6 +15,14 @@ npm run dev
 
 Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slide down it, and jump to kick off. Grab a ledge by falling past it, then press Up to climb or Down to let go. Hold Down or S to crouch, and move to crouch walk. Crouched, the player fits through gaps of 75 cm, such as one stroke of correction fluid, and stays down until there is room to stand. Crouching at a run slides, and a jump with Down held stays low. Drawings move under your weight and the push of your feet, so running inside a loop rolls it like a hamster wheel. Walk into something loose to push it: boxes tip to lie flat on a slope and slide up it, and heavier ones go slower. Scroll to zoom in toward the mouse or out, also while drawing or watching a replay. A gamepad works too. The feel is tuned in `src/player/tuning.js`.
 
+Pick a pen with the number keys and a brush with Q and E. F inks all sketches. The pens at the top left only show what is picked: the pen draws right through them, and they fade while it does.
+
+## Plan mode
+
+The pencil only makes plans, so time stands still for as long as it is in hand. Pick a pen to go on, press the pencil's key again to go back to the last one, or press F to ink every sketch. The clock keeps running, as it does while time slows down for drawing.
+
+Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the last one that was erased. It is one step only, and only works in plan mode. Ink can't be undone.
+
 ## Pens
 
 Every level lists which `brushes` it has. The pencil only sketches, and is always there. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds as much strength and costs as much ink as the first. The **marker** is for later levels. It is as strong as three pen lines for half their ink. It is in the test area, `?playground`, together with the fine tip, which is for ropes and trampolines.
@@ -57,7 +65,7 @@ Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed an
 
 ## Scores
 
-A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock starts with the first move or ink, and runs on game time, so it nearly stands still while the player draws. Pencil sketches made before that are free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
+A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock runs on real time, also while time slows down for drawing or stands still in plan mode. It starts with the first move, ink or plan, so looking at the level is free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
 
 ## Code layout
 
