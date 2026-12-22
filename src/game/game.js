@@ -125,7 +125,8 @@ export class Game {
   #check() {
     const { exit, thorns, bounds } = this.level;
     const feet = this.#feet;
-    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet))) this.#hurt();
+    const rim = this.drawing.rimAround(this.player.body.translation());
+    if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(feet, rim))) this.#hurt();
     else if (exit?.contains(feet) && this.player.motor.state === 'ground') this.#finish();
   }
 
