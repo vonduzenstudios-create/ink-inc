@@ -33,7 +33,8 @@ export class Pool {
     this.count = Math.round(w / STEP);
     this.step = w / this.count;
     const make = (n = this.count) => new Float64Array(n);
-    this.bed = make().map((_, i) => bedAt(this.columnX(i), y, solids));
+    this.bed = make();
+    this.setGround(solids);
     this.depth = make(); // of the water itself
     this.taken = make(); // height that objects take up in each column, set from outside
     this.filled = make(); // the same, smoothed
@@ -42,6 +43,11 @@ export class Pool {
     this.surface = make();
     this.before = make(); // the surface one step earlier, for drawing in between
     this.reset();
+  }
+
+  /** The ground has another shape now. The water stays as much as it was, and runs into any hole. */
+  setGround(solids) {
+    this.bed.forEach((_, i) => (this.bed[i] = bedAt(this.columnX(i), this.level, solids)));
   }
 
   columnX(i) {

@@ -24,7 +24,8 @@
  *                                on, in centimetres. There, the ledge is the place they hold, and the
  *                                speed is how far they lean, in hundredths of a radian
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
- *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame
+ *   movers     [{ x, y, angle }]  the level's crates and seesaws, a value for each frame. Then the
+ *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to or that snaps ends, and new bodies start in its place
  *                parts  [{ ink, brush, width, closed, points, blots, fill }]  relative to the body.

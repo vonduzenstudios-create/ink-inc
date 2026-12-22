@@ -1,8 +1,10 @@
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
+import { on } from '../core/events.js';
 import { createPhysics } from '../core/physics.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
+import { whiteout } from '../ink/whiteout.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
@@ -51,6 +53,7 @@ export class Game {
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
     this.report = new Report({ onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
+    on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR') this.restart();
@@ -86,7 +89,8 @@ export class Game {
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
-      solids: data.solids,
+      solids: this.level.solids,
+      tools: { whiteout: whiteout(() => this.level.ground) },
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
@@ -165,6 +169,7 @@ export class Game {
     this.weather?.update(dt, [...this.drawing.strokes.map(drawnThing), ...this.level.movers.map(levelThing)]);
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
+    this.level.ground.settle();
     const { stains } = this.level;
     if (stains.length) {
       this.drawing.dissolve(stains.map((stain) => stain.collider));
@@ -192,6 +197,16 @@ export class Game {
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
     if (!this.drawing.drawing) this.view.follow(this.player.position, this.level.bounds, realDt);
+  }
+
+  /** Part of the ground was erased, or all of it is back. */
+  #onGround() {
+    this.weather?.setGround(this.level.solids);
+    this.drawing.cords.reshape?.(this.level.solids);
+    const { motor } = this.player;
+    const { ledge } = motor;
+    const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
+    if (ledge?.body?.isFixed() && !this.level.ground.holds(inside)) motor.letGo();
   }
 
   get #feet() {

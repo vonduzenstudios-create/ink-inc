@@ -37,13 +37,20 @@ export class Air {
     this.v2 = this.v.slice();
     this.pressure = new Float32Array(cols * rows);
     this.gather = new Float32Array(cols * rows);
-    this.solidU = this.#mask(cols + 1, rows, 0, 0.5, solids, pools);
-    this.solidV = this.#mask(cols, rows + 1, 0.5, 0, solids, pools);
+    this.pools = pools;
+    this.setGround(solids);
     this.openU = this.solidU.slice(); // 1 where air can cross a side now, 0 where something is in the way
     this.openV = this.solidV.slice();
     this.goalU = this.#goals(cols + 1, rows, 0, 0.5, 'vx');
     this.goalV = this.#goals(cols, rows + 1, 0.5, 0, 'vy');
     this.reset();
+  }
+
+  /** The ground has another shape now. */
+  setGround(solids) {
+    const { cols, rows } = this;
+    this.solidU = this.#mask(cols + 1, rows, 0, 0.5, solids, this.pools); // 1 where there is no ground
+    this.solidV = this.#mask(cols, rows + 1, 0.5, 0, solids, this.pools);
   }
 
   /** Start with the wind already blowing. */
