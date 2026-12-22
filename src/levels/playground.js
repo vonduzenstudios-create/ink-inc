@@ -10,14 +10,14 @@ const box = (x, y, w, h) => [
 /**
  * A test area, not one of the real levels. Metres; outlines run counter-clockwise.
  * Left to right: 3 m ledge, wall-jump shaft, open floor, 30° slope, wide gap with a
- * pillar, a long hill to roll things down, and a windy pond.
+ * pillar, a seesaw, a long hill to roll things down, and a windy pond.
  */
 export const playground = {
   id: 'playground',
   name: 'Playground',
   hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
-  ink: { black: 40, helium: 12, elastic: 20, glue: 16, whiteout: 14 },
+  ink: { black: 40, helium: 12, elastic: 20, glue: 16, whiteout: 14, watercolor: 12 },
   brushes: ['rope', 'fine', 'pen', 'marker'],
   bounds: { left: -16, right: 104, bottom: -8, top: 16 },
   solids: [
@@ -55,8 +55,10 @@ export const playground = {
   crates: [
     { x: 4.4, y: 0.5, size: 1, color: WOOD },
     { x: 4.4, y: 1.5, size: 1, color: WOOD },
-    { x: 27, y: 3.6, size: 1.2, color: WOOD },
+    { x: 28.7, y: 4.1, size: 1.2, color: WOOD },
   ],
+  // The crate holds it down. A bucket of water on the other end lifts it.
+  seesaws: [{ x: 27, y: 3, height: 0.9, left: 2.3, right: 2.3 }],
   // A windy pond past the hill, to float and sail things on.
   water: [{ x: 58, y: -2.5, w: 38.5, current: -0.5 }],
   winds: [{ x: 56, y: -2.5, w: 42, h: 11, vx: 11, gust: 0.25, shelter: 0.5 }],

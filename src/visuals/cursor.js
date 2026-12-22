@@ -8,6 +8,7 @@ const TOOLS = {
   pen: { body: '#3b6fd4', cone: '#ffd23f' },
   helium: { body: '#ff6fa3', cone: '#ffd6e4' },
   elastic: { body: '#9b6bff', cone: '#e2d6ff' },
+  watercolor: { body: '#e0913a', cone: '#5aa9e6' },
   glue: { body: '#c9b8f5', cone: '#9fe3f2' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },

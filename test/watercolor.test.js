@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { createPhysics, loadPhysics } from '../src/core/physics.js';
+import { dip, INKS } from '../src/ink/inks.js';
+import { Reserves } from '../src/ink/reserves.js';
+import { createBody, makePart, shapeStroke } from '../src/ink/stroke.js';
+import { decode, encode } from '../src/replay/format.js';
+import { Timeline } from '../src/replay/timeline.js';
+import { WaterTrack } from '../src/replay/waterTrack.js';
+import { levels } from '../src/levels/index.js';
+import { DROP, DROP_AREA } from '../src/weather/paint.js';
+import { WATER_DENSITY } from '../src/weather/pool.js';
+import { drawnThing } from '../src/weather/things.js';
+import { Weather } from '../src/weather/weather.js';
+
+const DT = 1 / 60;
+const path = (...points) => points.map(([x, y]) => ({ x, y }));
+const FLAT = [[-20, -2], [20, -2], [20, 0], [-20, 0]];
+const PIT = [[-20, -2], [20, -2], [20, 3], [6, 3], [6, 0], [0, 0], [0, 3], [-20, 3]];
+
+before(loadPhysics);
+
+/** Ground with this outline, and what can be drawn and painted on it. */
+function page(ground, water) {
+  const physics = createPhysics();
+  const { RAPIER, world } = physics;
+  const solids = [{ points: path(...ground) }];
+  const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  world.createCollider(RAPIER.ColliderDesc.cuboid(20, 1).setTranslation(0, -1).setFriction(0.9), fixed);
+  const weather = new Weather({ solids, water, ink: { watercolor: 10 }, bounds: { top: 20, bottom: -10 } });
+  const strokes = [];
+  return {
+    physics,
+    weather,
+    paint: weather.paint,
+    draw(line, brush = 'fine') {
+      const part = makePart(physics, shapeStroke(line), { ...dip('black'), ...(brush === 'fine' && { width: 0.1 }) });
+      const stroke = { ...createBody(physics, [part]), parts: [part], welds: [] };
+      strokes.push(stroke);
+      return stroke;
+    },
+    pour(x, y, w, h) {
+      for (let i = 0; i < w / DROP; i++) for (let j = 0; j < h / DROP; j++) weather.paint.add(x + i * DROP, y + j * DROP);
+      return weather.paint.area * WATER_DENSITY;
+    },
+    run(seconds, each = () => {}) {
+      for (let i = 0; i < seconds / DT; i++) {
+        weather.update(DT, strokes.map(drawnThing));
+        for (const { bend } of strokes) bend?.update(DT);
+        physics.step(DT);
+        weather.flow(DT, strokes.map(drawnThing));
+        each(i);
+      }
+    },
+  };
+}
+
+const heightsOf = ({ count, y }) => [...y.subarray(0, count)].sort((a, b) => a - b);
+
+test('painted water settles level and keeps its volume', () => {
+  const { paint, pour, run } = page(PIT);
+  pour(0.2, 0.2, 2.5, 2.4); // all on one side
+  run(8);
+  const want = paint.area / 6;
+  const right = [];
+  for (let i = 0; i < paint.count; i++) if (paint.x[i] > 5) right.push(paint.y[i]);
+  const top = Math.max(...right) + DROP / 2;
+  assert.ok(Math.abs(top - want) < 0.2, `it stands ${top.toFixed(2)} m deep, not ${want.toFixed(2)}`);
+  assert.ok(heightsOf(paint)[0] > 0, 'none of it sinks into the ground');
+  assert.ok(!paint.isMoving, 'it comes to rest');
+});
+
+test('a filled bucket weighs as much as it and its water, and none leaks', () => {
+  const { paint, draw, pour, run, weather } = page(FLAT);
+  const bucket = draw(path([-0.7, 1.9], [-0.65, 0.12], [0.65, 0.12], [0.7, 1.9]));
+  run(0.5);
+  const kg = pour(-0.45, 0.25, 0.9, 0.9);
+  run(3);
+  const felt = -weather.paint.pushesOn(bucket).reduce((sum, { fy }) => sum + fy, 0) / 20;
+  assert.ok(Math.abs(felt - kg) < kg * 0.03, `it feels ${felt.toFixed(1)} kg of ${kg.toFixed(1)}`);
+  for (let i = 0; i < paint.count; i++) assert.ok(Math.abs(paint.x[i]) < 0.8, 'every drop is still inside');
+});
+
+test('water stays in a closed shape that is thrown about', () => {
+  const { physics, paint, draw, run } = page(FLAT);
+  const loop = draw(Array.from({ length: 61 }, (_, i) => ({ x: Math.cos((i / 30) * Math.PI), y: 3 + Math.sin((i / 30) * Math.PI) })));
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) paint.add(i * DROP, 3 + j * DROP);
+  run(3, (i) => {
+    if (i % 30) return;
+    const side = i % 60 ? 1 : -1;
+    loop.body.setLinvel({ x: side * 16, y: 8 }, true);
+    loop.body.setAngvel(side * 12, true);
+  });
+  const { x, y } = loop.body.translation();
+  for (let i = 0; i < paint.count; i++) assert.ok(Math.hypot(paint.x[i] - x, paint.y[i] - y) < 1.05);
+  physics.dispose();
+});
+
+test('a bowl floats in painted water, and a plain line sinks', () => {
+  const { draw, pour, run, weather } = page(PIT);
+  pour(0.2, 0.2, 5.6, 2);
+  run(2);
+  const bowl = draw(path([0.8, 2.8], [0.9, 2], [2.7, 2], [2.8, 2.8]));
+  const line = draw(path([4, 2.4], [5.4, 3.2]), 'pen');
+  run(8);
+  assert.ok(bowl.body.translation().y > 1.7, 'the bowl stays up');
+  assert.ok(weather.isAfloat(bowl.body));
+  assert.ok(line.body.translation().y < 1.6, `the line is at ${line.body.translation().y.toFixed(2)}`);
+});
+
+test('water that runs into a pool becomes part of it', () => {
+  const { paint, pour, run, weather } = page(PIT, [{ x: 0, y: 1, w: 6 }]);
+  const before = weather.pools[0].volume;
+  pour(2, 2, 1, 1);
+  const { area } = paint;
+  run(2);
+  assert.equal(paint.count, 0);
+  assert.ok(Math.abs(weather.pools[0].volume - before - area) < 1e-6);
+});
+
+test('calm water wakes up when the ground is erased', () => {
+  const { paint, pour, run, weather } = page(PIT);
+  pour(0.2, 0.2, 5.6, 0.8);
+  run(5);
+  const rest = heightsOf(paint)[0];
+  run(1);
+  assert.equal(heightsOf(paint)[0], rest, 'nothing moves while it is calm');
+  weather.setGround([{ points: path([-20, -2], [20, -2], [20, 3], [6, 3], [6, 0], [4, 0], [4, -1], [3, -1], [3, 0], [0, 0], [0, 3], [-20, 3]) }]);
+  run(2);
+  assert.ok(heightsOf(paint)[0] < -0.8, 'it runs into the hole');
+});
+
+test('drops are saved in a replay and put back where they were', async () => {
+  const drops = Array.from({ length: 300 }, (_, i) => [((i % 20) * 14) + 100, Math.floor(i / 20) * 14 + 50]).flat();
+  const still = (names, value = 0) => Object.fromEntries(names.map((name) => [name, new Array(200).fill(value)]));
+  const run = {
+    v: 1, level: { ...levels[0], ink: { ...levels[0].ink, watercolor: 5 } }, share: 0.5, frames: 200, ticks: 200, exit: 199,
+    player: still(['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right']),
+    movers: [], bodies: [], lines: [], pours: [], events: [],
+    paints: [{ at: 50, until: 200, ink: 'watercolor', width: 40, points: [100, 50], spent: 2000 }],
+    water: [{ at: 50, all: false, points: drops }, { at: 120, all: true, points: drops.map((v, i) => (i % 2 ? v : v + 300)) }],
+  };
+  delete run.level.name;
+  delete run.level.hint;
+  const { water, paints } = await decode(await encode(run));
+  assert.deepEqual(water, run.water);
+  const { paint } = page(FLAT);
+  const timeline = new Timeline({ ...run, paints });
+  const track = new WaterTrack({ water }, timeline, paint);
+  const [stop] = timeline.stops;
+  track.show(stop.start - 0.1, 40, true);
+  assert.equal(paint.count, 0);
+  track.show(stop.start + stop.length * 0.501, 50, false);
+  assert.equal(paint.count, 150);
+  track.show(stop.start + stop.length, 51, false);
+  assert.equal(paint.count, 300);
+  track.show(3, 130, false);
+  assert.equal(paint.count, 300);
+  assert.ok(Math.min(...paint.x.subarray(0, 300)) > 3.6);
+  track.show(3, 130, true);
+  assert.equal(paint.count, 300);
+});
+
+test('one unit paints the water it should', () => {
+  const reserves = new Reserves({ watercolor: 1 });
+  const kg = reserves.areaLeft({ ...INKS.watercolor, id: 'watercolor' }) * WATER_DENSITY;
+  assert.ok(Math.abs(kg - 55) < 1);
+  assert.ok(DROP_AREA < 0.03);
+});

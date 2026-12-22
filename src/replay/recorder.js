@@ -3,7 +3,7 @@ import { moveBy } from '../ink/bend.js';
 import { simplify } from '../ink/geometry.js';
 import { pieceAt } from '../ink/parts.js';
 import { BODY } from '../player/tuning.js';
-import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION } from './format.js';
+import { ANGLE, BEND_POINTS, BODY_TRACKS, CORD_POINTS, CORD_STEP, EVENTS, FOOT_REACH, MAX_FRAMES, packPose, PLAYER_TRACKS, VERSION, WATER_STEP } from './format.js';
 
 const WAIT = 60; // frames with nothing happening before the rest of the wait is left out
 const DETAIL = 0.005; // metres; saved lines stray no further than this from the real ones
@@ -45,6 +45,7 @@ export class Recorder {
       lines: [],
       pours: [],
       paints: [],
+      water: [],
       cords: [],
       events: [],
     };
@@ -54,6 +55,9 @@ export class Recorder {
     this.liveCords = new Map(); // ropes and elastic, and what is saved about each
     this.livePaints = new Map(); // what is brushed on the page, and what is saved about each
     this.unborn = new Map(); // art of lines that aren't part of the world yet
+    this.drops = 0; // painted ones, at the last look
+    this.lookedAt = -WATER_STEP;
+    this.flowed = false;
     this.left = { ...this.#game.drawing.reserves.left };
     this.heard = new WeakSet();
   }
@@ -79,6 +83,7 @@ export class Recorder {
     for (const cord of this.liveCords.values()) cord.to = run.frames;
     // One that was tied in the very last step was never seen.
     run.cords = run.cords.filter(({ from }) => from < run.frames);
+    run.water = run.water.filter(({ at }) => at < run.frames);
     for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
     return run;
@@ -92,6 +97,7 @@ export class Recorder {
     const row = []; // pairs of a track and its next value
     let news = this.#watchDrawings(row);
     news = this.#watchCords(row) || news;
+    news = this.#watchWater() || news;
     this.#readPlayer(row);
     this.#game.level.movers.forEach(({ body }, i) => {
       run.movers[i] ??= restingTracks(body, run.frames);
@@ -205,12 +211,35 @@ export class Recorder {
     return news;
   }
 
+  /** Note where all the painted water is from time to time, while it flows. Returns true while it does. */
+  #watchWater() {
+    const paint = this.#game.weather?.paint;
+    if (!paint) return false;
+    const { water, frames } = this.#run;
+    const { isMoving } = paint;
+    // A stroke is saved once it is done, with all its drops.
+    if (this.#game.drawing.drawing) return isMoving;
+    if (isMoving || paint.count !== this.drops) this.flowed = true;
+    // One more look once it has come to rest.
+    if (!this.flowed || (isMoving && frames - this.lookedAt < WATER_STEP)) return isMoving;
+    this.flowed = false;
+    this.lookedAt = frames;
+    this.drops = paint.count;
+    const places = Array.from({ length: paint.count }, (_, i) => [paint.x[i], paint.y[i]].map((v) => Math.round(v * 20) * 5));
+    // Strip by strip, because then most steps from one drop to the next are alike and take little space.
+    const strip = ([x]) => Math.floor(x / 15);
+    places.sort((a, b) => strip(a) - strip(b) || a[1] - b[1]);
+    water.push({ at: this.#now, all: true, points: places.flat() });
+    return isMoving;
+  }
+
   #onPaint(paint) {
     if (!this.#run) return;
     const { points, ink } = paint;
     const saved = { at: this.#now, until: 0, ink: ink.id, width: cm(ink.width), points: savePoints(points), spent: this.#charge(ink) };
     this.#run.paints.push(saved);
     this.livePaints.set(paint, saved);
+    if (paint.drops) this.#run.water.push({ at: saved.at, all: false, points: paint.drops.flatMap(({ x, y }) => [cm(x), cm(y)]) });
     this.quiet = 0;
   }
 

@@ -42,6 +42,10 @@
  *              value for every CORD_STEP frames. Can be left out
  *   paints     [{ at, until, ink, width, points, spent }]  each stroke that was brushed onto the page with
  *              an ink that has a tool, seen until frame `until`. Can be left out
+ *   water      [{ at, all, points }]  drops of painted water. Either those that a watercolor stroke
+ *              added, one entry for each such stroke in `paints`, or `all` there were at that
+ *              moment, about once a second while water flows. Playback works out how it moves in
+ *              between, and these keep it true. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
@@ -59,6 +63,8 @@ export const BEND_POINTS = 7;
 export const FOOT_REACH = 0.3; // metres
 export const CORD_POINTS = 9;
 export const CORD_STEP = 3;
+export const WATER_STEP = 60; // frames between two looks at all the drops
+const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce'];
@@ -97,6 +103,7 @@ export async function encode(run) {
       parts: parts.map((part) => ({ ...part, points: packPoints(part.points) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+    water: (run.water ?? []).map((drops) => ({ ...drops, points: packPoints(drops.points) })),
     paints: (run.paints ?? []).map((paint) => ({ ...paint, points: packPoints(paint.points) })),
     cords: (run.cords ?? []).map((cord) => ({ ...cord, x: cord.x.map(pack), y: cord.y.map(pack) })),
   };
@@ -195,6 +202,13 @@ function readRun(run) {
       const read = (saved) => list(saved, CORD_POINTS, CORD_POINTS).map((t) => track(t, Math.ceil((to - from) / CORD_STEP)));
       return { from, to, ...ink(cord), width: whole(cord.width, 1, 200), x: read(cord.x), y: read(cord.y) };
     }),
+    water: inOrder(list(run.water ?? [], 2000).map((drops) => {
+      check(typeof drops.all === 'boolean', 'water');
+      const points = readPoints(drops.points, 0);
+      budget.left -= points.length;
+      check(points.length <= MAX_DROPS * 2 && budget.left >= 0, 'water');
+      return { at: frame(drops.at), all: drops.all, points };
+    })),
     events: list(run.events, 20000).map((event) => {
       const [at, type, a, b] = list(event, 4, 4);
       return [frame(at), whole(type, 0, EVENTS.length - 1), whole(a), whole(b)];
