@@ -3,9 +3,11 @@ import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
+import { Stain } from '../src/core/stain.js';
 import { gradeFor } from '../src/game/grade.js';
 import { Progress } from '../src/game/progress.js';
 import { signedArea } from '../src/ink/geometry.js';
+import { Pen } from '../src/ink/pen.js';
 import { levels } from '../src/levels/index.js';
 
 before(loadPhysics);
@@ -46,3 +48,16 @@ for (const data of levels) {
     physics.dispose();
   });
 }
+
+test('the pen stops at coffee, also with a filter that looks at bodies', () => {
+  const physics = createPhysics();
+  const { RAPIER, world } = physics;
+  const stain = new Stain({ x: 2, y: -2, w: 4, h: 4 }, { RAPIER, world });
+  physics.step(1 / 60);
+  const pen = new Pen(physics);
+  const blocks = (collider) => collider.parent()?.handle !== undefined;
+  const end = pen.move({ x: 0, y: 0 }, { x: 8, y: 0 }, blocks).at(-1);
+  assert.ok(end.x > 1.5 && end.x < 2.2, `stopped at ${end.x}`);
+  assert.equal(pen.findStart({ x: 4, y: 0 }, blocks), null);
+  assert.ok(stain.collider.isSensor(), 'the player passes through');
+});

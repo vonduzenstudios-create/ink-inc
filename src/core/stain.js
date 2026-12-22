@@ -16,6 +16,8 @@ export class Stain {
       RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y])))
         .setTranslation(x + w / 2, y + h / 2)
         .setSensor(true),
+      // The pen tells solid things apart by their body, so a stain needs one too.
+      world.createRigidBody(RAPIER.RigidBodyDesc.fixed()),
     );
     this.group.position.set(x + w / 2, y + h / 2, -8);
 
