@@ -6,6 +6,8 @@ const LINE = 0.16;
 
 /** Build a level's colliders and artwork from its description (see src/levels). */
 export function buildLevel(data, { RAPIER, world, physics, scene }) {
+  const root = new THREE.Group();
+  scene.add(root);
   for (const { points, color } of data.solids) {
     const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     // Solid triangles rather than a hollow outline, so nothing can get stuck inside a wall.
@@ -15,8 +17,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       world.createCollider(RAPIER.ColliderDesc.convexHull(corners).setFriction(0.9), ground);
     }
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
-    scene.add(outlinedShape(inset(points, LINE / 2), color, { line: LINE }));
-    scene.add(grassTufts(points, color));
+    root.add(outlinedShape(inset(points, LINE / 2), color, { line: LINE }));
+    root.add(grassTufts(points, color));
   }
 
   const movable = [];
@@ -26,16 +28,18 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(30).setFriction(0.6), body);
     const e = h - 0.07;
     const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([px, py]) => ({ x: px, y: py }));
-    const art = outlinedShape(corners, color, { line: 0.14, inner: 0.05, gap: 0.15 });
+    const art = outlinedShape(corners, color, { movable: true, line: 0.14, inner: 0.05, gap: 0.15 });
     art.position.z = 1;
-    scene.add(art);
+    root.add(art);
     physics.track(body, art);
     movable.push({ body, home: { x, y } });
   }
 
-  for (const cloud of data.clouds ?? []) scene.add(cloudArt(cloud));
+  for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
 
   return {
+    /** All of the level's artwork. */
+    root,
     spawn: data.spawn,
     bounds: data.bounds,
     ink: data.ink,

@@ -6,6 +6,7 @@ import { View } from './core/view.js';
 import { Drawing } from './ink/drawing.js';
 import { playground } from './levels/playground.js';
 import { Player } from './player/player.js';
+import { Visuals } from './visuals/index.js';
 
 const physics = await createPhysics();
 const { RAPIER, world } = physics;
@@ -47,6 +48,9 @@ const drawing = new Drawing({
 });
 systems.push(drawing);
 
+const visuals = new Visuals({ physics, view, loop, getPlayer: () => player.position });
+systems.push(visuals);
+
 function restart() {
   level.reset();
   for (const system of systems) system.reset?.();
@@ -57,7 +61,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 view.snap(cameraTarget(), level.bounds);
+visuals.openPage(level);
 view.renderer.setAnimationLoop((now) => loop.frame(now));
 
 // For the browser console and automated checks.
-if (import.meta.env.DEV) window.game = { physics, view, level, loop, systems, player, drawing, restart };
+if (import.meta.env.DEV) window.game = { physics, view, level, loop, systems, player, drawing, visuals, restart };
