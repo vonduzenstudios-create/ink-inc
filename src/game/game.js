@@ -2,6 +2,7 @@ import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
 import { createPhysics } from '../core/physics.js';
 import { Drawing } from '../ink/drawing.js';
+import { brushesOf } from '../ink/inks.js';
 import { PlayerInput } from '../player/input.js';
 import { Player } from '../player/player.js';
 import { BODY } from '../player/tuning.js';
@@ -75,11 +76,16 @@ export class Game {
     this.input = new PlayerInput();
     this.player = new Player({
       RAPIER, world, scene, spawn, bottom: -Infinity,
+      findRope: (hands, reach) => this.drawing.cords.within(hands, reach),
       isAfloat: (body) => this.weather?.isAfloat(body) ?? false,
       input: { read: () => this.#readInput(), dispose: () => this.input.dispose() },
     });
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, ink, killY: bounds.bottom - 10,
+      brushes: brushesOf(data),
+      getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
+      getWeather: () => this.weather,
+      getMovers: () => this.level.movers,
       getPlayerCollider: () => this.player.collider,
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
@@ -159,7 +165,10 @@ export class Game {
     this.drawing.fixedUpdate(dt);
     this.physics.step(dt);
     const { stains } = this.level;
-    if (stains.length) this.drawing.dissolve(stains.map((stain) => stain.collider));
+    if (stains.length) {
+      this.drawing.dissolve(stains.map((stain) => stain.collider));
+      this.drawing.dissolveCords(stains.map((stain) => stain.collider));
+    }
     this.visuals.fixedUpdate();
     if (this.state === 'play') this.#check();
     this.recorder.frame();
@@ -234,6 +243,7 @@ export class Game {
     this.player.puffs.burst(x, y + 0.5, 1.2);
     this.player.puffs.burst(x, y + 1, 0.8);
     this.player.figure.mesh.visible = false;
+    this.player.motor.leaveRope();
     this.player.body.setLinvel({ x: 0, y: 0 }, true);
   }
 

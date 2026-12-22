@@ -7,6 +7,7 @@ const OUTLINE = '#141416';
 const TOOLS = {
   pen: { body: '#3b6fd4', cone: '#ffd23f' },
   helium: { body: '#ff6fa3', cone: '#ffd6e4' },
+  elastic: { body: '#9b6bff', cone: '#e2d6ff' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
 };
 

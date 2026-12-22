@@ -4,6 +4,7 @@
  *   snap  {x, y, color}   a line breaks
  *   line  {points, ink, art}   a line of ink is finished and paid for
  *   pour  {part, ink}     no more ink is being poured into a shape
+ *   blot  {x, y, ink}     a blot has soaked into the page and is paid for
  */
 const listeners = new Map();
 

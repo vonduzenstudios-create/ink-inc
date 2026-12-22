@@ -16,6 +16,7 @@ class Puppet {
   events = [];
   climbProgress = 0;
   surfaceSpeed = 0;
+  rope = null;
 }
 
 /** The player in a replay: the same figure and animation, led by saved places. */
@@ -42,8 +43,11 @@ export class Ghost extends Player {
     Object.assign(motor, unpackPose(player.pose[i]));
     motor.position = { x: mix(player.x) / 100, y: mix(player.y) / 100 };
     motor.ledge = { point: { x: motor.position.x + mix(player.ledgeX) / 100, y: motor.position.y + mix(player.ledgeY) / 100 } };
+    motor.rope = ['rope', 'cross'].includes(motor.state)
+      ? { point: motor.ledge.point, s: mix(player.climb) / 100, lean: mix(player.speed) / 100 }
+      : null;
     motor.climbProgress = player.climb[i] / 100;
-    motor.surfaceSpeed = mix(player.speed) / 10;
+    motor.surfaceSpeed = motor.rope ? 0 : mix(player.speed) / 10;
     motor.velocity = this.#velocityAt(i);
     this.ground = [mix(player.left) / 100, mix(player.right) / 100];
     this.previous = motor.position;

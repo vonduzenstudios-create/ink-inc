@@ -5,9 +5,11 @@ import { StrokeArt } from './art.js';
 import { axlePoint, pin, toLocal, toWorld, wheelRadius } from './axle.js';
 import { moveBack, moveBy } from './bend.js';
 import { Bits } from './bits.js';
+import { BlotArt } from './blotArt.js';
+import { Cords } from './cords.js';
 import { containsPoint, dist, lineMass, pathLength, signedArea } from './geometry.js';
 import { InkHud } from './hud.js';
-import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
+import { BLOT, BRUSHES, dip, INKS, PENCIL } from './inks.js';
 import { nearestOn, partMass, split, touches, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
 import { Reserves } from './reserves.js';
@@ -30,6 +32,7 @@ const END_REACH = 0.3; // how near the end of a line to start for the line to co
 const SIDE_REACH = 0.1; // how near the edge of any other part of a drawing to start to join it
 const MIN_DETAIL = 0.1; // like MIN_LENGTH, for lines that start on a drawing
 const INKING_SPEED = 9; // metres per real second while a sketch turns into ink
+const BLOT_TIME = 0.4; // seconds of holding still, after HOLD_TIME, before a blot sticks
 const INKING_TIME = 1.2; // seconds at most, so long sketches go faster
 
 /**
@@ -57,13 +60,18 @@ export class Drawing {
   #line = null; // the line being drawn
   #pressed = null; // a press on a sketch or in a closed shape, which may still become a line
   #inking = null; // the sketches being turned into ink: { jobs, held, progress, seconds, all }
+  #soaking = null; // a blot that is soaking into the page: { at, ink, art, progress, done }
+  #brushes; // the brushes this level has
   #pouring = null; // the closed shape being filled
   #waiting = []; // finished lines that the player is standing in, in groups that turn solid together
   #cursor = null;
   #hover = null;
   #listeners = new AbortController();
 
-  constructor({ physics, view, loop, ink, killY, getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {} }) {
+  constructor({
+    physics, view, loop, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
+    getMotor, getWeather, getMovers,
+  }) {
     this.#physics = physics;
     this.#view = view;
     this.#loop = loop;
@@ -73,9 +81,11 @@ export class Drawing {
     this.killY = killY;
     this.onSelect = onSelect;
     this.reserves = new Reserves(ink);
+    this.#brushes = brushes;
+    this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers });
     this.#ink = dip(Object.keys(ink)[0]);
     this.#selected = this.#ink.id;
-    this.hud = new InkHud(this.reserves, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
+    this.hud = new InkHud(this.reserves, brushes, { onSelect: (id) => this.select(id), onBrush: (id) => this.selectBrush(id), onInkAll: () => this.inkAll() });
     this.joinRing = this.#makeJoinRing();
     this.liftLabel = document.createElement('div');
     this.liftLabel.className = 'ink-cost ink-lift';
@@ -88,7 +98,7 @@ export class Drawing {
 
   #reportTool() {
     const pencil = this.#selected === 'pencil';
-    const tool = this.#fillsOnly ? this.#selected : pencil ? 'pencil' : 'pen';
+    const tool = this.#selected === 'black' ? 'pen' : this.#selected;
     this.onSelect({ tool, width: pencil ? SKETCH_WIDTH : this.#ink.width });
   }
 
@@ -99,7 +109,7 @@ export class Drawing {
 
   /** True while the mouse button is held to draw, fill or ink something. */
   get drawing() {
-    return Boolean(this.#line || this.#pouring || this.#pressed || this.#inking);
+    return Boolean(this.#line || this.#soaking || this.#pouring || this.#pressed || this.#inking);
   }
 
   select(id) {
@@ -113,13 +123,13 @@ export class Drawing {
 
   /** Change how thick ink lines are. Sketches show what they would cost with this brush. */
   selectBrush(id) {
-    if (this.drawing || !(id in BRUSHES)) return;
+    if (this.drawing || !this.#brushes.includes(id)) return;
     this.#dip(this.#ink.id, id);
     this.#reportTool();
   }
 
   #stepBrush(by) {
-    const ids = Object.keys(BRUSHES);
+    const ids = this.#brushes;
     this.selectBrush(ids[ids.indexOf(this.#ink.brush) + by]);
   }
 
@@ -135,6 +145,9 @@ export class Drawing {
     this.#line?.sketch?.dispose();
     this.#line = null;
     this.#inking = null;
+    this.#soaking?.art?.dispose();
+    this.#soaking = null;
+    this.cords.clear();
     this.#pouring = null;
     this.#pressed = null;
     this.#loop.targetTimeScale = 1;
@@ -166,6 +179,11 @@ export class Drawing {
     }
   }
 
+  /** The same for ropes and elastic. */
+  dissolveCords(colliders) {
+    for (const { chain, ink } of this.cords.dissolve(colliders)) for (const p of chain.nodes) this.bits.spray(p, ink.line, 1, 1.5);
+  }
+
   /** Width of the thickest drawn loop with this point inside it, or 0. */
   rimAround(at) {
     const loops = this.strokes.flatMap(({ body, parts }) =>
@@ -190,15 +208,18 @@ export class Drawing {
       this.#remove(stroke);
       if (stroke === this.#pouring?.stroke) this.#finish();
     }
+    this.cords.update(dt, this.killY);
   }
 
   render(alpha, realDt) {
     if (this.#pressed && (this.#pressed.age += realDt) > HOLD_TIME) this.#beginHold();
     if (this.#line) this.#extend(this.#view.screenToWorld(this.#cursor.x, this.#cursor.y));
     if (this.#pouring) this.#pour(POUR_SPEED * realDt);
+    if (this.#soaking) this.#soak(realDt);
     if (this.#inking) this.#inkMore(realDt);
     if (this.#line?.art) this.#rest(this.#line, realDt);
     if (this.#line?.changed) this.#redraw(this.#line);
+    this.cords.render(alpha, realDt);
     this.#showRing();
     this.#showCosts();
     this.#showLift();
@@ -238,6 +259,7 @@ export class Drawing {
         this.#cursor = { x: clientX, y: clientY };
         const to = this.#view.screenToWorld(clientX, clientY);
         if (this.#pressed) this.#dragFromPress(to);
+        if (this.#soaking) this.#dragFromBlot(to);
         this.#extend(to);
       }
     });
@@ -262,6 +284,10 @@ export class Drawing {
     const pencil = this.#selected === 'pencil';
     const ink = this.#ink;
     if (!pencil && this.reserves.left[ink.id] <= 0) return;
+    if (!pencil && ink.limp) {
+      this.#beginLimp(at);
+      return;
+    }
     // A sketch can continue another sketch. Anything can start on a finished drawing.
     const old = pencil ? this.#sketchEnd(at) : null;
     const anchor = old ? null : this.#anchorAt(at);
@@ -286,6 +312,31 @@ export class Drawing {
     }
     this.#line = line;
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+  }
+
+  /** Start a rope or elastic, tied to whatever is under the pen. It isn't solid, so it joins nothing. */
+  #beginLimp(at) {
+    const ink = this.#ink;
+    const tie = this.cords.tieAt(at, ink);
+    const start = this.#pens[ink.brush].findStart(tie ? this.cords.placeOf(tie) : at, this.#blocks);
+    if (!start) return;
+    const art = new StrokeArt(ink);
+    art.dry(0);
+    this.#view.scene.add(art.group);
+    this.#line = { ink, art, points: [start], base: [], held: new Map(), changed: true, joins: false, tie };
+    this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
+  }
+
+  /** What the end of a limp line would be tied to if it were let go here. */
+  #endTie({ ink, points }) {
+    return this.cords.tieAt(points.at(-1), { width: ink.width, from: points[0], elastic: ink.id === 'elastic' });
+  }
+
+  /** Let go of a rope or elastic, tied to what is at its ends now. */
+  #hang(line) {
+    const { points, ink, art } = line;
+    const ties = [line.tie ?? this.cords.tieAt(points[0], ink), this.#endTie(line)];
+    this.cords.add({ points, ink, art, ties });
   }
 
   /**
@@ -388,7 +439,7 @@ export class Drawing {
       }
       if (!line.sketch) this.reserves.spend(line.ink, step);
     }
-    if (!line.sketch) this.#holdTouched(line, known);
+    if (!line.sketch && !line.ink.limp) this.#holdTouched(line, known);
   }
 
   /** The whole path of a line, including what it continues. */
@@ -407,17 +458,24 @@ export class Drawing {
     const path = this.#path(line);
     if (line.sketch) line.sketch.set(path, { points: path, closed: false });
     else line.art.setShape({ points: line.points, closed: false });
-    line.joins = path.length > 2 && loopOf(path) !== null;
+    line.joins = !line.art?.ink.limp && path.length > 2 && loopOf(path) !== null;
   }
 
   /** Circles the start of a line that would close if let go, or the spot a new line would join. */
   #showRing() {
     let at = null;
+    const limp = this.#selected !== 'pencil' && this.#ink.limp;
     if (this.#line?.joins) [at] = this.#path(this.#line);
+    else if (this.#line?.art && limp) {
+      const tie = pathLength(this.#line.points) > MIN_LENGTH && this.#endTie(this.#line);
+      if (tie) at = this.cords.placeOf(tie);
+    }
     else if (!this.drawing && this.enabled && this.#hover && !this.#fillsOnly) {
       const cursor = this.#view.screenToWorld(this.#hover.x, this.#hover.y);
       const sketch = this.#selected === 'pencil' && this.#sketchEnd(cursor);
-      at = sketch ? sketch.path.at(-1) : this.#anchorAt(cursor)?.at;
+      const tie = limp && this.cords.tieAt(cursor, this.#ink);
+      if (tie) at = this.cords.placeOf(tie);
+      else if (!limp) at = sketch ? sketch.path.at(-1) : this.#anchorAt(cursor)?.at;
     }
     this.joinRing.visible = Boolean(at);
     if (at) this.joinRing.position.set(at.x, at.y, 3);
@@ -450,9 +508,12 @@ export class Drawing {
   #press(at) {
     if (this.#selected === 'pencil') return false;
     const sketch = this.#nearestSketch(at, SKETCH_REACH);
-    const inside = this.#fillableAt(at);
-    if (!sketch && !inside) return false;
-    this.#pressed = { sketch, inside, at, age: 0 };
+    const limp = this.#ink.limp && !this.#fillsOnly;
+    // Held still, a limp line soaks in, unless there is already something here to tie it to.
+    const blot = limp && !sketch && !this.cords.tieAt(at, this.#ink);
+    const inside = limp ? null : this.#fillableAt(at);
+    if (!sketch && !inside && !blot) return false;
+    this.#pressed = { sketch, inside, blot, at, age: 0 };
     this.#loop.targetTimeScale = DRAWING_TIME_SCALE;
     return true;
   }
@@ -481,14 +542,63 @@ export class Drawing {
   }
 
   #beginHold() {
-    const { sketch, inside } = this.#pressed;
+    const { sketch, inside, at } = this.#pressed;
     this.#pressed = null;
     if (sketch) {
       this.#beginInking([sketch]);
       return;
     }
+    if (!inside) {
+      this.#beginBlot(at);
+      return;
+    }
     inside.part.fill.pourAt(inside.local, inside.ink);
     this.#pouring = inside;
+  }
+
+  #beginBlot(cursor) {
+    const ink = this.#ink;
+    const at = this.#pens[ink.brush].findStart(cursor, this.#blocks);
+    if (!at || this.reserves.left[ink.id] < BLOT.cost) {
+      if (at) this.hud.refuse(ink.id);
+      this.#loop.targetTimeScale = 1;
+      return;
+    }
+    const art = new BlotArt(at);
+    art.show(0);
+    this.#view.scene.add(art.group);
+    this.#soaking = { at, ink, art, progress: 0, blot: null };
+  }
+
+  /** The longer the pen is held still, the more ink soaks in, until the blot sticks. */
+  #soak(realDt) {
+    const { ink, at, art, progress, blot } = this.#soaking;
+    if (blot) return;
+    const next = Math.min(1, progress + realDt / BLOT_TIME);
+    this.#soaking.progress = next;
+    this.reserves.take(ink, (next - progress) * BLOT.cost);
+    art.show(next);
+    if (next < 1) return;
+    this.#soaking.blot = this.cords.addBlot(at, art);
+    emit('blot', { ...at, ink });
+  }
+
+  /** Dragging away from a blot draws a line that is tied to it. */
+  #dragFromBlot(to) {
+    const { at } = this.#soaking;
+    if (dist(at, to) < HOLD_REACH) return;
+    this.#stopSoaking();
+    this.#loop.targetTimeScale = 1;
+    this.#begin(at);
+  }
+
+  /** A blot that isn't done gives its ink back. */
+  #stopSoaking() {
+    const { ink, art, progress, blot } = this.#soaking;
+    this.#soaking = null;
+    if (blot) return;
+    art.dispose();
+    this.reserves.take(ink, -progress * BLOT.cost);
   }
 
   /** What inking every finished sketch would cost, and whether there is enough ink. */
@@ -529,6 +639,7 @@ export class Drawing {
   #lineFrom(sketch, held) {
     const { raw, ink } = sketch;
     const line = { ink, points: raw, base: [], held };
+    if (ink.limp) return line;
     this.#holdTouched(line, 0);
     // Going on from an end works from either end of the sketch.
     for (const path of [raw, [...raw].reverse()]) {
@@ -563,9 +674,13 @@ export class Drawing {
       line.art = new StrokeArt(line.ink);
       line.art.dry(0);
       this.#view.scene.add(line.art.group);
-      this.#present(line);
+      if (line.ink.limp) emit('line', line);
+      else this.#present(line);
     }
-    this.#solidifySoon(jobs.map(({ line }) => line));
+    const lines = jobs.map(({ line }) => line);
+    const solid = lines.filter(({ ink }) => !ink.limp);
+    if (solid.length) this.#solidifySoon(solid);
+    for (const line of lines) if (line.ink.limp) this.#hang(line);
   }
 
   /** Letting go early leaves the sketch as it was and gives the ink back. */
@@ -608,7 +723,8 @@ export class Drawing {
   #finish() {
     // Only inking a single sketch needs the button to be held.
     if (this.#inking?.all) return;
-    if (this.#pouring || this.#pressed || this.#inking) {
+    if (this.#pouring || this.#pressed || this.#inking || this.#soaking) {
+      if (this.#soaking) this.#stopSoaking();
       if (this.#inking) this.#stopInking();
       if (this.#pouring) emit('pour', { part: this.#pouring.part, ink: this.#pouring.ink });
       this.#pouring = null;
@@ -633,6 +749,11 @@ export class Drawing {
       this.reserves.refund(line.ink, length);
       line.art.dispose();
       this.#dropHeld(line);
+      return;
+    }
+    if (line.ink.limp) {
+      emit('line', line);
+      this.#hang(line);
       return;
     }
     this.#present(line);

@@ -198,6 +198,38 @@ export function climb(t, ledge) {
   return mix(gripping, free, release);
 }
 
+/**
+ * Holding a rope with both hands and the feet. `point` is where, in figure space, `s` is how far
+ * along the rope that is, which moves one hand over the other, and `lean` is the rope's slant.
+ */
+export function onRope(point, s, lean) {
+  const step = Math.cos((s / 0.62) * Math.PI * 2);
+  const below = (d, side = 0) => [
+    point.x - Math.sin(lean) * d - Math.cos(lean) * side,
+    point.y - Math.cos(lean) * d + Math.sin(lean) * side,
+  ];
+  const [hipX, hipY] = below(0.82 - step * 0.02, 0.17);
+  const hand = ([x, y]) => ({ x, y });
+  return build({
+    hipX, hipY, lean: lean + 0.12, bend: 0.12, nod: -0.25,
+    near: [...below(1.3 + step * 0.13, -0.03), -0.5 + lean], far: [...below(1.36 - step * 0.13, 0.03), -0.7 + lean],
+    nearArm: hand(below(-0.02 + step * 0.13)), farArm: hand(below(0.02 - step * 0.13)),
+  });
+}
+
+/** Hanging under a rope and crossing it hand over hand. */
+export function crossing(point, s, lean, time) {
+  const step = Math.cos((s / 0.8) * Math.PI * 2);
+  const a = lean + Math.sin(time * 1.7) * 0.03;
+  const kick = Math.sin((s / 0.8) * Math.PI * 2) * 0.16;
+  return build({
+    hipX: point.x - Math.sin(a) * 0.96, hipY: point.y - Math.cos(a) * 0.96, lean: a, bend: 0.05, nod: -0.2,
+    near: [point.x - Math.sin(a * 1.4) * 1.7 + kick, point.y - 1.7 + Math.abs(kick) * 0.4, -0.6],
+    far: [point.x - 0.12 - Math.sin(a * 1.7) * 1.7 - kick, point.y - 1.64, -0.9],
+    nearArm: { x: point.x + 0.17 * step, y: point.y + 0.02 }, farArm: { x: point.x - 0.17 * step, y: point.y + 0.02 },
+  });
+}
+
 /** Leaning on something heavy. The legs come from the walk cycle. */
 export function push(phase, speed, strain) {
   const walk = run(phase, Math.max(speed, 0.5) * 0.7);

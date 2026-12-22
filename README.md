@@ -19,6 +19,14 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. It is in the test area, `?playground`.
 
+## Blots, rope and elastic
+
+These are only in the test area so far, `?playground`. A level gets the rope brush with `rope: true`, and elastic by listing `elastic` in its `ink`.
+
+- **Blots:** with the rope brush or elastic in hand, hold the pen still and the ink soaks into the page. The blot sticks there, even in mid-air. It costs 1.5 units, nothing collides with it, and solid lines can't be tied to it.
+- **Rope:** draw from a blot and let go, and it falls into a hanging rope. Draw between two blots to make one to cross. Rope is also tied to drawings, balloons, crates and the ground if it starts or ends there; a green ring shows where. Jump at a rope to grab it. Up and Down climb, Left and Right swing or cross, and Jump leaps off.
+- **Elastic:** stretch it between two places and land on it. Hold Jump to be thrown higher each time, up to about 6 m above it.
+
 ## Scores
 
 A run gets up to 1000 points for the share of the level's `ink` that is left, and up to 500 for the share of its `time` that is left. The clock starts with the first move or ink, and runs on game time, so it nearly stands still while the player draws. Pencil sketches made before that are free. Taking longer than the level's `time` only means no points for time. A good run without rushing should leave about two thirds of it. The points are worked out in `src/scores/rules.js`, and the grades are in `src/game/grade.js`.
@@ -27,7 +35,7 @@ A run gets up to 1000 points for the share of the level's `ink` that is left, an
 
 - `src/main.js` starts the game and runs the list of systems.
 - `src/core/` has the physics world (Rapier 2D), fixed-step loop, camera and level builder.
-- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load.
+- `src/ink/` has drawing: the pen, ink reserves, and turning lines into physical objects. `inks.js` lists every ink and brush, `parts.js` joins strokes into one drawing, and `bend.js` makes drawings bend and snap under a load. `cords.js` has rope, elastic and blots; `chain.js` works out how a limp line hangs and `band.js` how a stretched one pushes back.
 - `src/art/` has the ink line style, notebook paper and palette.
 - `src/visuals/` has what brings the page to life, such as levels that sketch themselves in. It only watches the game and never changes how it plays.
 - `src/game/` runs the levels: loading, hazards, the exit, grades and saved best runs.

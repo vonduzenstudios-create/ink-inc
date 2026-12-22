@@ -37,6 +37,11 @@ export class Reserves {
     this.left[ink.id] = Math.min(this.capacity[ink.id], this.left[ink.id] + (metres * ink.cost) / METRES_PER_UNIT);
   }
 
+  /** Use up a number of units, or give them back if it is negative. */
+  take(ink, units) {
+    this.left[ink.id] = Math.min(this.capacity[ink.id], Math.max(0, this.left[ink.id] - units));
+  }
+
   /** Share of the level's ink that is still left, from 0 to 1. */
   get share() {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);

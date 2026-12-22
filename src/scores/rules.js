@@ -1,4 +1,4 @@
-import { BRUSHES, INKS } from '../ink/inks.js';
+import { BRUSHES, brushesOf, INKS } from '../ink/inks.js';
 
 /** What the game and the score server have to agree on. Has no DOM or three.js, so both can use it. */
 
@@ -17,7 +17,7 @@ const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'time'
  */
 export function boardOf(level) {
   const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].fillCost]);
-  const brushes = Object.entries(BRUSHES).map(([id, { cost }]) => [id, cost]);
+  const brushes = brushesOf(level).map((id) => [id, BRUSHES[id].cost]);
   const layout = JSON.stringify([level, costs, brushes], (key, value) => {
     if (COSMETIC.has(key)) return undefined;
     // Level data is partly worked out, so ignore rounding errors.
@@ -59,8 +59,8 @@ export function scoreSql(row, level) {
   return `(${INK_POINTS} * MAX(0, ${most} - ${row}.used) / ${most} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
 }
 
-/** Thousandths of a unit of ink that a replay's lines and pours took. */
-export const inkUsed = ({ lines, pours }) => [...lines, ...pours].reduce((sum, { spent }) => sum + spent, 0);
+/** Thousandths of a unit of ink that a replay's lines, pours and blots took. */
+export const inkUsed = ({ lines, pours, blots = [] }) => [...lines, ...pours, ...blots].reduce((sum, { spent }) => sum + spent, 0);
 
 /** A name with tidy spaces, or null if it can't be used. Rude words are left to the server. */
 export function tidyName(text) {

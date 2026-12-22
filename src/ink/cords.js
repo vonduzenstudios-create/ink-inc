@@ -1,0 +1,559 @@
+import { BODY } from '../player/tuning.js';
+import { toLocal, toWorld } from './axle.js';
+import { pushes, wrap } from './band.js';
+import { moveBy } from './bend.js';
+import { BlotArt } from './blotArt.js';
+import { Chain } from './chain.js';
+import { dist, pathLength, resample } from './geometry.js';
+import { nearestOn, pieceAt } from './parts.js';
+
+/*
+ * Ropes and elastic: lines that aren't solid, but hang from what their ends are tied to. That is
+ * a blot of ink on the page, a drawing, or something in the level. They hang, swing and drape by
+ * themselves (chain.js). Elastic that is stretched between two ties is a trampoline (band.js).
+ */
+
+const SPACING = 0.18; // metres between the points of a line
+const MAX_NODES = 90;
+const ROPE_STIFFNESS = 8e5; // newtons to stretch a rope to twice its length
+const ELASTIC_STIFFNESS = 8e4;
+const SOFTER = 1.5; // metres added to the length of elastic to work out how stiff it is, so short ones aren't walls
+const TAUT = 0.88; // length of elastic at rest, compared to the distance it was stretched over
+const TOO_FAR = 4; // stretched to this many times its length, elastic slips off what pulls on it
+
+const PLAYER_BOOST = 1.35; // how much of the energy a stretched band gives back to a player who jumps,
+const PLAYER_BOUNCE = 0.65; // to one who doesn't,
+const THING_BOUNCE = 0.85; // and to anything else
+
+const BLOT_REACH = 0.35; // how near a blot a line must start or end to be tied to it
+const DRAWING_REACH = 0.12; // the same from the edge of a drawing
+const GROUND_REACH = 0.12; // and from the edge of something in the level
+const RETIE_REACH = 0.4; // how far a drawing may have moved when it was joined to another, or snapped
+const FLOOR = 0.7; // a surface that faces up more than this is a floor
+const DRAG_ALONG = 0.55; // share of its speed that a line keeps while it slides over something
+const SKIN = 0.004;
+
+/** A rope or a piece of elastic. The player holds on to it by its distance `s` from the start. */
+export class Cord {
+  gone = false;
+  wobble = 0; // how far elastic still swings after something left it
+  age = 0;
+
+  constructor({ points, ink, art, ties }) {
+    this.ink = ink;
+    this.art = art;
+    this.ties = ties;
+    this.elastic = ink.id === 'elastic';
+    const path = pathLength(points);
+    const gap = dist(points[0], points.at(-1));
+    this.length = this.elastic ? (ties[0] && ties[1] ? Math.min(path, gap) : path) * TAUT : path;
+    const count = Math.max(4, Math.min(MAX_NODES, Math.round(path / SPACING) + 1));
+    this.chain = new Chain(resample(points, path / (count - 1)), {
+      length: this.length,
+      density: ink.density * ink.width,
+      stiffness: this.elastic ? ELASTIC_STIFFNESS : ROPE_STIFFNESS,
+    });
+    this.met = new Map(); // what elastic has near it: { side, on }
+    this.before = this.points;
+  }
+
+  get points() {
+    return this.chain.nodes.map(({ x, y }) => ({ x, y }));
+  }
+
+  /** Tied at both ends, so that one can cross it. */
+  get span() {
+    return Boolean(this.ties[0] && this.ties[1]);
+  }
+
+  pointAt(s) {
+    return this.#mix(s, 'x', 'y');
+  }
+
+  velocityAt(s) {
+    return this.#mix(s, 'vx', 'vy');
+  }
+
+  /** The direction in which the distance along it grows. */
+  tangentAt(s) {
+    const { i } = this.chain.locate(s);
+    const [a, b] = [this.chain.nodes[i], this.chain.nodes[i + 1]];
+    const d = dist(a, b) || 1;
+    return { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
+  }
+
+  #mix(s, kx, ky) {
+    const { i, t } = this.chain.locate(s);
+    const [a, b] = [this.chain.nodes[i], this.chain.nodes[i + 1]];
+    return { x: a[kx] + (b[kx] - a[kx]) * t, y: a[ky] + (b[ky] - a[ky]) * t };
+  }
+
+  /** Someone grabs it here at this speed, and it moves on with them. */
+  takeOn(s, velocity) {
+    const { i } = this.chain.locate(s);
+    for (const node of [this.chain.nodes[i], this.chain.nodes[i + 1]]) Object.assign(node, { vx: velocity.x, vy: velocity.y });
+  }
+
+  /** What hangs on it was held back by something solid, this far from where it would have been. */
+  holdBack(s, { x, y }) {
+    const d = Math.hypot(x, y);
+    const { i } = this.chain.locate(s);
+    for (const node of [this.chain.nodes[i], this.chain.nodes[i + 1]]) {
+      node.x += x;
+      node.y += y;
+      const into = Math.min(0, (node.vx * x + node.vy * y) / d);
+      node.vx -= (into * x) / d;
+      node.vy -= (into * y) / d;
+    }
+  }
+}
+
+export class Cords {
+  list = [];
+  blots = [];
+  #physics;
+  #scene;
+  #getStrokes;
+  #getMovers;
+  #getMotor;
+  #getWeather;
+  #art = new Map(); // of blots
+
+  /**
+   * @param getStrokes gives the finished drawings
+   * @param getMovers gives what can move in the level: { body, outline }
+   * @param getMotor gives the player's motor, or null while they aren't there
+   * @param getWeather gives the water and wind, or null
+   */
+  constructor({ physics, scene, getStrokes, getMovers = () => [], getMotor = () => null, getWeather = () => null }) {
+    this.#physics = physics;
+    this.#scene = scene;
+    this.#getStrokes = getStrokes;
+    this.#getMovers = getMovers;
+    this.#getMotor = getMotor;
+    this.#getWeather = getWeather;
+  }
+
+  addBlot({ x, y }, art = null) {
+    const blot = { x, y };
+    if (!art) this.#scene.add((art = new BlotArt(blot)).group);
+    this.#art.set(blot, art);
+    this.blots.push(blot);
+    return blot;
+  }
+
+  /** Make a finished line part of the world. */
+  add({ points, ink, art, ties }) {
+    const path = [...points];
+    // Lines are tied to the very spot, not just near it.
+    if (ties[0]) path.unshift(this.placeOf(ties[0]));
+    if (ties[1]) path.push(this.placeOf(ties[1]));
+    const cord = new Cord({ points: path, ink, art, ties });
+    this.list.push(cord);
+    cord.art.setShape({ points: cord.points, closed: false });
+    return cord;
+  }
+
+  clear() {
+    for (const cord of [...this.list]) this.remove(cord);
+    for (const art of this.#art.values()) art.dispose();
+    this.#art.clear();
+    this.blots = [];
+  }
+
+  remove(cord) {
+    cord.gone = true;
+    cord.art.dispose();
+    this.list = this.list.filter((c) => c !== cord);
+  }
+
+  /**
+   * What a line that starts or ends at a point would be tied to, or null.
+   * @param from where the line started, if this is its end
+   */
+  tieAt(at, { width = 0.1, from = null, elastic = false } = {}) {
+    const near = (p) => from && dist(p, from) < 0.3; // both ends in the same place
+    const blot = nearest(this.blots, (b) => dist(b, at));
+    if (blot && blot.d < BLOT_REACH && !near(blot.item)) return { at: { x: blot.item.x, y: blot.item.y } };
+    const tie = this.#drawingAt(at, DRAWING_REACH + width / 2);
+    if (tie) return near(this.placeOf(tie)) ? null : tie;
+    return this.#groundAt(at, GROUND_REACH + width / 2, elastic ? null : from);
+  }
+
+  #drawingAt(at, reach) {
+    let best = null;
+    let gap = reach;
+    for (const stroke of this.#getStrokes()) {
+      for (const part of stroke.parts) {
+        const found = nearestOn({ points: worldPoints(stroke, part), closed: part.closed }, at);
+        const d = found.d - part.ink.width / 2;
+        if (d < gap) [gap, best] = [d, { stroke, part, i: found.i }];
+      }
+    }
+    return best;
+  }
+
+  #groundAt(at, reach, from) {
+    const { world, RAPIER } = this.#physics;
+    const drawn = new Set(this.#getStrokes().map(({ body }) => body.handle));
+    const player = this.#getMotor()?.body.handle;
+    const counts = (collider) => {
+      const handle = collider.parent()?.handle;
+      return handle !== player && !drawn.has(handle);
+    };
+    const found = world.projectPoint(at, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, counts);
+    if (!found) return null;
+    const { x, y } = found.point;
+    const d = dist(found.point, at);
+    if (d > reach && !found.isInside) return null;
+    if (from && dist(found.point, from) < 0.3) return null;
+    // A rope that is let down to the floor should hang free, not be nailed to it.
+    if (from && from.y > at.y + 0.5 && (at.y - y) / (d || 1) > FLOOR) return null;
+    const body = found.collider.parent();
+    return body && !body.isFixed() ? { body, local: toLocal(body, { x, y }) } : { at: { x, y } };
+  }
+
+  /** Where a tie is now. */
+  placeOf(tie) {
+    if (tie.at) return tie.at;
+    if (tie.stroke) {
+      const { stroke, part, i } = tie;
+      const p = part.points[i];
+      return toWorld(stroke.body, stroke.bend ? moveBy(stroke.bend.poseOf(part, 1, pieceAt(part, i)), p) : p);
+    }
+    return toWorld(tie.body, tie.local);
+  }
+
+  /** The nearest rope that hands at `at` can reach, as { cord, s, point }, or null. */
+  within(at, { x: reach, up, down }) {
+    let best = null;
+    let least = Infinity;
+    for (const cord of this.list) {
+      if (cord.elastic || (!cord.ties[0] && !cord.ties[1])) continue;
+      const { nodes, spacing } = cord.chain;
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const [a, b] = [nodes[i], nodes[i + 1]];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        const point = { x: a.x + dx * t, y: a.y + dy * t };
+        const d = dist(point, at);
+        if (d >= least || Math.abs(point.x - at.x) > reach || point.y - at.y > up || at.y - point.y > down) continue;
+        [least, best] = [d, { cord, s: (i + t) * spacing, point }];
+      }
+    }
+    return best;
+  }
+
+  /** Remove every line that overlaps one of these colliders. Returns their points, for the splinters. */
+  dissolve(colliders) {
+    const lost = this.list.filter(({ chain }) => chain.nodes.some((p) => colliders.some((c) => c.containsPoint(p))));
+    for (const cord of lost) this.remove(cord);
+    return lost;
+  }
+
+  /** One fixed step, after the player's and before the physics engine's. */
+  update(dt, killY) {
+    for (const { bend } of this.#getStrokes()) bend?.pulls.clear();
+    if (!this.list.length) return;
+    this.things = null;
+    for (const cord of [...this.list]) {
+      cord.before = cord.points;
+      cord.age += dt;
+      this.#keepTies(cord);
+      const ends = cord.ties.map((tie) => tie && this.#endOf(tie));
+      const taut = cord.elastic && ends[0] && ends[1] && dist(ends[0], ends[1]) > cord.length;
+      if (taut) this.#stretch(cord, ends, dt);
+      else this.#hang(cord, ends, dt);
+      if (cord.chain.nodes.every(({ y }) => y < killY)) this.remove(cord);
+    }
+  }
+
+  /** Drawings are taken apart and put together again when lines join them or they snap. */
+  #keepTies(cord) {
+    const strokes = this.#getStrokes();
+    cord.ties = cord.ties.map((tie) => {
+      if (!tie) return null;
+      if (tie.stroke && (!strokes.includes(tie.stroke) || !tie.stroke.parts.includes(tie.part))) {
+        const stroke = strokes.find(({ parts }) => parts.includes(tie.part));
+        tie = stroke ? { ...tie, stroke } : this.#drawingAt(tie.last, RETIE_REACH);
+      }
+      if (tie) tie.last = this.placeOf(tie);
+      return tie;
+    });
+  }
+
+  /** What a tied end moves with, as Chain wants it. */
+  #endOf(tie) {
+    const { x, y } = tie.last;
+    const body = tie.stroke?.body ?? tie.body;
+    if (!body || body.isFixed()) return { x, y, vx: 0, vy: 0, gravity: 0, give: () => 0 };
+    const v = body.linvel();
+    const c = body.worldCom();
+    const spin = body.angvel();
+    const mass = body.mass();
+    const inertia = body.principalInertia();
+    const [rx, ry] = [x - c.x, y - c.y];
+    return {
+      x, y,
+      vx: v.x - spin * ry,
+      vy: v.y + spin * rx,
+      gravity: this.#gravity,
+      give: (nx, ny) => 1 / mass + (rx * ny - ry * nx) ** 2 / inertia,
+    };
+  }
+
+  get #gravity() {
+    return Math.abs(this.#physics.world.gravity.y);
+  }
+
+  /** Pull on what an end is tied to. */
+  #pull({ stroke, part, i, body = stroke?.body, last }, impulse, dt) {
+    if (!body || body.isFixed()) return;
+    body.applyImpulseAtPoint(impulse, last, true);
+    if (stroke?.bend) load(stroke.bend, stroke.bend.blockOf(part, pieceAt(part, i)), body, last, impulse, dt);
+  }
+
+  /** A line that isn't stretched over anything: it hangs, swings, and lies on what is under it. */
+  #hang(cord, ends, dt) {
+    const { chain, ink } = cord;
+    const motor = this.#getMotor();
+    const grip = motor?.grip?.cord === cord ? motor.grip : null;
+    const weather = this.#getWeather();
+    const flow = (x, y) => {
+      if (!weather) return { x: 0, y: 0, thickness: 0.02, lift: 0 };
+      const { x: vx, y: vy, density, wet } = weather.flowAt(x, y);
+      return { x: vx, y: vy, thickness: (0.6 * density) / ink.density + 0.02, lift: wet ? density / ink.density : 0 };
+    };
+    if (cord.wobble) cord.wobble = 0;
+    cord.met.clear();
+    const from = cord.before;
+    const given = chain.step(dt, {
+      ends,
+      gravity: this.#gravity,
+      flow,
+      load: grip && { s: grip.s, mass: BODY.mass, push: grip.push },
+    });
+    cord.ties.forEach((tie, k) => tie && this.#pull(tie, given[k], dt));
+    this.#keepOut(cord, from);
+    if (grip) motor.follow(cord.pointAt(grip.s), dt);
+  }
+
+  /** Stop the points of a line at solid things. */
+  #keepOut(cord, from) {
+    const { RAPIER, world } = this.#physics;
+    const { nodes } = cord.chain;
+    const skipped = new Set(cord.ties.map((tie) => (tie?.stroke?.body ?? tie?.body)?.handle));
+    skipped.add(this.#getMotor()?.body.handle);
+    const counts = (collider) => !skipped.has(collider.parent()?.handle);
+    const ball = new RAPIER.Ball(cord.ink.width / 2);
+    nodes.forEach((node, k) => {
+      if ((k === 0 && cord.ties[0]) || (k === nodes.length - 1 && cord.ties[1])) return;
+      const start = from[k];
+      const move = { x: node.x - start.x, y: node.y - start.y };
+      const length = Math.hypot(move.x, move.y);
+      if (length < 1e-6) return;
+      const hit = world.castShape(start, 0, move, ball, 0, 1 + SKIN / length, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, counts);
+      if (!hit) return;
+      const { x: nx, y: ny } = hit.normal1;
+      const t = Math.max(0, hit.time_of_impact - SKIN / length);
+      const rest = (1 - t) * (-move.x * ny + move.y * nx) * DRAG_ALONG; // slides on along the surface
+      const out = hit.time_of_impact === 0 ? SKIN * 3 : 0; // something moved into it
+      node.x = start.x + move.x * t - ny * rest + nx * out;
+      node.y = start.y + move.y * t + nx * rest + ny * out;
+      const along = (-node.vx * ny + node.vy * nx) * DRAG_ALONG;
+      node.vx = -ny * along;
+      node.vy = nx * along;
+    });
+  }
+
+  /** Elastic between two ties. It pulls them together, and throws back what presses into it. */
+  #stretch(cord, ends, dt) {
+    const [a, b] = ends;
+    const gap = dist(a, b);
+    const normal = { x: -(b.y - a.y) / gap, y: (b.x - a.x) / gap };
+    const presses = { 1: [], [-1]: [] };
+    for (const thing of this.#thingsNear(cord)) {
+      const side = this.#meet(cord, thing, a, b, normal);
+      if (side) for (const p of thing.points) presses[side].push({ x: p.x - normal.x * side * thing.radius, y: p.y - normal.y * side * thing.radius, thing });
+    }
+    const sides = [1, -1].map((side) => ({ side, path: wrap(a, b, side, presses[side]) })).filter(({ path }) => path.length > 2);
+    if (!sides.length) sides.push({ side: 0, path: [a, b] });
+    let most = null;
+    for (const { side, path } of sides) {
+      const length = pathLength(path);
+      if (length > cord.length * TOO_FAR) {
+        // Let whatever it is through, until it is clear of the band again.
+        for (const { thing } of path.slice(1, -1)) cord.met.delete(thing.key);
+        continue;
+      }
+      // An end that is tied to something light mustn't be jerked past the other in one step.
+      const ease = a.give(normal.y, -normal.x) + b.give(normal.y, -normal.x);
+      // And something light that lands on it has to be slowed down over several steps, or it would
+      // come off faster than it came.
+      const heaviest = Math.max(0, ...path.slice(1, -1).map(({ thing }) => thing.body.mass())) || Infinity;
+      const stiffness = Math.min(ELASTIC_STIFFNESS / (cord.length + SOFTER), 0.5 / (ease * dt * dt || 1e-9), (0.1 * heaviest) / dt ** 2);
+      const pull = stiffness * Math.max(0, length - cord.length);
+      const ways = pushes(path);
+      this.#pull(cord.ties[0], scaled(ways[0], pull * dt), dt);
+      this.#pull(cord.ties[1], scaled(ways.at(-1), pull * dt), dt);
+      this.#throw(path, ways, pull, normal, side, dt);
+      if (!most || length > most.length) most = { side, path, length };
+    }
+    this.#shape(cord, most?.path ?? [a, b], normal, most?.side ?? 0, dt);
+  }
+
+  /** Push back what presses into a band. */
+  #throw(path, ways, pull, normal, side, dt) {
+    const total = new Map();
+    path.slice(1, -1).forEach(({ thing, x, y }, k) => {
+      const way = ways[k + 1];
+      if (!total.has(thing)) total.set(thing, []);
+      total.get(thing).push({ way, x, y });
+    });
+    for (const [thing, places] of total) {
+      const { body, motor } = thing;
+      const v = body.linvel();
+      const leaving = places.reduce((sum, { way }) => sum + v.x * way.x + v.y * way.y, 0) > 0;
+      let share = 1;
+      if (leaving) share = !motor ? THING_BOUNCE : motor.springing ? PLAYER_BOOST : PLAYER_BOUNCE;
+      // A light thing is only thrown as fast as it can be followed.
+      const force = Math.min(pull * share, (body.mass() * 25) / dt / places.length);
+      for (const { way, x, y } of places) {
+        const impulse = scaled(way, force * dt);
+        if (motor) body.applyImpulse(impulse, true);
+        else {
+          body.applyImpulseAtPoint(impulse, { x, y }, true);
+          if (thing.stroke?.bend) load(thing.stroke.bend, thing.blockAt({ x, y }), body, { x, y }, impulse, dt);
+        }
+      }
+      motor?.onBand({ x: normal.x * side, y: normal.y * side });
+    }
+  }
+
+  /** The side from which something presses into a band, or 0 if it doesn't. */
+  #meet(cord, { key, points, radius, motor }, a, b, normal) {
+    const gap = dist(a, b);
+    let low = Infinity;
+    let high = -Infinity;
+    for (const p of points) {
+      const along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / gap;
+      if (along <= 0 || along >= gap) continue;
+      const height = (p.x - a.x) * normal.x + (p.y - a.y) * normal.y;
+      low = Math.min(low, height - radius);
+      high = Math.max(high, height + radius);
+    }
+    if (low > high) {
+      cord.met.delete(key);
+      return 0;
+    }
+    // It counts once it has been wholly on one side. Coming in past an end, it goes behind the band.
+    if (low > 0 || high < 0) {
+      cord.met.set(key, { side: low > 0 ? 1 : -1, on: false });
+      return 0;
+    }
+    const met = cord.met.get(key);
+    if (!met) return 0;
+    // The player can jump up through a band to land on it.
+    if (motor && normal.y * met.side < -0.5) return 0;
+    if (!met.on) {
+      met.on = true;
+      const v = motor?.velocity;
+      const speed = v ? Math.abs(v.x * normal.x + v.y * normal.y) : 0;
+      if (speed > 2) motor.emit('bounce', { speed });
+    }
+    return met.side;
+  }
+
+  /** Everything that can press into this band, as points with a radius around them. */
+  #thingsNear(cord) {
+    this.things ??= [...this.#thingsNow()];
+    const tied = cord.ties.map((tie) => (tie.stroke?.body ?? tie.body)?.handle);
+    return this.things.filter(({ body }) => !tied.includes(body.handle));
+  }
+
+  *#thingsNow() {
+    for (const stroke of this.#getStrokes()) {
+      const { body, parts } = stroke;
+      if (body.isFixed()) continue;
+      const lines = parts.map((part) => ({ part, points: worldPoints(stroke, part) }));
+      const radius = Math.max(...parts.map(({ ink }) => ink.width / 2));
+      const blockAt = (at) => {
+        const best = nearest(lines, ({ part, points }) => nearestOn({ points, closed: part.closed }, at).d).item;
+        return stroke.bend.blockOf(best.part, pieceAt(best.part, nearestOn({ points: best.points, closed: best.part.closed }, at).i));
+      };
+      yield { key: stroke, stroke, body, radius, blockAt, points: lines.flatMap(({ points }) => points) };
+    }
+    for (const { body, outline } of this.#getMovers()) {
+      if (body.isDynamic()) yield { key: body.handle, body, radius: 0, points: outline.map((p) => toWorld(body, p)) };
+    }
+    const motor = this.#getMotor();
+    if (!motor || motor.grip || !['air', 'wall', 'ground'].includes(motor.state)) return;
+    const { x, y } = motor.body.translation();
+    const [w, h] = [BODY.halfWidth, BODY.halfHeight];
+    const points = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+    yield { key: 'player', motor, body: motor.body, radius: 0, points };
+  }
+
+  /** Put the points of a band along its path. Once let go, it swings to and fro for a moment. */
+  #shape(cord, path, normal, side, dt) {
+    const { nodes } = cord.chain;
+    if (side) {
+      const deepest = Math.max(...path.map((p) => Math.abs((p.x - path[0].x) * normal.x + (p.y - path[0].y) * normal.y)));
+      cord.wobble = -side * Math.min(0.5, deepest);
+      cord.swing = 0;
+    } else if (cord.wobble) {
+      cord.swing += dt;
+      if (cord.swing > 1.2) cord.wobble = 0;
+    }
+    const spread = resample(path, pathLength(path) / (nodes.length - 1));
+    const swing = side || !cord.wobble ? 0 : cord.wobble * Math.exp(-4.5 * cord.swing) * Math.cos(42 * cord.swing);
+    nodes.forEach((node, i) => {
+      const p = spread[Math.min(i, spread.length - 1)];
+      const off = swing * Math.sin((Math.PI * i) / (nodes.length - 1));
+      const x = p.x + normal.x * off;
+      const y = p.y + normal.y * off;
+      Object.assign(node, { vx: (x - node.x) / dt, vy: (y - node.y) / dt, x, y });
+    });
+  }
+
+  render(alpha, realDt) {
+    for (const cord of this.list) {
+      const { art, chain, before } = cord;
+      cord.wet = cord.wet === false ? false : art.dry(realDt);
+      const points = chain.nodes.map(({ x, y }, i) => ({ x: before[i].x + (x - before[i].x) * alpha, y: before[i].y + (y - before[i].y) * alpha }));
+      const moved = cord.shown?.every((p, i) => dist(p, points[i]) < 0.002);
+      if (moved) continue;
+      cord.shown = points;
+      art.setShape({ points, closed: false });
+    }
+    for (const art of this.#art.values()) art.dry(realDt);
+  }
+}
+
+/** Count a push on a drawing as a load on the part that takes it, so that it bends and can snap. */
+function load(bend, block, body, at, impulse, dt) {
+  const o = body.translation();
+  const sum = bend.pulls.get(block) ?? { fx: 0, fy: 0, torque: 0 };
+  const fx = impulse.x / dt;
+  const fy = impulse.y / dt;
+  sum.fx += fx;
+  sum.fy += fy;
+  sum.torque += (at.x - o.x) * fy - (at.y - o.y) * fx;
+  bend.pulls.set(block, sum);
+}
+
+const scaled = ({ x, y }, k) => ({ x: x * k, y: y * k });
+
+function nearest(items, gap) {
+  let best = null;
+  for (const item of items) {
+    const d = gap(item);
+    if (!best || d < best.d) best = { item, d };
+  }
+  return best;
+}
+
+function worldPoints({ body, bend }, part) {
+  return (bend?.pointsOf(part) ?? part.points).map((p) => toWorld(body, p));
+}

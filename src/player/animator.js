@@ -1,8 +1,11 @@
 import { MOVE } from './tuning.js';
-import { airborne, climb, hang, idle, mix, push, run, skid, smooth, strideLength, wallSlide } from './poses.js';
+import { airborne, climb, crossing, hang, idle, mix, onRope, push, run, skid, smooth, strideLength, wallSlide } from './poses.js';
 
 const TURN_TIME = 0.1;
-const BLEND_TIME = { ground: 0.1, air: 0.13, wall: 0.12, hang: 0.12, climb: 0.1, skid: 0.08, push: 0.16 };
+const BLEND_TIME = { ground: 0.1, air: 0.13, wall: 0.12, hang: 0.12, climb: 0.1, rope: 0.12, cross: 0.12, skid: 0.08, push: 0.16 };
+
+/** Clips in which the hands hold on to something, so they stay where they are. */
+const HOLDING = new Set(['hang', 'climb', 'wall', 'push', 'rope', 'cross']);
 
 /** A damped spring, for motion that overshoots and settles. */
 class Spring {
@@ -51,6 +54,7 @@ export class Animator {
 
   handle(event) {
     if (event.type === 'land') this.squash.speed = -Math.min(event.speed * 0.26, 3.6);
+    if (event.type === 'bounce') this.squash.speed = -Math.min(event.speed * 0.2, 3.2);
     if (event.type === 'jump') this.squash.speed = 1.4;
     if (event.type === 'wallJump') this.wallKick = 1;
     if (event.type === 'grab') {
@@ -120,6 +124,10 @@ export class Animator {
       const { point } = motor.ledge;
       const ledge = { x: (point.x - root.x) * motor.facing, y: point.y - root.y };
       target = clip === 'hang' ? hang(ledge, this.sway.value, this.time) : climb(motor.climbProgress, ledge);
+    } else if (clip === 'rope' || clip === 'cross') {
+      const { point, s, lean } = motor.rope;
+      const at = { x: (point.x - root.x) * motor.facing, y: point.y - root.y };
+      target = clip === 'rope' ? onRope(at, s, lean * motor.facing) : crossing(at, s, lean * motor.facing, this.time);
     } else target = airborne(Math.max(-1, Math.min(1, velocity.y / MOVE.jumpSpeed)), this.time, this.wallKick);
 
     if (clip !== this.clip) {
@@ -141,7 +149,7 @@ export class Animator {
     pose.lean += this.tilt.value - squash * 1.1;
     pose.nod += this.head.value + squash * 0.8;
     const drop = squash * 1.15;
-    if (this.clip !== 'hang' && this.clip !== 'climb' && this.clip !== 'wall' && this.clip !== 'push') {
+    if (!HOLDING.has(this.clip)) {
       pose.nearHandY += drop;
       pose.farHandY += drop;
       pose.nearHandX += squash * 0.5;

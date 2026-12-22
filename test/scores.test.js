@@ -241,3 +241,14 @@ test('scores and times are easy to read', () => {
   assert.equal(clock(65.25), '1:05.3');
   assert.equal(clock(9), '0:09.0');
 });
+
+test('blots count as ink, and only where there is rope to tie to them', () => {
+  const on = { ...level, rope: true };
+  const run = makeRun(3000, { on });
+  run.blots = [{ at: 1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }];
+  run.share = 1 - 4500 / 14000;
+  assert.equal(checkRun(run, on).used, 4500);
+  assert.throws(() => checkRun(run, level), /ink/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], brush: 'bold' }] }, on), /blot/);
+  assert.throws(() => checkRun({ ...run, blots: [{ ...run.blots[0], spent: 10 }] }, on), /blot/);
+});

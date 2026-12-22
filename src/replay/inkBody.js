@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { StrokeArt } from '../ink/art.js';
 import { dist, pathLength, resample } from '../ink/geometry.js';
-import { dip, INKS } from '../ink/inks.js';
+import { BRUSHES, dip, INKS } from '../ink/inks.js';
 import { feltShape, shownPose } from '../weather/things.js';
-import { ANGLE, BEND_POINTS } from './format.js';
+import { ANGLE, BEND_POINTS, CORD_POINTS, CORD_STEP } from './format.js';
 
 const SPACING = 0.12; // metres between the points of a line that is drawn again
 
@@ -12,7 +12,10 @@ export function toPoints(flat) {
 }
 
 /** Ink as it looked then. Kinds of ink that are gone from the game look like the pen. */
-export const inkOf = ({ ink, width }) => ({ ...dip(Object.hasOwn(INKS, ink) ? ink : 'black'), width: width / 100 });
+export const inkOf = ({ ink, brush, width }) => ({
+  ...dip(Object.hasOwn(INKS, ink) ? ink : 'black', Object.hasOwn(BRUSHES, brush) ? brush : 'medium'),
+  width: width / 100,
+});
 
 /** A finished drawing in a replay. */
 export class InkBody {
@@ -114,12 +117,12 @@ function bendTo(part, values) {
   art.setShape({ points: bent, closed: false }, { local: true });
 }
 
-/** A smooth curve through the saved bend at some place from 0 to 1 along the line. */
-function along(values, axis, t) {
-  const at = t * (BEND_POINTS - 1);
-  const i = Math.min(Math.floor(at), BEND_POINTS - 2);
+/** A smooth curve through saved places at some point from 0 to 1 along the line. */
+function along(values, axis, t, count = BEND_POINTS) {
+  const at = t * (count - 1);
+  const i = Math.min(Math.floor(at), count - 2);
   const k = at - i;
-  const value = (n) => values[Math.min(BEND_POINTS - 1, Math.max(0, n)) * 2 + axis];
+  const value = (n) => values[Math.min(count - 1, Math.max(0, n)) * 2 + axis];
   const [a, b, c, d] = [value(i - 1), value(i), value(i + 1), value(i + 2)];
   return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
 }
@@ -145,6 +148,37 @@ function fillTo(part, progressOf) {
   part.filled = key;
   const empty = Array.from({ length: 8 }, () => ({ x: 0, y: 0, r: 0 }));
   part.art.showFill({ ink, blots: empty.map((none, i) => blots[i] ?? none) });
+}
+
+/** A rope or elastic in a replay. */
+export class InkCord {
+  #shown = '';
+
+  constructor(saved) {
+    this.saved = saved;
+    this.art = new StrokeArt(inkOf(saved));
+  }
+
+  show(frame) {
+    const { from, x, y } = this.saved;
+    const at = Math.min((frame - from) / CORD_STEP, x[0].length - 1);
+    const i = Math.floor(at);
+    const next = Math.min(i + 1, x[0].length - 1);
+    const values = x.flatMap((track, k) => [track, y[k]]).map((track) => track[i] + (track[next] - track[i]) * (at - i));
+    const key = values.map((v) => v.toFixed(1)).join();
+    if (key === this.#shown) return;
+    this.#shown = key;
+    const pieces = (CORD_POINTS - 1) * 5;
+    this.points = Array.from({ length: pieces + 1 }, (_, k) => ({
+      x: along(values, 0, k / pieces, CORD_POINTS) / 100,
+      y: along(values, 1, k / pieces, CORD_POINTS) / 100,
+    }));
+    this.art.setShape({ points: this.points, closed: false });
+  }
+
+  dispose() {
+    this.art.dispose();
+  }
 }
 
 /** A line while the pen draws it, and until it becomes part of a drawing. */
