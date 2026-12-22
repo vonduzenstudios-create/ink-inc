@@ -40,12 +40,14 @@
  *   cords      [{ from, to, ink, brush, width, x, y }]  ropes and elastic, seen on frames from <= f < to.
  *              x and y have CORD_POINTS tracks each, for places spread along the line, with a
  *              value for every CORD_STEP frames. Can be left out
+ *   paints     [{ at, until, ink, width, points, spent }]  each stroke that was brushed onto the page with
+ *              an ink that has a tool, seen until frame `until`. Can be left out
  *   events     [[frame, type, a, b]]  see EVENTS
  * }
  *
  * Lengths are whole centimetres, points are flat lists [x, y, x, y, ...], blots are [x, y, r, ...],
  * angles are in ANGLE steps, and `spent` is thousandths of a unit of ink. All the ink used in
- * a run is in lines, pours and blots: refused and cancelled ones are not there.
+ * a run is in lines, pours, blots and paints: refused and cancelled ones are not there.
  */
 
 export const VERSION = 1;
@@ -95,6 +97,7 @@ export async function encode(run) {
       parts: parts.map((part) => ({ ...part, points: packPoints(part.points) })),
     })),
     lines: run.lines.map((line) => ({ ...line, points: packPoints(line.points) })),
+    paints: (run.paints ?? []).map((paint) => ({ ...paint, points: packPoints(paint.points) })),
     cords: (run.cords ?? []).map((cord) => ({ ...cord, x: cord.x.map(pack), y: cord.y.map(pack) })),
   };
   const text = new TextEncoder().encode(JSON.stringify(saved));
@@ -180,6 +183,14 @@ function readRun(run) {
     })),
     blots: inOrder(list(run.blots ?? [], 1000).map((blot) => ({
       at: frame(blot.at), x: whole(blot.x), y: whole(blot.y), ...ink(blot), spent: whole(blot.spent, 0, MAX_VALUE),
+    }))),
+    paints: inOrder(list(run.paints ?? [], 1000).map((paint) => ({
+      at: frame(paint.at),
+      until: whole(paint.until, paint.at, frames),
+      ink: text(paint.ink),
+      width: whole(paint.width, 1, 200),
+      points: readPoints(paint.points, 1),
+      spent: whole(paint.spent, 0, MAX_VALUE),
     }))),
     cords: list(run.cords ?? [], 1000).map((cord) => {
       const from = frame(cord.from);

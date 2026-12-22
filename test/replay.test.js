@@ -50,10 +50,15 @@ function play() {
   drawing.reserves.spend(ink, 6.8);
   const line = { points: raw, ink, art: new StrokeArt(ink) };
   emit('line', line);
+  const [kept, lost] = [2, 5].map((x) => ({ points: [{ x, y: 3 }, { x: x + 1, y: 3 }], ink: { ...ink, width: 0.5 } }));
+  emit('paint', kept);
+  emit('paint', lost);
   const part = Object.assign(makePart(physics, shapeStroke(raw), ink), { art: line.art });
   const { body, bend } = createBody(physics, [part]);
   drawing.strokes.push({ body, bend, parts: [part] });
-  step(90);
+  step(30);
+  emit('paintGone', lost);
+  step(60);
   recorder.markExit(drawing.reserves.share, 120);
   return { run: recorder.finish(), seen, share: drawing.reserves.share };
 }
@@ -131,6 +136,13 @@ test('waiting around takes no space', () => {
   assert.equal(run.bodies[0].x.length, run.bodies[0].to - run.bodies[0].from);
 });
 
+test('what is brushed onto the page stays until it is gone', async () => {
+  const run = await decode(await encode(play().run));
+  const [kept, lost] = run.paints;
+  assert.deepEqual([kept.points, kept.width, kept.until], [[200, 300, 300, 300], 50, run.frames]);
+  assert.ok(lost.until > lost.at && lost.until < run.frames, `gone at ${lost.until}`);
+});
+
 test('damaged and hostile replays are refused', async () => {
   const { run } = play();
   const bytes = await encode(run);
@@ -149,6 +161,7 @@ test('damaged and hostile replays are refused', async () => {
     { pours: [{ at: 0, body: 5, part: 0, blots: [], ink: 'black', brush: 'fine', spent: 1 }] },
     { events: [[0, 99, 0, 0]] },
     { blots: [{ at: -1, x: 0, y: 0, ink: 'black', brush: 'rope', spent: 1500 }] },
+    { paints: [{ at: 5, until: 2, ink: 'glue', width: 50, points: [0, 0], spent: 1 }] },
     { cords: [{ from: 0, to: 3, ink: 'black', brush: 'rope', width: 7, x: [[1]], y: [[1]] }] },
   ];
   for (const change of broken) await assert.rejects(async () => decode(await encode({ ...run, ...change })), /damaged/, JSON.stringify(change).slice(0, 80));

@@ -35,7 +35,7 @@ export class Cursor {
 
   #show() {
     const pixels = (this.#width * window.innerHeight) / this.#view.height;
-    const image = `data:image/svg+xml,${encodeURIComponent(picture(TOOLS[this.#tool], pixels / 2))}`;
+    const image = `data:image/svg+xml,${encodeURIComponent(picture(TOOLS[this.#tool] ?? TOOLS.pen, pixels / 2))}`;
     this.#view.canvas.style.cursor = `url("${image}") ${TIP} ${SIZE - TIP}, crosshair`;
   }
 }

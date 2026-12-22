@@ -25,6 +25,8 @@ export class Recorder {
     on('line', (line) => this.#onLine(line));
     on('pour', (pour) => this.#onPour(pour));
     on('blot', (blot) => this.#onBlot(blot));
+    on('paint', (paint) => this.#onPaint(paint));
+    on('paintGone', (paint) => this.#onPaintGone(paint));
     on('snap', ({ x, y }) => this.#event('snap', cm(x), cm(y)));
   }
 
@@ -44,6 +46,7 @@ export class Recorder {
       lines: [],
       pours: [],
       blots: [],
+      paints: [],
       cords: [],
       events: [],
     };
@@ -51,6 +54,7 @@ export class Recorder {
     this.quiet = 0;
     this.live = new Map(); // drawings in the world, and what is saved about each
     this.liveCords = new Map(); // ropes and elastic, and what is saved about each
+    this.livePaints = new Map(); // what is brushed on the page, and what is saved about each
     this.unborn = new Map(); // art of lines that aren't part of the world yet
     this.left = { ...this.#game.drawing.reserves.left };
     this.heard = new WeakSet();
@@ -77,7 +81,7 @@ export class Recorder {
     for (const cord of this.liveCords.values()) cord.to = run.frames;
     // One that was tied in the very last step was never seen.
     run.cords = run.cords.filter(({ from }) => from < run.frames);
-    for (const line of this.unborn.values()) line.until = run.frames;
+    for (const line of [...this.unborn.values(), ...this.livePaints.values()]) line.until = run.frames;
     run.events = run.events.filter(([at]) => at < run.frames);
     return run;
   }
@@ -204,6 +208,23 @@ export class Recorder {
     if (!this.#run) return;
     const { ink: id, brush } = saveInk(ink);
     this.#run.blots.push({ at: this.#now, x: cm(x), y: cm(y), ink: id, brush, spent: this.#charge(ink) });
+    this.quiet = 0;
+  }
+
+  #onPaint(paint) {
+    if (!this.#run) return;
+    const { points, ink } = paint;
+    const saved = { at: this.#now, until: 0, ink: ink.id, width: cm(ink.width), points: savePoints(points), spent: this.#charge(ink) };
+    this.#run.paints.push(saved);
+    this.livePaints.set(paint, saved);
+    this.quiet = 0;
+  }
+
+  #onPaintGone(paint) {
+    const saved = this.livePaints.get(paint);
+    if (!this.#run || !saved) return;
+    saved.until = Math.max(saved.at, this.#run.frames);
+    this.livePaints.delete(paint);
     this.quiet = 0;
   }
 

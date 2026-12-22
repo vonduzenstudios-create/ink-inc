@@ -16,7 +16,7 @@ const COSMETIC = new Set(['id', 'name', 'hint', 'clouds', 'color', 'ink', 'time'
  * ink or time the level gives does not: every run on the board is scored again.
  */
 export function boardOf(level) {
-  const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].fillCost]);
+  const costs = Object.keys(level.ink).sort().map((id) => [id, INKS[id].cost, INKS[id].dab ?? INKS[id].fillCost]);
   const brushes = brushesOf(level).map((id) => [id, BRUSHES[id].cost]);
   const layout = JSON.stringify([level, costs, brushes], (key, value) => {
     if (COSMETIC.has(key)) return undefined;
@@ -59,8 +59,8 @@ export function scoreSql(row, level) {
   return `(${INK_POINTS} * MAX(0, ${most} - ${row}.used) / ${most} + ${TIME_POINTS} * MAX(0, ${limit} - ${ticks}) / ${limit})`;
 }
 
-/** Thousandths of a unit of ink that a replay's lines, pours and blots took. */
-export const inkUsed = ({ lines, pours, blots = [] }) => [...lines, ...pours, ...blots].reduce((sum, { spent }) => sum + spent, 0);
+/** Thousandths of a unit of ink that a replay's lines, pours, blots and paints took. */
+export const inkUsed = ({ lines, pours, blots = [], paints = [] }) => [...lines, ...pours, ...blots, ...paints].reduce((sum, { spent }) => sum + spent, 0);
 
 /** A name with tidy spaces, or null if it can't be used. Rude words are left to the server. */
 export function tidyName(text) {
