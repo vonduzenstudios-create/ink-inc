@@ -35,6 +35,18 @@ export function toolsOf(ink, brushes) {
 }
 
 /**
+ * The tools that a level goes without although the player has met them, to tell that they are left out.
+ * @param levels the levels in the order they are played
+ * @param index the place of the level in them
+ */
+export function leftOut(levels, index) {
+  const has = ({ ink, brushes = Object.keys(BRUSHES) }) => toolsOf(ink, brushes);
+  const met = new Set(levels.slice(0, index).flatMap(has));
+  const here = has(levels[index]);
+  return ORDER.filter((id) => met.has(id) && !here.includes(id));
+}
+
+/**
  * Which tool each mouse button holds. The choice is kept in the browser. A level without a chosen
  * tool puts a usual one in its place, and the choice is back in the next level that has it. No level
  * starts in plan mode, so what is kept is what the buttons held before that.

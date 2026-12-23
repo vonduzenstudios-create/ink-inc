@@ -39,6 +39,7 @@ import { gradeFor } from './grade.js';
 import { Progress } from './progress.js';
 import { Report } from './report.js';
 import { TiltDial } from './tiltDial.js';
+import { leftOut } from '../ink/mouseTools.js';
 import { Toolbar } from './toolbar.js';
 
 const WADE = 0.35; // how deep the player can get their feet wet, such as from a wave over the deck
@@ -105,7 +106,7 @@ export class Game {
       onCatalog: () => this.catalog.open(),
       onBoard: this.scores && (() => this.scores.open(this.levels[this.index])),
     });
-    this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
+    this.raceSign = new Sign({ parent: this.bar.heading, onStop: () => this.stopRace() });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     this.sound = new Sound(this);
     /** Shows scenes in the place of the game, which holds still meanwhile. */
@@ -156,7 +157,7 @@ export class Game {
     });
     this.drawing = new Drawing({
       physics: this.physics, view: this.view, loop: this.loop, bar: this.bar, ink, killY: bounds.bottom - 10,
-      brushes: brushesOf(data), holds: data.holds,
+      brushes: brushesOf(data), holds: data.holds, missing: leftOut(this.levels, index),
       getMotor: () => (this.state === 'hurt' ? null : this.player.motor),
       getWeather: () => this.weather,
       getMovers: () => this.level.movers,
