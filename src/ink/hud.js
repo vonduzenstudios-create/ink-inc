@@ -210,7 +210,7 @@ export class InkHud {
     for (const { ink, el, bar, level, label } of this.gauges) {
       const left = this.reserves.left[ink];
       const isEndless = left === Infinity;
-      const share = isEndless ? 1 : left / this.reserves.capacity[ink];
+      const share = isEndless ? 1 : left / (this.reserves.capacity[ink] || 1); // a level can come without ink
       if (bar) bar.style.width = `${(share * 100).toFixed(1)}%`;
       else level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
       const amount = isEndless ? 'no limit' : left.toFixed(INKS[ink].whole ? 0 : 1);

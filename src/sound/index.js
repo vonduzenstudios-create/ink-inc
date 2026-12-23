@@ -70,6 +70,9 @@ export class Sound {
     });
     on('douse', (at) => this.#play('sizzle', { rate: 0.85 + Math.random() * 0.4 }, at));
     on('burnUp', (at) => (at.bang ? this.#play('bang', { gain: Math.min(1.3, 0.75 * Math.sqrt(at.bang) + 0.25), rate: 0.9 + Math.random() * 0.25 }, at) : this.#play('collapse', {}, at)));
+    on('key', ({ x, y }) => this.#play('latch', { rate: 1.4 }, { x, y }));
+    on('gate', ({ x, y }) => this.#play('door', { rate: 0.7 }, { x, y }));
+    on('scale', ({ x, y, isDown }) => this.#play('latch', { rate: isDown ? 0.7 : 0.9 }, { x, y }));
     on('bookmark', ({ x, y }) => this.#play('latch', {}, { x, y }));
     on('door', ({ isOpen, x, y }) => this.#play(isOpen ? 'door' : 'doorShut', {}, { x, y }));
     on('page', () => this.#play('page'));
