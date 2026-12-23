@@ -8,6 +8,7 @@ import { Bookmark } from './bookmark.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Ground } from './ground.js';
+import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
 import { Stain } from './stain.js';
@@ -83,6 +84,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank, material: 'plank' })));
   movers.push(...balls, ...hanging.map(({ body, outline, art, vane, material = 'plank' }) => ({ body, outline, art, vane, material })));
 
+  const locks = new Locks(data, { RAPIER, world, physics });
+  for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
+  movers.push(...locks.movers);
+
   return {
     /** All of the level's artwork. */
     root,
@@ -96,6 +101,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** What is left of them now, as [{ points, color }]. */
     solids: ground.solids,
     exit,
+    /** Keys, gates and scales. */
+    locks,
     /** Where the player starts over once they have been there. */
     bookmarks,
     thorns,
@@ -123,6 +130,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       for (const thing of [...seesaws, ...hanging]) thing.reset();
       exit?.reset();
       for (const bookmark of bookmarks) bookmark.reset();
+      locks.reset();
     },
     /** Remove the artwork. The bodies go away with the physics world. */
     dispose() {

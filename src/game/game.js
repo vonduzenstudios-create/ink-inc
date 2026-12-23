@@ -364,6 +364,7 @@ export class Game {
     this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
     if (this.state === 'play') this.crush.before(this.physics.world);
+    this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
     this.level.ground.settle();
     if (this.weather?.paint) this.#flow(dt);
@@ -424,6 +425,7 @@ export class Game {
     this.visuals.render(alpha, realDt);
     const { exit, bookmarks } = this.level;
     for (const bookmark of bookmarks) bookmark.update(realDt);
+    this.level.locks.render(realDt * this.loop.timeScale, { ...this.player.position, facing: this.player.motor.facing });
     exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
