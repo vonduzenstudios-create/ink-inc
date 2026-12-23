@@ -15,7 +15,7 @@ export class SoundPanel {
     this.root = document.createElement('div');
     this.root.className = 'sound';
     this.root.innerHTML = `
-      <button type="button" class="speaker" aria-expanded="false" title="Sound and music (N to mute)" aria-label="Sound and music">${SPEAKER}</button>
+      <button type="button" class="speaker" aria-expanded="false" title="Sound and music (N to mute)" aria-label="Sound and music">${SPEAKER}<span>Sound</span></button>
       <div class="sheet" role="group" aria-label="Sound and music" hidden>
         <label>Sounds <input type="range" name="sound" min="0" max="100" step="5"></label>
         <label>Music <input type="range" name="music" min="0" max="100" step="5"></label>
