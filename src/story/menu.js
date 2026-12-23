@@ -434,8 +434,10 @@ function ledgeOf(points) {
 
 /** What the game shows now, as a texture. */
 function takePicture(view) {
-  const { renderer } = view;
+  const { renderer, show } = view;
+  view.show = null; // the opening may still be up
   view.render();
+  view.show = show;
   const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2());
   const texture = new THREE.FramebufferTexture(x, y);
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
