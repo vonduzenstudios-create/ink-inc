@@ -9,7 +9,7 @@ const SKY = 32;
 export const shelfLife = {
   id: 'shelf-life',
   name: 'Shelf Life',
-  hint: 'Coffee all over the floor, so nothing can stand there. Shelves don’t have to stand. Glue holds them up.',
+  hint: 'Coffee on the floor, so nothing can stand below the wall. Shelves don’t have to stand. Glue holds them up.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: WALL + 5, y: TOP },
   ink: { black: 60, glue: 120 },
@@ -41,6 +41,6 @@ export const shelfLife = {
       ],
     },
   ],
-  stains: [{ x: -1, y: -0.5, w: WALL + 1, h: 2.6 }],
+  stains: [{ x: 2.4, y: -0.5, w: WALL - 2.4, h: 2.6 }],
   clouds: clouds([2.6, 6.2, 1.1], [3.4, 13.6, 1.3], [16.5, 16.8, 1.2]),
 };

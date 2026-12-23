@@ -48,7 +48,7 @@ export const applePicking = {
   apples: [{ x: 14.5, y: TOP + 0.5, r: 0.5 }],
   basket: { x: 31.9, y: 0, w: 5, h: 1.3 },
   stains: [
-    { x: -1, y: -0.5, w: WALL + 0.6, h: 2.6 },
+    { x: 2.4, y: -0.5, w: WALL - 2.4, h: 2.6 },
     { x: ISLAND.left - 0.6, y: -0.5, w: ISLAND.right - ISLAND.left + 1, h: 2.7 },
   ],
   thorns: [thornsBetween(EDGE, ISLAND.left, FLOOR), thornsBetween(ISLAND.right, FAR, FLOOR)],
