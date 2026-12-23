@@ -14,13 +14,12 @@ import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { cliffhanger } from './cliffhanger.js';
 import { cloudNine } from './cloudNine.js';
-import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
 import { crawlSpace } from './crawlSpace.js';
+import { deadWeight } from './deadWeight.js';
 import { divingBoard } from './divingBoard.js';
 import { downhill } from './downhill.js';
 import { drawbridge } from './drawbridge.js';
-import { duckPond } from './duckPond.js';
 import { escapeHatch } from './escapeHatch.js';
 import { extraCredit } from './extraCredit.js';
 import { fallInLine } from './fallInLine.js';
@@ -34,22 +33,23 @@ import { fuseBox } from './fuseBox.js';
 import { garageDoor } from './garageDoor.js';
 import { groceryRun } from './groceryRun.js';
 import { gymClass } from './gymClass.js';
-import { halfwayHouse } from './halfwayHouse.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
 import { leaningTower } from './leaningTower.js';
 import { lidOff } from './lidOff.js';
-import { longDivision } from './longDivision.js';
-import { longHaul } from './longHaul.js';
+import { lighthouse } from './lighthouse.js';
+import { longShot } from './longShot.js';
 import { looseLeaf } from './looseLeaf.js';
+import { lostAndFound } from './lostAndFound.js';
 import { lunchBreak } from './lunchBreak.js';
 import { lunchForTwo } from './lunchForTwo.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
 import { monkeyBars } from './monkeyBars.js';
 import { movingDay } from './movingDay.js';
+import { outOfInk } from './outOfInk.js';
 import { paintWater } from './paintWater.js';
 import { partyFavors } from './partyFavors.js';
 import { pinball } from './pinball.js';
@@ -73,9 +73,12 @@ import { storageRoom } from './storageRoom.js';
 import { strike } from './strike.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
-import { threadTheNeedle } from './threadTheNeedle.js';
 import { timber } from './timber.js';
+import { topShelf } from './topShelf.js';
 import { trickShot } from './trickShot.js';
+import { twoKeys } from './twoKeys.js';
+import { upstairsDownstairs } from './upstairsDownstairs.js';
+import { weighStation } from './weighStation.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
@@ -89,15 +92,15 @@ import { wishingWell } from './wishingWell.js';
 export const chapters = [
   {
     name: 'Pencil and pen',
-    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, rollOut, balancingAct, gymClass, duckPond, rainyDay, rollingStone],
+    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, lostAndFound, rollOut, balancingAct, deadWeight, gymClass, twoKeys, rainyDay, rollingStone],
   },
   {
     name: 'Marker',
-    levels: [boldStrokes, downhill, longDivision, threadTheNeedle, movingDay, halfwayHouse, windowSeat, divingBoard, strike, groceryRun],
+    levels: [boldStrokes, downhill, upstairsDownstairs, movingDay, longShot, windowSeat, divingBoard, weighStation, strike, groceryRun],
   },
   {
     name: 'Glue',
-    levels: [craftTime, shelfLife, roundTheCorner, coffeeBreak, backstop, longHaul, marbleRun, lunchForTwo, cliffhanger, applePicking],
+    levels: [craftTime, shelfLife, roundTheCorner, lighthouse, backstop, marbleRun, lunchForTwo, cliffhanger, applePicking, topShelf],
   },
   {
     name: 'Fine tip',
@@ -117,7 +120,7 @@ export const chapters = [
   {
     name: 'Everything at once',
     mixed: true,
-    levels: [fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam],
+    levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam],
   },
   ...extraCredit,
 ];

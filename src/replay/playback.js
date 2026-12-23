@@ -193,6 +193,7 @@ export class Playback {
     if (this.#frame > 0) this.visuals.reset();
     if (frame < this.run.exit) this.level.exit.reset();
     for (const bookmark of this.level.bookmarks) bookmark.reset();
+    for (const key of this.level.locks.keys) key.reset();
   }
 
   #playEvents(frame, jumped) {
@@ -298,11 +299,11 @@ export class Playback {
     this.pen.position.set(at.x + 0.05 * Math.sin(progress * 40), at.y, 8);
   }
 
-  /** Whether the player has been at a bookmark by a frame, which the replay may have jumped to. */
-  #wasAt(bookmark, frame) {
+  /** Whether the player has been at a bookmark or key by a frame, which the replay may have jumped to. */
+  #wasAt(place, frame, height = 0) {
     const { x, y } = this.run.player;
     for (let i = Math.min(Math.floor(frame), x.length - 1); i >= 0; i--) {
-      if (bookmark.isNear({ x: x[i] / 100, y: y[i] / 100 - BODY.halfHeight })) return true;
+      if (place.isNear({ x: x[i] / 100, y: y[i] / 100 + height })) return true;
     }
     return false;
   }
@@ -312,9 +313,12 @@ export class Playback {
     this.level.checkApples(({ art }) => art.position);
     exit.update(realDt, this.ghost.position);
     for (const bookmark of this.level.bookmarks) {
-      if (!bookmark.isReached && this.#wasAt(bookmark, frame)) bookmark.reach();
+      if (!bookmark.isReached && this.#wasAt(bookmark, frame, -BODY.halfHeight)) bookmark.reach();
       bookmark.update(realDt);
     }
+    const { locks } = this.level;
+    for (const key of locks.keys) if (!key.isTaken && this.#wasAt(key, frame)) key.take();
+    locks.render(realDt, { ...this.ghost.position, facing: this.ghost.motor.facing });
     const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
     if (leaving) exit.shut();
     this.ghost.figure.mesh.visible = !this.ghost.gone && !(leaving && exit.isShut);

@@ -185,7 +185,7 @@ export class InkHud {
     for (const { ink, el, level, label } of this.gauges) {
       const left = this.reserves.left[ink];
       const isEndless = left === Infinity;
-      const share = isEndless ? 1 : left / this.reserves.capacity[ink];
+      const share = isEndless ? 1 : left / (this.reserves.capacity[ink] || 1);
       level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
       const amount = isEndless ? '∞' : left.toFixed(INKS[ink].whole ? 0 : 1);
       if (label.textContent !== amount) label.textContent = amount;
