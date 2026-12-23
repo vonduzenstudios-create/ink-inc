@@ -1,5 +1,6 @@
 import { BONES } from '../player/poses.js';
 import { CLOTHES } from './clothes.js';
+import { FACES } from './faces.js';
 import { HATS } from './hats.js';
 
 const HAT_TOP = 0.5; // metres from the middle of the head to the top of the tallest hat
@@ -16,6 +17,11 @@ class Stencil {
   line(points, width, color, closed = false) {
     const path = closed ? [...points, points[0]] : points;
     this.figure.line(path.map(this.place), () => width, color, closed);
+  }
+
+  /** Points close enough together to be a round line. */
+  curve(points, width, color) {
+    this.figure.line(points.map(this.place), () => width, color);
   }
 
   /** A filled shape with a black line around it. Every corner has to be in sight of `middle`. */
@@ -68,6 +74,7 @@ export class Outfit {
     this.onBody = new Stencil(figure, slanted(body.shoulders, body.lean, turn));
     this.onBody.free = new Stencil(figure, (p) => p);
     const place = slanted(body.head, body.headLean, turn);
+    this.onFace = new Stencil(figure, place);
     this.onHead = new Stencil(figure, pressed(place, body.head.y, room));
 
     const { cloth } = CLOTHES[look.back] ?? {};
@@ -82,11 +89,12 @@ export class Outfit {
 
   front() {
     CLOTHES[this.look.back]?.front?.(this.onBody, this.#parts);
+    FACES[this.look.face]?.(this.onFace, this.#parts);
     HATS[this.look.hat]?.(this.onHead, this.#parts);
   }
 
   get #parts() {
-    return { spin: this.#spin, bounce: this.#bounce.y, cloth: this.#cloth };
+    return { time: this.#last.time, spin: this.#spin, bounce: this.#bounce.y, cloth: this.#cloth };
   }
 
   /** A bag that is thrown up by every step and landing. */

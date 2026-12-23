@@ -3,12 +3,15 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { PRACTICE, Wallet, worthOf } from '../src/catalog/wallet.js';
 import { CLOTHES } from '../src/looks/clothes.js';
+import { FACES } from '../src/looks/faces.js';
 import { HATS } from '../src/looks/hats.js';
-import { cleanLook, ITEMS, SLOTS } from '../src/looks/items.js';
+import { cleanLook, itemOf, ITEMS, SLOTS } from '../src/looks/items.js';
 import { shapedSplat } from '../src/looks/splatShapes.js';
 import { Trail } from '../src/looks/trail.js';
 import { Figure } from '../src/player/figure.js';
 import { idle } from '../src/player/poses.js';
+
+const priceOf = (id) => itemOf(id).price;
 
 const shelf = () => {
   const saved = new Map();
@@ -40,7 +43,7 @@ test('buying takes points once, and what was bought survives a reload', () => {
   assert.equal(wallet.buy('blue'), true);
   assert.equal(wallet.buy('blue'), false);
   const later = new Wallet({ storage });
-  assert.equal(later.balance, worthOf(700) - 60);
+  assert.equal(later.balance, worthOf(700) - priceOf('blue'));
   assert.deepEqual(later.look, { ink: 'blue' });
   later.toggle('blue');
   assert.deepEqual(later.look, {});
@@ -54,7 +57,7 @@ test('two open tabs don’t undo each other', () => {
   one.finish('a', 700);
   two.finish('b', 700);
   assert.equal(one.buy('blue') && two.buy('green'), true);
-  assert.equal(two.balance, 2 * worthOf(700) - 120);
+  assert.equal(two.balance, 2 * worthOf(700) - priceOf('blue') - priceOf('green'));
   assert.equal(two.owns('blue'), true);
 });
 
@@ -86,9 +89,9 @@ test('a copy brings everything back, and never takes anything away', () => {
   assert.throws(() => other.restore('hello'));
 });
 
-test('about 20 pages buy a lot of the catalog, but not all of it', () => {
+test('about 100 pages buy a lot of the catalog, but not all of it', () => {
   const all = ITEMS.reduce((sum, { price }) => sum + price, 0);
-  const good = 20 * worthOf(850);
+  const good = 100 * worthOf(850);
   assert.ok(good > all * 0.6 && good < all * 0.95, `${good} of ${all}`);
   assert.ok(ITEMS.some(({ price }) => price <= worthOf(400)), 'the first page buys something');
 });
@@ -99,6 +102,7 @@ test('every item fits a slot and can be drawn', () => {
     assert.ok(SLOTS[slot], id);
     assert.deepEqual(cleanLook({ [slot]: id }), { [slot]: id });
     if (slot === 'hat') assert.ok(HATS[id], id);
+    if (slot === 'face') assert.ok(FACES[id], id);
     if (slot === 'back') assert.ok(CLOTHES[id], id);
     if (slot === 'splat') assert.ok(shapedSplat(id), id);
     if (slot !== 'trail') continue;
@@ -137,5 +141,5 @@ test('a figure has room for the largest outfit, and its body is as black as ever
     return Array.from({ length: count }, (_, i) => colors[i * 3]).filter((r) => Math.abs(r - ink) < 1e-6).length;
   };
   const plain = vertices({});
-  for (const hat of Object.keys(HATS)) for (const back of Object.keys(CLOTHES)) assert.ok(vertices({ hat, back, ink: 'rainbow' }) >= plain);
+  for (const hat of Object.keys(HATS)) for (const back of Object.keys(CLOTHES)) assert.ok(vertices({ hat, back, face: 'googly', ink: 'rainbow' }) >= plain);
 });

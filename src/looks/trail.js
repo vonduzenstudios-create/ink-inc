@@ -16,10 +16,15 @@ const BLACK = color(INK);
 const star = (r) => Array.from({ length: 11 }, (_, i) => polar(Math.PI / 2 + (i / 5) * Math.PI, i % 2 ? r * 0.45 : r));
 const polar = (a, r) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r });
 const loop = (points) => [...points, points[0]];
+const ring = (r, count = 14) => loop(Array.from({ length: count }, (_, i) => polar((i / count) * Math.PI * 2, r)));
+const at = (points) => points.map(([x, y]) => ({ x, y }));
+const heart = at([[0, -1], [0.75, -0.2], [0.95, 0.3], [0.75, 0.75], [0.35, 0.8], [0, 0.4], [-0.35, 0.8], [-0.75, 0.75], [-0.95, 0.3], [-0.75, -0.2]]);
+const petals = Array.from({ length: 31 }, (_, i) => polar((i / 30) * Math.PI * 2, 0.78 + 0.27 * Math.cos((i / 30) * Math.PI * 10)));
 
 /**
  * What comes off the player as they run. `shapes` are filled one after the other, each with a thin
- * line around it, and `lines` are drawn on top. All are for a size of 1.
+ * line around it, and `lines` are drawn on top. All are for a size of 1. With a `fall` below zero they
+ * rise, `glides` keeps them pointing where they go, and `flaps` moves them like wings.
  */
 const KINDS = {
   crumbs: {
@@ -36,6 +41,55 @@ const KINDS = {
       { points: loop([{ x: 1.1, y: 0.1 }, { x: -1, y: 0.6 }, { x: -0.55, y: 0.05 }]), colors: [0xfffefa] },
       { points: loop([{ x: 1.1, y: 0.1 }, { x: -0.55, y: 0.05 }, { x: -0.6, y: -0.5 }]), colors: [0xcfe0f2] },
     ],
+  },
+  leaves: {
+    life: 1.1, size: [0.12, 0.17], fall: 1.1, spin: 5, up: 0.9,
+    shapes: [{ points: loop(at([[-1, 0], [-0.45, 0.5], [0.3, 0.45], [1, 0], [0.3, -0.45], [-0.45, -0.5]])), colors: [0xf08a3c, 0xe5484d, 0xffc928, 0xb87a45] }],
+    lines: [{ points: at([[-1.35, 0], [0.4, 0]]), width: 0, colors: [INK] }],
+  },
+  confetti: {
+    life: 0.9, size: [0.06, 0.085], fall: 3, spin: 6, up: 2,
+    shapes: [{ points: ring(1, 10), colors: [0xff5a4a, 0xffd23f, 0x5cc93f, 0x35b5e8, 0xa25ce0, 0xff7ac2] }],
+  },
+  bubbles: {
+    life: 1.2, size: [0.06, 0.13], fall: -0.9, spin: 0, up: 0.3,
+    shapes: [{ points: ring(1), colors: [0xd3effc, 0xe9e2fa, 0xd9f6ea] }],
+    lines: [{ points: at([[-0.5, 0.2], [-0.2, 0.5]]), width: 0.18, bare: true, colors: [0xffffff] }],
+  },
+  hearts: {
+    life: 0.95, size: [0.085, 0.13], fall: -0.7, spin: 0.8, up: 0.4, upright: true,
+    shapes: [{ points: loop(heart), colors: [0xff5d73, 0xff7ac2, 0xe5484d] }],
+  },
+  flowers: {
+    life: 0.95, size: [0.1, 0.14], fall: 1.4, spin: 3, up: 0.9,
+    shapes: [{ points: petals, colors: [0xff9fc4, 0xfffefa, 0xb79bf0, 0x7fc8f5] }, { points: ring(0.32, 8), colors: [0xffc928] }],
+  },
+  snow: {
+    life: 1.2, size: [0.09, 0.13], fall: 0.6, spin: 1.5, up: 0.4,
+    lines: [0, 1, 2].map((i) => ({ points: [polar((i * Math.PI) / 3, 1), polar((i * Math.PI) / 3, -1)], width: 0.2, colors: [0x9fdcf8] })),
+  },
+  notes: {
+    life: 1, size: [0.12, 0.16], fall: -0.6, spin: 0.7, up: 0.5, upright: true,
+    lines: [
+      { points: at([[0.25, -0.65], [0.25, 0.95], [0.85, 0.45]]), width: 0, colors: [INK] },
+      { points: at([[-0.2, -0.75], [0.02, -0.65]]), width: 0.55, colors: [0x3b82f0, 0xa25ce0, 0x2fa99b, 0xff7ac2] },
+    ],
+  },
+  bolts: {
+    life: 0.55, size: [0.13, 0.19], fall: 0, spin: 0.6, up: 0.3, upright: true,
+    // Two halves, because a fan can't fill the whole zigzag.
+    shapes: [
+      { points: loop(at([[0.35, 1], [-0.5, -0.1], [-0.02, -0.1], [0.12, 0.2], [0.75, 1]])), colors: [0xffd23f] },
+      { points: loop(at([[-0.02, -0.1], [-0.4, -1], [0.55, 0.2], [0.12, 0.2]])), colors: [0xffd23f] },
+    ],
+  },
+  butterflies: {
+    life: 1.4, size: [0.14, 0.19], fall: -0.5, spin: 0.8, up: 0.5, upright: true, flaps: true,
+    shapes: [-1, 1].flatMap((side) => [
+      { points: loop(at([[0, 0.05], [0.35, 0.85], [0.95, 0.9], [0.95, 0.3], [0.5, 0]]).map(({ x, y }) => ({ x: x * side, y }))), colors: [0xff9a3c, 0x7fc8f5, 0xff9fc4, 0xffd23f] },
+      { points: loop(at([[0, 0], [0.6, -0.05], [0.7, -0.6], [0.25, -0.75]]).map(({ x, y }) => ({ x: x * side, y }))), colors: [0xffd23f, 0xb79bf0, 0xfffefa, 0xff9a3c] },
+    ]),
+    lines: [{ points: at([[0, 0.45], [0, -0.45]]), width: 0, colors: [INK] }],
   },
 };
 for (const { shapes = [], lines = [] } of Object.values(KINDS)) {
@@ -94,7 +148,7 @@ export class Trail {
       vx: (dx / dt) * 0.16, vy: (dy / dt) * 0.1 + kind.up * (0.5 + Math.random()),
       size: least + Math.random() * (most - least),
       way: Math.sign(dx) || 1,
-      angle: kind.glides ? 0 : Math.random() * 6,
+      angle: kind.glides ? 0 : kind.upright ? Math.random() * 0.6 - 0.3 : Math.random() * 6,
       spin: kind.spin * (Math.random() * 2 - 1),
       age: 0,
     });
@@ -115,9 +169,10 @@ export class Trail {
     const angle = kind.glides ? Math.atan2(item.vy, 1.5) + Math.sin(item.age * 9 + n) * 0.2 : item.angle;
     // It pops up, and shrinks away.
     const size = item.size * Math.min(1, t * 9) * Math.min(1, (1 - t) * 2.6);
+    const wide = kind.flaps ? 0.3 + 0.7 * Math.abs(Math.sin(item.age * 13 + n)) : 1;
     const place = ({ x, y }) => ({
-      x: item.x + (x * Math.cos(angle) - y * Math.sin(angle)) * size * way,
-      y: item.y + (x * Math.sin(angle) + y * Math.cos(angle)) * size,
+      x: item.x + (x * wide * Math.cos(angle) - y * Math.sin(angle)) * size * way,
+      y: item.y + (x * wide * Math.sin(angle) + y * Math.cos(angle)) * size,
     });
     const pick = (colors) => colors[n % colors.length];
     for (const { points, colors } of kind.shapes ?? []) {
@@ -126,10 +181,10 @@ export class Trail {
       this.strokes.fan(middle, path, pick(colors));
       this.strokes.line(path, () => size * 0.2, BLACK, true);
     }
-    for (const { points, width, colors } of kind.lines ?? []) {
+    for (const { points, width, colors, bare } of kind.lines ?? []) {
       const path = points.map(place);
-      this.strokes.line(path, () => size * (width + 0.4), BLACK);
-      this.strokes.line(path, () => size * width, pick(colors));
+      if (!bare) this.strokes.line(path, () => size * (width + 0.4), BLACK);
+      if (width) this.strokes.line(path, () => size * width, pick(colors));
     }
     return true;
   }
