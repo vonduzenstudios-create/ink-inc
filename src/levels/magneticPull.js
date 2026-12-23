@@ -10,7 +10,7 @@ const TOP = 7;
 export const magneticPull = {
   id: 'magnetic-pull',
   name: 'Fridge Door',
-  hint: ['That wall is steel, and magnets stick to steel.', 'Draw a big 7 with magnet ink, its long side flat against the steel wall. The top is a shelf to stand on. Then draw a smaller one higher up.'],
+  hint: ['That wall is steel, and magnets stick to steel.', 'Draw a big 7 with the magnet pen, its long side flat against the steel wall. The top is a shelf to stand on. Then draw a smaller one higher up.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: WALL + 6, y: TOP },
   ink: { black: 12, magnet: 45 },

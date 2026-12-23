@@ -49,7 +49,7 @@ export const chapters = [
   { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
   { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
-  { name: 'Magnet ink', levels: [magneticPull, underTheRuler, steelIsland] },
+  { name: 'Magnet pen', levels: [magneticPull, underTheRuler, steelIsland] },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   { name: 'Everything at once', levels: [fieldDay, finalExam] },
