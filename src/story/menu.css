@@ -1,0 +1,70 @@
+.start-menu {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  transition: opacity 0.25s;
+}
+
+.start-menu.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.start-menu.on-notebook {
+  cursor: pointer;
+}
+
+/* Written on the desk: each button has the size of its place there, and is bent into view (see menu.js). */
+.start-menu button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #141416;
+  font: 700 76px/1 Caveat, cursive;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transform-origin: 0 0;
+}
+
+.start-menu button span {
+  display: inline-block;
+  transition: transform 0.12s;
+}
+
+.start-menu button small {
+  display: inline-block;
+  margin-left: 14px;
+  color: #6b5232;
+  font-size: 40px;
+}
+
+.start-menu button.small {
+  color: #5d4526;
+  font-size: 44px;
+}
+
+.start-menu button:is(:hover, :focus-visible) {
+  color: #d23b2e;
+}
+
+.start-menu button:is(:hover, :focus-visible) span {
+  transform: translateX(10px);
+}
+
+.start-menu button:focus-visible {
+  outline: 5px solid #2f7fc0;
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-menu,
+  .start-menu button span {
+    transition: none;
+  }
+}

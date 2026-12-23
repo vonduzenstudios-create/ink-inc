@@ -23,10 +23,12 @@ const loop = new Loop({
 // ?fold opens a page of its own to try out folding.
 const asked = new URLSearchParams(location.search);
 const extra = asked.has('playground') ? playground : asked.has('fold') ? foldedPage : null;
-const game = new Game({ view, loop, ...(extra ? { levels: [extra] } : { levels, chapters }) });
+const game = new Game({ view, loop, ...(extra ? { levels: [extra] } : { levels, chapters, hasMenu: true }) });
 const wanted = location.hash.slice(1);
 const index = game.levels.findIndex(({ id }, i) => id === wanted || String(i + 1) === wanted);
 game.load(Math.max(index, 0));
+// An address with a level goes straight there.
+if (!extra && index < 0) game.menu.open();
 view.renderer.setAnimationLoop((now) => loop.frame(now));
 
 // For the browser console and automated checks.

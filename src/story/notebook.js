@@ -72,7 +72,7 @@ function photo() {
 
 /**
  * The notebook, lying flat with its middle at the origin. open(k) turns its cover, from 0 for shut
- * to 1. What is drawn on its first page goes in `page`, whose origin is the middle of the page.
+ * to 1. At 2 it is folded all the way back under the notebook. What is drawn on its first page goes in `page`, whose origin is the middle of the page.
  */
 export function buildNotebook() {
   const root = new THREE.Group();
@@ -123,6 +123,7 @@ export function buildNotebook() {
   const api = {
     root, page, paper,
     open(k) {
+      cover.visible = k < 2;
       cover.rotation.y = -Math.PI * k;
       cover.position.z = 0.66 - 0.5 * k;
     },
@@ -133,10 +134,12 @@ export function buildNotebook() {
       picture.visible = next !== null;
       const high = Math.max(HEIGHT, WIDTH / aspect);
       picture.scale.set(high * aspect, high, 1);
+      api.reach = 0;
       return high;
     },
     set reach(k) {
       uniforms.reach.value = k;
+      edge.visible = rings.visible = !(picture.visible && k > 0.01);
     },
   };
   api.open(0);

@@ -199,7 +199,7 @@ function eyelids() {
  * Build the classroom. Everything in the room and on the desk can be moved by a scene, and reset()
  * puts it all back. Hand `root` and `camera` to the theater.
  *
- *   look(shot)      point the camera, see SHOTS and cameraWork in shots.js
+ *   look(shot)      point the camera, see SHOTS and cameraWork in shots.js. `desk` is the shot of the whole desk
  *   gray            { room, desk } how gray these are, from 0 to 1. What is vivid() keeps its colour
  *   blink           set to 1 for open eyes and 0 for shut ones
  *   onDesk          a group that lies flat on the desk: x to the right, y away from the kid, z up
@@ -294,6 +294,12 @@ export function buildClassroom() {
       lids.mesh.visible = k < 1;
     },
     look: (shot) => aim(camera, shot),
+    /** The whole desk, from further away in a narrow window. */
+    get desk() {
+      const far = Math.max(1, 1.72 / camera.aspect);
+      const { eye, at, fov } = SHOTS.desk;
+      return { eye: eye.map((v) => v * far), at, fov };
+    },
     /** Small movements that never stop. Call it in every frame before the scene moves anything. */
     live(t) {
       kids.forEach(({ head }, i) => (head.rotation.z = 0.06 * Math.sin(t * (0.5 + i * 0.13) + i * 2)));

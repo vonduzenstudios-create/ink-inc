@@ -3,13 +3,19 @@ import { gradeFor } from './grade.js';
 
 /** The notebook's table of contents: every level by chapter, with the best grade so far. */
 export class Contents {
-  /** @param onPick called with the index of a level */
-  constructor({ chapters, progress, onPick }) {
+  /** @param onPick called with the index of a level. onMenu goes to the start menu, if there is one */
+  constructor({ chapters, progress, onPick, onMenu = null }) {
     this.progress = progress;
     this.root = document.createElement('dialog');
     this.root.className = 'contents';
     this.root.setAttribute('aria-label', 'Contents');
-    this.root.innerHTML = '<header><h2>Contents</h2><button type="button" class="close" aria-label="Close">×</button></header>';
+    this.root.innerHTML = '<header><h2>Contents</h2><button type="button" class="menu">Start menu</button><button type="button" class="close" aria-label="Close">×</button></header>';
+    this.menu = this.root.querySelector('.menu');
+    this.menu.hidden = !onMenu;
+    this.menu.addEventListener('click', () => {
+      this.root.close();
+      onMenu();
+    });
     this.rows = [];
     for (const { name, levels } of chapters) {
       const title = document.createElement('h3');

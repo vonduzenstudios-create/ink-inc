@@ -13,7 +13,7 @@
   z-index: 5;
   overflow: hidden;
   color: #141416;
-  font: 700 26px/1.15 Caveat, cursive;
+  font: 700 clamp(22px, 2vw, 38px)/1.15 Caveat, cursive;
   user-select: none;
 }
 
@@ -35,13 +35,14 @@
   position: absolute;
   bottom: 5%;
   left: 50%;
-  max-width: min(720px, 80vw);
+  width: max-content;
+  max-width: 80vw;
   margin: 0;
   padding: 7px 20px 9px;
   border: 3px solid #141416;
   border-radius: 14px 11px 15px 10px;
   background: #fbfaf6;
-  font-size: 30px;
+  font-size: clamp(24px, 2.4vw, 46px);
   text-align: center;
   text-wrap: balance;
   transform: translateX(-50%) rotate(-0.4deg);
