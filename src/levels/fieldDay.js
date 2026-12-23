@@ -1,20 +1,20 @@
-import { CLOUD, GRASS, STEEL, STONE } from '../art/palette.js';
+import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
 const TUNNEL = { left: 8, right: 15, y: 2.1 };
 const PIT = { left: 24, right: 37, floor: -7 };
-const RULER = { left: 20.5, right: 40.5, y: 4.4, h: 1.1 };
-const CLIFF = 50;
+const WALL = { left: 40, right: 41 };
+const CLIFF = 53;
 const TOP = 10;
 const SKY = 28;
 
-/** An obstacle course for the whole pencil case: a tunnel on fire, a gap under a steel ruler, and a high cliff. */
+/** An obstacle course for the whole pencil case: a tunnel on fire, a wide pit, a wall without a door, and a high cliff. */
 export const fieldDay = {
   id: 'field-day',
   name: 'Field Day',
-  hint: ['An obstacle course! Bring the whole pencil case.', 'Water for the fire, a magnet circle to roll under the ruler, white-out to get out of it, and a balloon or a ramp for the cliff.'],
+  hint: ['An obstacle course! Bring the whole pencil case.', 'Water for the fire, a marker bridge for the pit, white-out for the wall, and a balloon or a ramp for the cliff.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: CLIFF + 6, y: TOP },
-  ink: { black: 60, glue: 45, helium: 36, watercolor: 18, magnet: 40, whiteout: 12 },
+  ink: { black: 70, glue: 45, helium: 36, watercolor: 18, whiteout: 12 },
   par: 80,
   brushes: ['fineTip', 'pen', 'marker'],
   time: 240,
@@ -58,14 +58,13 @@ export const fieldDay = {
       ],
     },
     {
-      color: STEEL,
-      steel: true,
+      color: STONE,
       superglue: true,
       points: [
-        { x: RULER.left, y: RULER.y },
-        { x: RULER.right, y: RULER.y },
-        { x: RULER.right, y: RULER.y + RULER.h },
-        { x: RULER.left, y: RULER.y + RULER.h },
+        { x: WALL.left, y: 0 },
+        { x: WALL.right, y: 0 },
+        { x: WALL.right, y: SKY },
+        { x: WALL.left, y: SKY },
       ],
     },
   ],
@@ -74,7 +73,7 @@ export const fieldDay = {
     { x: 3, y: 8, scale: 1.2 },
     { x: 20, y: 9, scale: 1.1 },
     { x: 31, y: 8, scale: 1.3 },
-    { x: 44, y: 11, scale: 1.2 },
-    { x: 55, y: 15, scale: 1.2 },
+    { x: 47, y: 13, scale: 1.2 },
+    { x: 58, y: 16, scale: 1.2 },
   ].map((c) => ({ ...c, color: CLOUD })),
 };

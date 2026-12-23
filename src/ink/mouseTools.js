@@ -8,17 +8,14 @@ export const isPlanner = (id) => id === 'pencil' || id === 'eraser';
 /** Pens draw ink lines. Each is one of the BRUSHES, and they all draw with the same ink. */
 export const isPen = (id) => id in BRUSHES;
 
-/** True for these pens, and for special inks that are a pen of their own. */
-export const drawsLines = (id) => isPen(id) || Boolean(INKS[id]?.brush);
-
 /**
  * Every tool in the game, in the order they have in the toolbar. Its place here is a tool's number
  * key, so a tool has the same number in every level, and new ones go at the end.
  */
-const ORDER = ['pen', 'marker', 'fineTip', 'bucket', 'pencil', 'eraser', 'helium', 'glue', 'whiteout', 'watercolor', 'magnet', 'fold'];
+const ORDER = ['pen', 'marker', 'fineTip', 'bucket', 'pencil', 'eraser', 'helium', 'glue', 'whiteout', 'watercolor', 'fold'];
 
 /** Tools that came once the numbers were used up have a letter. */
-const LETTERS = { magnet: 'M', fold: 'C' };
+const LETTERS = { fold: 'C' };
 
 /** The key of a tool: its number, of which the tenth is 0, or its letter. */
 export const keyOf = (id) => LETTERS[id] ?? String((ORDER.indexOf(id) + 1) % 10);
@@ -32,7 +29,7 @@ const USUAL = { left: ['pen', 'marker', 'fineTip', 'bucket'], right: ['eraser', 
  * @param brushes the ids of its brushes
  */
 export function toolsOf(ink, brushes) {
-  const special = Object.keys(ink).filter((id) => INKS[id].tool || INKS[id].fillOnly || INKS[id].brush);
+  const special = Object.keys(ink).filter((id) => INKS[id].tool || INKS[id].fillOnly);
   const has = [...brushes, 'bucket', 'pencil', 'eraser', ...special];
   return ORDER.filter((id) => has.includes(id));
 }

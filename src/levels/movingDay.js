@@ -1,5 +1,5 @@
 import { CLOUD, STONE } from '../art/palette.js';
-import { box, glued, land, thornsOn } from './shapes.js';
+import { box, glued, thornsOn, yard } from './shapes.js';
 
 const GAP = { left: 11, right: 18, floor: -4.5 };
 const TUNNEL = { left: 23, right: 31, y: 2.2 };
@@ -29,14 +29,14 @@ export const movingDay = {
   water: [{ x: POND.left, y: -0.5, w: POND.right - POND.left }],
   fires: [25.4, 27.2, 29].map((x) => ({ x, y: 0, w: 1.8 })),
   solids: [
-    land(
+    yard(
       [
         [-1, 0], [GAP.left, 0], [GAP.left, GAP.floor], [GAP.right, GAP.floor], [GAP.right, 0],
         [POND.left, 0], [CAVE.left, POND.floor], [CAVE.left, CAVE.floor], [CAVE.right, CAVE.floor], [CAVE.right, POND.floor], [POND.right, 0],
         [HILL.left, 0], [HILL.from, HILL.top], [HILL.right, HILL.top], [HILL.right, DROP.floor], [DROP.right, DROP.floor], [DROP.right, LOW],
         [DIP.left, LOW], [DIP.left, DIP.floor], [DIP.right, DIP.floor], [DIP.right, LOW], [92, LOW],
       ],
-      { bottom: -15, sky: SKY },
+      SKY,
     ),
     { color: STONE, superglue: true, points: box(TUNNEL.left, TUNNEL.y, TUNNEL.right, SKY) },
     glued(CAVE.left - 0.4, POND.floor - 0.8, CAVE.right + 0.4, POND.floor),

@@ -1,5 +1,5 @@
 import { CLOUD, STONE, WOOD } from '../art/palette.js';
-import { box, glued, land, thornsOn } from './shapes.js';
+import { box, glued, thornsOn, yard } from './shapes.js';
 
 const NEAR = 18.5;
 const SLOT = { left: 22, right: 25.8, floor: -3.1 };
@@ -42,12 +42,12 @@ export const chainReaction = {
   bounds: { left: -2, right: 70, bottom: SLOT.floor - 1.5, top: 14 },
   fires: [{ x: 13, y: 0, w: 1.8 }, { x: 31, y: 0, w: 1.8 }, { x: 47, y: 0, w: 1.8 }],
   solids: [
-    land(
+    yard(
       [
         [-1, 0], [NEAR, 0], [NEAR, SHELF], [SLOT.left, SHELF], [SLOT.left, SLOT.floor], [SLOT.right, SLOT.floor], [SLOT.right, SHELF], [FAR, SHELF], [FAR, 0],
         [DIP.left, 0], [DIP.left, DIP.floor], [DIP.right, DIP.floor], [DIP.right, 0], [69, 0],
       ],
-      { bottom: -11, sky: SKY },
+      SKY,
     ),
     slab(RAMP, RAMP.thick),
     glued(SLOT.right, 4.8, SLOT.right + 0.7, 9.5), // stops the rock over the slot

@@ -41,7 +41,7 @@ function checkInk(run, level) {
   const brushes = brushesOf(level);
   const spent = Object.fromEntries(Object.keys(level.ink).map((id) => [id, 0]));
   for (const stroke of [...lines, ...pours]) {
-    demand(Object.hasOwn(spent, stroke.ink) && (brushes.includes(stroke.brush) || INKS[stroke.ink]?.brush === stroke.brush), 'ink');
+    demand(Object.hasOwn(spent, stroke.ink) && brushes.includes(stroke.brush), 'ink');
     demand(Number.isInteger(stroke.spent) && stroke.spent >= 0, 'spent');
     spent[stroke.ink] += stroke.spent;
   }

@@ -967,11 +967,13 @@ export class Cords {
       return 0;
     }
     // It counts once it has been wholly on one side. Coming in past an end, it goes behind the band.
-    if (low > 0 || high < 0) {
-      known.set(key, { side: low > 0 ? 1 : -1, on: false });
+    // What presses the band in by more than its own size is still in it, and not on the other side.
+    const met = known.get(key);
+    const beside = low > 0 ? 1 : high < 0 ? -1 : 0;
+    if (beside && !(met?.on && beside !== met.side)) {
+      known.set(key, { side: beside, on: false });
       return 0;
     }
-    const met = known.get(key);
     if (!met) return 0;
     // The player bounces only on top of it. They can jump up through it to get there, and a steep
     // one is there to climb.
@@ -1072,15 +1074,13 @@ const shapeOf = ({ points, ink }) => ({ points, closed: false, width: ink.width,
 /** Count a push on a drawing as a load on the part that takes it, so that it bends and can snap. */
 function load(bend, block, body, at, impulse, dt) {
   const o = body.translation();
+  const sum = bend.pulls.get(block) ?? { fx: 0, fy: 0, torque: 0 };
   const fx = impulse.x / dt;
   const fy = impulse.y / dt;
-  loadBend(bend, block, { fx, fy, torque: (at.x - o.x) * fy - (at.y - o.y) * fx });
-}
-
-/** The same for a force in newtons, with its torque about the body's origin. */
-export function loadBend(bend, block, { fx, fy, torque }) {
-  const sum = bend.pulls.get(block) ?? { fx: 0, fy: 0, torque: 0 };
-  bend.pulls.set(block, { fx: sum.fx + fx, fy: sum.fy + fy, torque: sum.torque + torque });
+  sum.fx += fx;
+  sum.fy += fy;
+  sum.torque += (at.x - o.x) * fy - (at.y - o.y) * fx;
+  bend.pulls.set(block, sum);
 }
 
 const scaled = ({ x, y }, k) => ({ x: x * k, y: y * k });

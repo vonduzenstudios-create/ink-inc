@@ -1,5 +1,5 @@
 import { CLOUD } from '../art/palette.js';
-import { glued, land } from './shapes.js';
+import { glued, yard } from './shapes.js';
 
 const HILL = 3;
 const HOLE = { left: 6, right: 8.2, floor: 0.4 };
@@ -28,13 +28,13 @@ export const appleRegatta = {
   water: [{ x: SHORE - 0.5, y: SEA.water, w: FAR - SHORE + 0.5, current: 1.1 }],
   winds: [{ x: 9, y: SEA.water, w: FAR - 7, h: 12, vx: 26, gust: 0.2, shelter: 0.9 }],
   solids: [
-    land(
+    yard(
       [
         [-1, HILL], [HOLE.left, HILL], [HOLE.left, HOLE.floor + 0.4], [HOLE.right, HOLE.floor], [HOLE.right, -1.6], [SHORE - 0.8, -1.6], [SHORE, -1.6],
         [SHORE, SEA.floor], [FAR - 10, SEA.floor], [FAR - 4, -2], [FAR, 0],
         [DIP.left, 0], [DIP.left, DIP.floor], [DIP.right, DIP.floor], [DIP.right, 0], [70, 0],
       ],
-      { bottom: -12, sky: SKY },
+      SKY,
     ),
     glued(HOLE.right, -1.6, SHORE, HILL),
     glued(GATE.left, SEA.floor, GATE.right, GATE.top),

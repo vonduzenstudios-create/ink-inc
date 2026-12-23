@@ -1,64 +1,80 @@
-import { appleRegatta } from './appleRegatta.js';
+import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
+import { bathTime } from './bathTime.js';
+import { bellRope } from './bellRope.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
+import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
-import { chainReaction } from './chainReaction.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
+import { crawlSpace } from './crawlSpace.js';
+import { duckPond } from './duckPond.js';
+import { escapeHatch } from './escapeHatch.js';
+import { extraCredit } from './extraCredit.js';
+import { fallInLine } from './fallInLine.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
 import { fireDrill } from './fireDrill.js';
 import { firstStroke } from './firstStroke.js';
+import { garageDoor } from './garageDoor.js';
 import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
+import { jungleGym } from './jungleGym.js';
+import { leaningTower } from './leaningTower.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
-import { magneticPull } from './magneticPull.js';
+import { lunchBreak } from './lunchBreak.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
-import { movingDay } from './movingDay.js';
+import { monkeyBars } from './monkeyBars.js';
 import { paintWater } from './paintWater.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
 import { rainyDay } from './rainyDay.js';
 import { recess } from './recess.js';
 import { roadTrip } from './roadTrip.js';
+import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
-import { steelIsland } from './steelIsland.js';
-import { stormTheCastle } from './stormTheCastle.js';
+import { springboard } from './springboard.js';
+import { stepUp } from './stepUp.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
-import { underTheRuler } from './underTheRuler.js';
-import { waterworks } from './waterworks.js';
+import { timber } from './timber.js';
+import { trickShot } from './trickShot.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
  * with levels that turn on its new tool, and goes on with ones where that is just one of the tools so far. The
- * last chapter mixes everything. A level’s number
+ * last one mixes everything, and extra credit comes after it (extraCredit.js). A level’s number
  * comes from its place here, so don't write numbers anywhere else. Its board hangs on its `id`,
  * so levels can be moved around freely.
  */
 export const chapters = [
-  { name: 'Pencil and pen', levels: [firstStroke, heavyThoughts, rollOut, gymClass, rainyDay] },
+  { name: 'Pencil and pen', levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, rollOut, balancingAct, gymClass, duckPond, rainyDay, rollingStone] },
   { name: 'Marker', levels: [boldStrokes, longDivision, windowSeat] },
   { name: 'Glue', levels: [craftTime, coffeeBreak, marbleRun] },
-  { name: 'Fine tip', levels: [recess, swingSet, teachersApple] },
+  {
+    name: 'Fine tip',
+    levels: [recess, monkeyBars, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, jungleGym],
+  },
   { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
-  { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
-  { name: 'Magnet pen', levels: [magneticPull, underTheRuler, steelIsland] },
+  {
+    name: 'White-out',
+    levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
+  },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   { name: 'Everything at once', mixed: true, levels: [fieldDay, finalExam] },
-  { name: 'Extra credit', note: 'Big pages, many problems', mixed: true, levels: [movingDay, stormTheCastle, waterworks, chainReaction, appleRegatta] },
+  ...extraCredit,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

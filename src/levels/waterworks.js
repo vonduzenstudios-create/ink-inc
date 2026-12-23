@@ -1,5 +1,5 @@
 import { CLOUD } from '../art/palette.js';
-import { glued, land } from './shapes.js';
+import { glued, yard } from './shapes.js';
 
 const START = 2.4;
 const WELL = { left: 13, right: 15.4, floor: -6, rim: -0.6 };
@@ -35,7 +35,7 @@ export const waterworks = {
   ],
   winds: [{ x: 9, y: -1.4, w: 11, h: 3, vx: 55 }],
   solids: [
-    land(
+    yard(
       [
         [-1, START], [WELL.left, START], [WELL.left, WELL.floor], [WELL.right, WELL.floor], [WELL.right, WELL.rim],
         [DIP.left, WELL.rim - 0.7], [DIP.left, DIP.floor],
@@ -44,7 +44,7 @@ export const waterworks = {
         [DIP.right, DIP.floor], [DIP.right, PIT.rim - 0.9], [PIT.left, PIT.rim], [PIT.left, PIT.floor],
         [PIT.right, PIT.floor], [PIT.right, LAKE.floor], [LAKE.right, LAKE.floor], [LAKE.right, HIGH], [62, HIGH],
       ],
-      { bottom: -19, sky: SKY },
+      SKY,
     ),
     glued(VAT.left, VAT.floor - 0.6, VAT.right, VAT.floor),
     glued(VAT.left, VAT.floor, VAT.left + 0.5, VAT.top),

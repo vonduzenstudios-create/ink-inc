@@ -1,6 +1,10 @@
-import { GRASS, STONE } from '../art/palette.js';
+import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
-/** A box of ground between two corners, counter-clockwise as `solids` need it. */
+/*
+ * Shapes that many levels need.
+ */
+
+/** The outline of a box, counter-clockwise like all solids. */
 export const box = (left, bottom, right, top) => [
   { x: left, y: bottom },
   { x: right, y: bottom },
@@ -8,28 +12,36 @@ export const box = (left, bottom, right, top) => [
   { x: left, y: top },
 ];
 
-/** A block of stone that hangs on the page by superglue, so it looks purple. */
-export const glued = (left, bottom, right, top) => ({ color: STONE, superglue: true, points: box(left, bottom, right, top) });
+const MARGIN = 8; // metres of ground outside the walls of the page and under it
 
 /**
- * The ground of a whole page, from its surface as [[x, y], ...] from left to right. It goes down to `bottom`,
- * and walls stand at both ends up to `sky`.
+ * The ground of a level as one solid, with a wall on each side of the page.
+ * @param profile the ground from left to right, as [x, y] pairs. It starts at the left wall and ends at the right one
+ * @param sky how high the walls reach
  */
-export const land = (surface, { bottom, sky, color = GRASS }) => {
-  const [first, last] = [surface[0], surface.at(-1)];
+export function yard(profile, sky) {
+  const points = profile.map(([x, y]) => ({ x, y }));
+  const [first, last] = [points[0], points.at(-1)];
+  const bottom = Math.min(...points.map(({ y }) => y)) - MARGIN;
   return {
-    color,
+    color: GRASS,
     points: [
-      { x: first[0] - 7, y: bottom },
-      { x: last[0] + 7, y: bottom },
-      { x: last[0] + 7, y: sky },
-      { x: last[0], y: sky },
-      ...[...surface].reverse().map(([x, y]) => ({ x, y })),
-      { x: first[0], y: sky },
-      { x: first[0] - 7, y: sky },
+      { x: first.x - MARGIN, y: bottom },
+      { x: last.x + MARGIN, y: bottom },
+      { x: last.x + MARGIN, y: sky },
+      { x: last.x, y: sky },
+      ...points.reverse(),
+      { x: first.x, y: sky },
+      { x: first.x - MARGIN, y: sky },
     ],
   };
-};
+}
+
+/** Clouds from [x, y, scale]. */
+export const clouds = (list) => list.map(([x, y, scale]) => ({ x, y, scale, color: CLOUD }));
+
+/** A block of stone that hangs on the page by superglue, so it looks purple. */
+export const glued = (left, bottom, right, top) => ({ color: STONE, superglue: true, points: box(left, bottom, right, top) });
 
 /** Thorns along a flat piece of ground. */
 export const thornsOn = (left, right, y, height = 1) => ({ points: [{ x: left + 0.1, y }, { x: right - 0.1, y }], height });

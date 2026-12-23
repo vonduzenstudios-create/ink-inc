@@ -91,20 +91,6 @@ test('on a tipped page, sliding along with gravity is no knock', () => {
   assert.equal(savedMotion({}, { x: track(0), y: track(0), angle: track(0) }, 30, Math.PI / 6).isHeld, true);
 });
 
-test('what a magnet pulls or holds makes no knock until it hits something', () => {
-  const pull = { x: 0, y: 6000 };
-  const body = { isDynamic: () => true, isSleeping: () => false, angvel: () => 0, mass: () => 10, userForce: () => pull, translation: () => ({ x: 0, y: 0 }) };
-  const dt = 1 / 60;
-  const gravity = gravityAt(0);
-  const heard = [];
-  const knocks = new LiveKnocks();
-  const rises = (gravity.y + pull.y / 10) * dt;
-  [0, rises, rises * 2, 0, 0, 0].forEach((vy, step) => {
-    knocks.watch([{ key: body, body: { ...body, linvel: () => ({ x: 0, y: vy }) }, size: 1 }], dt, gravity, () => false, () => heard.push(step));
-  });
-  assert.deepEqual(heard, [3]);
-});
-
 test('a wheel rolls, a box scrapes, and what falls or rides on wheels does neither', () => {
   const move = (change, spin = 0) => rubbing([{ thing: { mass: 80, size: 1, material: 'hollow', frame: false, x: 0, ...change }, vx: 5, vy: 0, spin, isHeld: true, ...change }]);
   assert.ok(move({}, -5).roll > 0 && move({}, -5).scrape === 0);
