@@ -22,7 +22,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const root = new THREE.Group();
   scene.add(root);
 
-  /** Everything that can move, as { body, outline, art, steel }. Pieces cut out of the ground come last. */
+  /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
   const movers = [];
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
 
@@ -44,7 +44,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(art);
     physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
-    movable.push({ body, outline, art, steel, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel });
+    movable.push({ body, outline, art, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel });
   }
 
   for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }));

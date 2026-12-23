@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial } from '../art/lines.js';
 import { dist, pathLength } from './geometry.js';
-import { METRES_PER_UNIT, PENCIL, SKETCHED_FOR, toolOf } from './inks.js';
+import { METRES_PER_UNIT, PENCIL, SKETCHED_FOR } from './inks.js';
 
 export const DROP = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 11 7 11 10.5a5 5 0 0 1-10 0C1 7 6 1 6 1z"/></svg>';
 
@@ -45,7 +45,7 @@ export class Sketch {
   }
 
   set ink(ink) {
-    const isOther = !this.#ink || toolOf(ink) !== toolOf(this.#ink);
+    const isOther = !this.#ink || ink.brush !== this.#ink.brush;
     this.#ink = ink;
     if (isOther && this.raw) this.set(this.raw, this.shape);
   }
@@ -57,7 +57,7 @@ export class Sketch {
     this.length = pathLength(raw);
     this.#clear();
     const { width } = this.ink;
-    this.#tint.uniforms.color.value.set(SKETCHED_FOR[toolOf(this.ink)].tint);
+    this.#tint.uniforms.color.value.set(SKETCHED_FOR[this.ink.brush].tint);
     // Both boil alike, so that the outline stays even.
     this.#tint.uniforms.seed.value = this.#lead.uniforms.seed.value;
     this.#add(lineGeometry(points, width, { closed }), this.#lead);
@@ -106,7 +106,7 @@ export class Sketch {
     const { kg, filled } = this.weight ?? {};
     const weight = kg ? `<span class="weight">${kg} kg</span>` : '';
     const heaviest = filled ? `<small>filled: ${filled} kg</small>` : '';
-    const name = this.#isNamed ? `<span class="tool">${SKETCHED_FOR[toolOf(this.ink)].label}</span>` : '';
+    const name = this.#isNamed ? `<span class="tool">${SKETCHED_FOR[this.ink.brush].label}</span>` : '';
     const text = `${name}${DROP}${this.cost.toFixed(1)}${weight}${heaviest}`;
     if (this.text !== text) {
       this.label.innerHTML = text;

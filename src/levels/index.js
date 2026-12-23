@@ -15,7 +15,6 @@ import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
-import { magneticPull } from './magneticPull.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
 import { paintWater } from './paintWater.js';
@@ -27,10 +26,8 @@ import { roadTrip } from './roadTrip.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
-import { steelIsland } from './steelIsland.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
-import { underTheRuler } from './underTheRuler.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
@@ -49,7 +46,6 @@ export const chapters = [
   { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
   { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
-  { name: 'Magnet pen', levels: [magneticPull, underTheRuler, steelIsland] },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   { name: 'Everything at once', levels: [fieldDay, finalExam] },

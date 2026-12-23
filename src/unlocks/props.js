@@ -22,10 +22,6 @@ const pen = ({ body, bodyLine, nib, width = 1.3, tip = 0.35, cap = null }) => {
 const PROPS = {
   marker: () => pen({ body: 0xf07a8c, bodyLine: 0xb0283d, nib: 0xf3c9cf, width: 2, tip: 0.55, cap: 0xd8475b }),
   fineTip: () => pen({ body: 0xe5b679, bodyLine: 0x96622a, nib: 0xf6e3c5, width: 0.95, tip: 0.16, cap: 0xd09a55 }),
-  magnet: () => stack(
-    pen({ body: 0xf0625c, bodyLine: 0xa81c17, nib: 0x5f97f0, width: 1.4, tip: 0.3 }),
-    card(box(-0.7, 1.2, 1.4, 2.6), 0x1f4fae, { fill: 0x5f97f0 }),
-  ),
   glue: () => stack(
     card([[-1.5, -3.8], [1.5, -3.8], [1.6, 1], [0.75, 2], [-0.75, 2], [-1.6, 1]], 0x8fa9b8, { fill: 0xf4f8fa }),
     card([[-0.62, 1.9], [0.62, 1.9], [0.22, 3.9], [-0.22, 3.9]], 0xb45a1c, { fill: 0xf08a3c, inner: 0.03 }),
