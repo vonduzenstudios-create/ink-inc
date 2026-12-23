@@ -152,6 +152,14 @@ export class Sound {
     this.#engine.update({ timeScale: isPaused ? 0 : loop.timeScale, focus: isPlanning || isPaused ? 1 : this.#hand ? 0.35 : 0 });
   }
 
+  /** Call this instead while a scene is on (see story/theater.js). Of the game, only the music goes on. */
+  renderScene({ hums = {}, hush = 0 } = {}) {
+    if (!this.#engine || this.#isSilent) return;
+    for (const [name, how] of Object.entries(hums)) this.#engine.hum(name, how);
+    if (this.#settings.music && hush < 1) this.#music.update();
+    this.#engine.update({ timeScale: 1, focus: hush });
+  }
+
   /** Play a sound, from a place on the page if it has one. */
   #play(name, how = {}, at = null) {
     if (!this.#engine || this.#isSilent) return;

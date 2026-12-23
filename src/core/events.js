@@ -21,7 +21,8 @@
  *   dissolve {x, y}       a drawing dissolves in a coffee stain
  *   door  {isOpen, x, y}  the exit opens as the player comes near, or shuts
  *   pick, refuse {tool}   a tool was picked, or can't be used like that
- *   page, restart, undo, finish   the page turns, the level starts over, a sketch is taken back, the grade is shown
+ *   page, restart, undo   the page turns, the level starts over, a sketch is taken back
+ *   finish {used, seconds}   the grade is shown, for a run with that many thousandths of a unit of ink
  *   sound {name, x, y}    plays any sound of src/sound/sounds.js, for what has no event of its own.
  *                         Without x it has no place. gain, rate and bright can be added
  */
