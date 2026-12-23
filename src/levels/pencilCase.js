@@ -18,7 +18,7 @@ const slab = (points) => ({ color: STONE, superglue: true, points: points.map(([
 /** Five apples around one basket. Each of them needs another tool out of the pencil case, or the page itself. */
 export const pencilCase = {
   id: 'pencil-case',
-  name: 'The Whole Pencil Case',
+  name: 'Pencil Case',
   hint: ['Five apples, and every one of them is stuck in another way. Take whatever the pencil case has.', 'A slope for the one on the left, tip the page for the one in the dish, erase the cup, burn the plank, and fill the well with water. The way out is up on the right.'],
   spawn: { x: 16, y: 1 },
   exit: { x: 39, y: ROOF.y },

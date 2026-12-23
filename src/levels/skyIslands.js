@@ -1,48 +1,33 @@
-import { clouds, glued, yard } from './shapes.js';
+import { CLOUD, GRASS, STONE } from '../art/palette.js';
+import { box, land, ramp } from './land.js';
 
-const DIP = { left: 15, right: 21, floor: -1.6 };
-const THICK = 0.8;
-const ISLANDS = {
-  low: { left: 7.5, right: 14, y: 5 },
-  middle: { left: 20, right: 26.5, y: 10 },
-  far: { left: 32.5, right: 37.5, y: 10 },
-  high: { left: 6, right: 15.5, y: 15 },
-};
-// Pairs of blocks to tie lines to, by the middle of their tops.
-const PAIRS = [[2, 6, 3], [15.6, 18.8, 7], [27.8, 31.2, 10], [16.8, 19.2, 12]];
-const PEG = 0.4;
-const SKY = 34;
-
-const island = ({ left, right, y }) => glued(left, y - THICK, right, y);
-const peg = (x, y) => glued(x - PEG / 2, y - PEG, x + PEG / 2, y);
+const LOW = 8;
+const HIGH = 17;
+const BASKET = { x: 15.4, y: -1.6, w: 2.8 };
 
 /**
- * Four islands in the sky with an apple each, and only the fine tip to get from one to the next: tight lines are
- * trampolines. Whatever falls off an island rolls to the basket, because the ground slopes down to it from both sides.
+ * Two apples on islands in the sky, and the way out on a third one, higher up. A balloon goes up to the first
+ * island, a rope across to the second. Both apples go down to the basket, and another balloon goes to the top.
  */
 export const skyIslands = {
   id: 'sky-islands',
   name: 'Sky Islands',
-  hint: ['Every island has an apple, and all you have is a fine tip and some glue. What goes up can come down again.', 'Tie a straight line between two small purple blocks. It is a trampoline: land on it and keep jump held. Then push the apples over the edge.'],
-  spawn: { x: 0.8, y: 2.1 },
-  exit: { x: 8, y: ISLANDS.high.y },
-  ink: { black: 45, glue: 24 },
-  par: 16,
-  brushes: ['fineTip'],
-  time: 240,
-  bounds: { left: -2, right: 42, bottom: -3, top: 26 },
+  hint: ['Two apples up there, and the basket down here. The door is higher still. Plan the trip before you take off.', 'Ride a balloon up to the left island and push its apple off. Tie a long rope over to the right island, do the same there, and fly on from that one.'],
+  spawn: { x: 11, y: 1.2 },
+  exit: { x: 11.4, y: HIGH },
+  ink: { black: 120, helium: 54 },
+  par: 80,
+  brushes: ['fineTip', 'pen'],
+  time: 210,
+  bounds: { left: -2, right: 33, bottom: -3, top: 25 },
   solids: [
-    yard([[-1, 1.2], [DIP.left, 0], [DIP.left, DIP.floor], [DIP.right, DIP.floor], [DIP.right, 0], [41, 2]], SKY),
-    ...Object.values(ISLANDS).map(island),
-    ...PAIRS.flatMap(([a, b, y]) => [peg(a, y), peg(b, y)]),
+    { color: GRASS, points: land([[-1, 1.6], [2, 1.3], [BASKET.x - 1.7, 0], [BASKET.x - 1.7, BASKET.y], [BASKET.x + 1.7, BASKET.y], [BASKET.x + 1.7, 0], [28, 1.3], [32, 1.6]], { sky: 34, bottom: -10 }) },
+    { color: STONE, superglue: true, points: box(-2, LOW - 0.9, 8, 0.9) },
+    { color: STONE, superglue: true, points: ramp(-1.4, LOW, 2.4, 1.3) },
+    { color: STONE, superglue: true, points: box(19, LOW - 0.9, 8.4, 0.9) },
+    { color: STONE, superglue: true, points: box(9.6, HIGH - 0.9, 8.6, 0.9) },
   ],
-  apples: [
-    { x: 11.5, y: ISLANDS.low.y + 0.5, r: 0.5 },
-    { x: 23.2, y: ISLANDS.middle.y + 0.5, r: 0.5 },
-    { x: 34.6, y: ISLANDS.far.y + 0.5, r: 0.5 },
-    { x: 11.5, y: ISLANDS.high.y + 0.5, r: 0.5 },
-  ],
-  basket: { x: (DIP.left + DIP.right) / 2, y: DIP.floor, w: 5.8, h: 1.6 },
-  bookmarks: [{ x: 9.5, y: ISLANDS.low.y }, { x: 24.8, y: ISLANDS.middle.y }, { x: 13.6, y: ISLANDS.high.y }],
-  clouds: clouds([[4, 11, 1.1], [30, 16, 1.4], [18, 20.5, 1.2], [36, 5.5, 1]]),
+  apples: [{ x: 2.6, y: LOW + 0.6, r: 0.6 }, { x: 23.6, y: LOW + 0.6, r: 0.6 }],
+  basket: { x: BASKET.x, y: BASKET.y, w: BASKET.w, h: 1.5 },
+  clouds: [{ x: 3, y: 14, scale: 1.3 }, { x: 12, y: 11.5, scale: 1 }, { x: 28, y: 15, scale: 1.3 }, { x: 4, y: 20, scale: 1 }].map((c) => ({ ...c, color: CLOUD })),
 };

@@ -2,11 +2,6 @@
   position: relative;
 }
 
-.pages .sound .speaker {
-  border-color: transparent;
-  background: none;
-}
-
 .sound .cross,
 .sound.muted .waves {
   display: none;
