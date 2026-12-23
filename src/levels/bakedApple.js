@@ -31,7 +31,7 @@ export const bakedApple = {
   blocks: Array.from({ length: LOG.count }, (_, i) => ({
     x: (CHUTE.left + CHUTE.right) / 2, y: CHUTE.floor + LOG.h * (i + 0.5) + 0.01 * (i + 1), w: LOG.w, h: LOG.h, density: 90, color: WOOD, burns: true,
   })),
-  apples: [{ x: (CHUTE.left + CHUTE.right) / 2, y: CHUTE.floor + LOG.h * LOG.count + 0.5, r: 0.42 }],
+  apples: [{ x: CHUTE.right - 0.48, y: CHUTE.floor + LOG.h * LOG.count + 0.37, r: 0.42 }], // the logs lean a little, so it rests on the right
   basket: { x: (DIP.left + DIP.right) / 2, y: DIP.bottom, w: DIP.right - DIP.left - 0.2, h: 1.3 },
   clouds: clouds([[4, 7, 1.2], [9, 8.6, 1], [20, 7.4, 1.2]]),
 };
