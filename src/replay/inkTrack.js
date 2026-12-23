@@ -1,6 +1,5 @@
 import { INK } from '../art/palette.js';
 import { emit } from '../core/events.js';
-import { FilingsArt } from '../ink/filingsArt.js';
 import { FRAME_RATE } from './format.js';
 import { GlueTrack } from './glueTrack.js';
 import { InkBody, InkCord, InkLine } from './inkBody.js';
@@ -16,7 +15,6 @@ export class InkTrack {
   #cords = new Map();
   #paints = new Map();
   #glue;
-  #filings;
   #run;
   #timeline;
   #root;
@@ -30,7 +28,6 @@ export class InkTrack {
     this.#root = root;
     this.#bits = bits;
     this.#glue = new GlueTrack(run, timeline, root);
-    this.#filings = new FilingsArt(root);
   }
 
   /**
@@ -43,8 +40,6 @@ export class InkTrack {
     this.#showCords(frame);
     this.#showPaints(frame, jumped ? Infinity : dt);
     this.#showLines(frame, stop);
-    const seen = [...this.#bodies.values()].filter(({ group }) => group.visible);
-    this.#filings.show([...seen, ...this.#lines.values()].flatMap(({ spots }) => spots));
   }
 
   /** The drawings that can be seen now, as Weather wants them. */
@@ -71,7 +66,7 @@ export class InkTrack {
   }
 
   dispose() {
-    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values(), this.#glue, this.#filings]) art.dispose();
+    for (const art of [...this.#bodies.values(), ...this.#lines.values(), ...this.#cords.values(), ...this.#paints.values(), this.#glue]) art.dispose();
   }
 
   #showBodies(frame, dt, jumped) {

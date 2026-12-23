@@ -1,4 +1,4 @@
-import { GRASS, STEEL, STONE } from '../art/palette.js';
+import { GRASS, STONE } from '../art/palette.js';
 import { ringsOf } from '../core/clip.js';
 import { BRUSHES, INKS } from '../ink/inks.js';
 import { LONGEST, writeLink } from './link.js';
@@ -7,7 +7,7 @@ import { copyOf, STARTERS, SUPPLIES, HINT_LENGTH, worriesOf } from './page.js';
 import { boxOf } from './things.js';
 
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
-const COLORS = { grass: GRASS, stone: STONE, steel: STEEL };
+const COLORS = { grass: GRASS, stone: STONE };
 
 /** A sheet of paper over the page. */
 export function openSheet(title, className = '') {
@@ -160,7 +160,6 @@ const NAMES = {
   glue: ['Glue', 'Holds drawings in mid-air'],
   watercolor: ['Watercolor', 'Paints real water'],
   whiteout: ['White-out', 'Erases walls and ground'],
-  magnet: ['Magnet', 'Sticks to steel'],
 };
 const EXTRAS = {
   tilt: ['Tilting page', 'Q and E tip the whole page'],

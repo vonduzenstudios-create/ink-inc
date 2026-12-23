@@ -1,10 +1,10 @@
-import { GRASS, STEEL, STONE } from '../art/palette.js';
+import { GRASS, STONE } from '../art/palette.js';
 import { ringsOf } from '../core/clip.js';
 import { boxOf, THINGS } from './things.js';
 
 const BLUE = '#2f6fd8';
 const RED = '#d23b2e';
-const COLORS = { grass: GRASS, stone: STONE, steel: STEEL, cut: 0xd23b2e };
+const COLORS = { grass: GRASS, stone: STONE, cut: 0xd23b2e };
 const hex = (color, alpha = '') => `#${color.toString(16).padStart(6, '0')}${alpha}`;
 const KNOB = 9; // pixels; half the size of a handle
 const ARROWS = [[1, 0], [0, -1], [-1, 0], [0, 1]]; // of the wind, on the screen

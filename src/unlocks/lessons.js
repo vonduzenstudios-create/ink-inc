@@ -2,7 +2,6 @@ import * as fineTip from './demos/fineTip.js';
 import * as fire from './demos/fire.js';
 import * as glue from './demos/glue.js';
 import * as helium from './demos/helium.js';
-import * as magnet from './demos/magnet.js';
 import * as marker from './demos/marker.js';
 import * as tilt from './demos/tilt.js';
 import * as watercolor from './demos/watercolor.js';
@@ -77,15 +76,6 @@ export const LESSONS = [
     steps: [
       'Brush it over a wall, and that part of the wall is gone.',
       'It erases your own ink too, and whatever that held up falls.',
-    ],
-  },
-  {
-    id: 'magnet', tool: true, name: 'Magnet pen', isIn: ink('magnet'), demo: magnet,
-    says: 'Red on one end, blue on the other. Guess what it does!',
-    steps: [
-      'Its lines start red and end blue. Red and blue pull together, and the same colors push apart.',
-      'Both colors stick to steel. A pen line drawn onto the magnet stays up with it.',
-      'That makes a step on the wall.',
     ],
   },
   {
