@@ -1,5 +1,5 @@
 import { CLOUD, GRASS, STONE, WOOD } from '../art/palette.js';
-import { box, land } from './land.js';
+import { box, land, ramp } from './land.js';
 
 const FLOOR = 6;
 const TOP = 11;
@@ -27,9 +27,10 @@ export const treehouse = {
     { color: WOOD, superglue: true, points: box(-2, FLOOR - 0.7, 6.5, 0.7) },
     { color: WOOD, superglue: true, points: box(11.2, TOP - 0.7, 9.4, 0.7) },
     { color: WOOD, superglue: true, points: box(28, FLOOR - 0.7, 5.6, 0.7) },
+    { color: WOOD, superglue: true, points: ramp(-1.4, FLOOR, 2, 1.1) },
     peg(5.9, 2.5), peg(10.8, 2.5), peg(9.9, FLOOR - PEG),
   ],
-  apples: [[1.2, FLOOR], [16, TOP], [30.8, FLOOR]].map(([x, y]) => ({ x, y: y + 0.6, r: 0.6 })),
+  apples: [[1.7, FLOOR], [16, TOP], [30.8, FLOOR]].map(([x, y]) => ({ x, y: y + 0.6, r: 0.6 })),
   basket: { x: BASKET.x, y: BASKET.y, w: BASKET.w, h: 1.9 },
   clouds: [{ x: 5, y: 13.5, scale: 1.2 }, { x: 27.5, y: 13.5, scale: 1.3 }, { x: 33, y: 9, scale: 1 }].map((c) => ({ ...c, color: CLOUD })),
 };

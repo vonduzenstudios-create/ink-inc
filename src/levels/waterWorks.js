@@ -1,5 +1,5 @@
 import { CLOUD, GRASS, STONE, WOOD } from '../art/palette.js';
-import { bed, box, land } from './land.js';
+import { bed, box, land, ramp } from './land.js';
 
 const SHELF = { left: 5, right: 11.6, y: 5 };
 const SHAFT = { left: 15.4, right: 17.7, y: -12.4 };
@@ -43,6 +43,7 @@ export const waterWorks = {
     },
     { color: STONE, superglue: true, points: [[SHELF.left, SHELF.y - 0.7], [SHELF.right, SHELF.y - 1.1], [SHELF.right, SHELF.y - 0.4], [SHELF.left + 0.7, SHELF.y], [SHELF.left + 0.7, SHELF.y + 1.8], [SHELF.left, SHELF.y + 1.8]].map(([x, y]) => ({ x, y })) },
     { color: STONE, superglue: true, points: box(18.6, 1.9, 0.7, 5) },
+    { color: STONE, superglue: true, points: ramp(END + 0.4, 0, -2.4, 1.3) },
     { color: STONE, superglue: true, points: box(29.5, WELL.y + 1.6, 1, 0.4) },
   ],
   crates: [{ x: 30, y: WELL.y + 2 + CRATE / 2, size: CRATE, density: 12, color: WOOD }],

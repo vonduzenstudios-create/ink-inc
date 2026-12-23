@@ -1,5 +1,5 @@
 import { CLOUD, GRASS, STONE } from '../art/palette.js';
-import { box, land } from './land.js';
+import { box, land, ramp } from './land.js';
 
 const LOW = 8;
 const HIGH = 17;
@@ -22,11 +22,12 @@ export const skyIslands = {
   bounds: { left: -2, right: 33, bottom: -3, top: 25 },
   solids: [
     { color: GRASS, points: land([[-1, 1.6], [2, 1.3], [BASKET.x - 1.7, 0], [BASKET.x - 1.7, BASKET.y], [BASKET.x + 1.7, BASKET.y], [BASKET.x + 1.7, 0], [28, 1.3], [32, 1.6]], { sky: 34, bottom: -10 }) },
-    { color: STONE, superglue: true, points: box(-0.2, LOW - 0.9, 6.2, 0.9) },
+    { color: STONE, superglue: true, points: box(-2, LOW - 0.9, 8, 0.9) },
+    { color: STONE, superglue: true, points: ramp(-1.4, LOW, 2.4, 1.3) },
     { color: STONE, superglue: true, points: box(19, LOW - 0.9, 8.4, 0.9) },
     { color: STONE, superglue: true, points: box(9.6, HIGH - 0.9, 8.6, 0.9) },
   ],
-  apples: [{ x: 2.2, y: LOW + 0.6, r: 0.6 }, { x: 23.6, y: LOW + 0.6, r: 0.6 }],
+  apples: [{ x: 2.6, y: LOW + 0.6, r: 0.6 }, { x: 23.6, y: LOW + 0.6, r: 0.6 }],
   basket: { x: BASKET.x, y: BASKET.y, w: BASKET.w, h: 1.5 },
   clouds: [{ x: 3, y: 14, scale: 1.3 }, { x: 12, y: 11.5, scale: 1 }, { x: 28, y: 15, scale: 1.3 }, { x: 4, y: 20, scale: 1 }].map((c) => ({ ...c, color: CLOUD })),
 };

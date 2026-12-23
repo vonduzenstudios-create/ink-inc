@@ -1,5 +1,5 @@
 import { CLOUD, GRASS, STONE, WOOD } from '../art/palette.js';
-import { box } from './land.js';
+import { box, ramp } from './land.js';
 
 const HOLE = { left: 13, right: 15.8 };
 const LID = { w: 5, h: 0.8 };
@@ -31,14 +31,15 @@ export const atticAndCellar = {
       points: [
         [-8, -17], [43, -17], [43, SKY], [END, SKY], [END, 2.4], [30, 2.1], [MIDDLE + LID.w / 2 + 0.1, 0],
         [MIDDLE + LID.w / 2 + 0.1, -LID.h], [HOLE.right, -LID.h], [HOLE.right, CAVE.roof], [CAVE.right, CAVE.roof], [CAVE.right, CAVE.y],
-        [BASKET.x + 1.7, CAVE.y], [BASKET.x + 1.7, BASKET.y], [BASKET.x - 1.7, BASKET.y], [BASKET.x - 1.7, CAVE.y], [16, CAVE.y + 0.4], [CAVE.left, CAVE.y + 0.6], [CAVE.left, CAVE.roof],
+        [BASKET.x + 1.7, CAVE.y], [BASKET.x + 1.7, BASKET.y], [BASKET.x - 1.7, BASKET.y], [BASKET.x - 1.7, CAVE.y], [18, CAVE.y + 0.3], [10, CAVE.y + 0.6], [5.2, CAVE.y + 0.6], [CAVE.left, CAVE.y + 1.8], [CAVE.left, CAVE.roof],
         [HOLE.left, CAVE.roof], [HOLE.left, -LID.h], [MIDDLE - LID.w / 2 - 0.1, -LID.h], [MIDDLE - LID.w / 2 - 0.1, 0], [-1, 0], [-1, SKY], [-8, SKY],
       ].map(([x, y]) => ({ x, y })),
     },
     { color: STONE, superglue: true, points: box(ATTIC.x, ATTIC.y - 0.8, END + 1 - ATTIC.x, 0.8) },
+    { color: STONE, superglue: true, points: ramp(END + 0.4, ATTIC.y, -2.4, 1.3) },
   ],
   blocks: [{ x: MIDDLE, y: -LID.h / 2, w: LID.w, h: LID.h, density: 30, color: WOOD }],
-  apples: [{ x: 27.5, y: ATTIC.y + 0.6, r: 0.6 }, { x: 6.5, y: CAVE.y + 1.2, r: 0.6 }],
+  apples: [{ x: 27.5, y: ATTIC.y + 0.6, r: 0.6 }, { x: 7, y: CAVE.y + 1.2, r: 0.6 }],
   basket: { x: BASKET.x, y: BASKET.y, w: BASKET.w, h: 2.2 },
   clouds: [{ x: 3.5, y: 8, scale: 1.2 }, { x: 12, y: 12.5, scale: 1.4 }, { x: 28, y: 13, scale: 1.2 }].map((c) => ({ ...c, color: CLOUD })),
 };

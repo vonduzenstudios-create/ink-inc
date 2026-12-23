@@ -54,10 +54,8 @@ import { lunchBreak } from './lunchBreak.js';
 import { lunchForTwo } from './lunchForTwo.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
-import { monkeyBars } from './monkeyBars.js';
 import { movingDay } from './movingDay.js';
 import { paintWater } from './paintWater.js';
-import { partyFavors } from './partyFavors.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
 import { rainCheck } from './rainCheck.js';
@@ -117,7 +115,7 @@ export const chapters = [
   },
   {
     name: 'Helium',
-    levels: [balloonDay, lidOff, skyIslands, fieldTrip, drawbridge, airMail, softLanding, bookFort, storageRoom, cloudNine, atticAndCellar],
+    levels: [balloonDay, lidOff, fieldTrip, drawbridge, airMail, softLanding, skyIslands, bookFort, storageRoom, cloudNine, atticAndCellar],
   },
   {
     name: 'Watercolor',

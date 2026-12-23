@@ -1,5 +1,5 @@
 import { CLOUD, GRASS, STONE, WOOD } from '../art/palette.js';
-import { box, land } from './land.js';
+import { box, land, ramp } from './land.js';
 
 const HOUSE = { front: 13, slot: 14, door: 15.6, niche: 16.6, back: 20, right: 21.4, lintel: 2.4, shelf: 3, post: 11 };
 const DOOR = { w: 1.4, h: 5 };
@@ -33,6 +33,8 @@ export const lostProperty = {
     },
     { color: STONE, superglue: true, points: box(27.5, 13, 3, 1) },
     { color: STONE, superglue: true, points: box(ATTIC.x, ATTIC.y - 0.8, END + 2 - ATTIC.x, 0.8) },
+    // Apples roll back out of these corners.
+    ...[0, ATTIC.y].map((y) => ({ color: STONE, superglue: true, points: ramp(END + 0.4, y, -2.4, 1.3) })),
   ],
   blocks: [{ x: (HOUSE.slot + HOUSE.door) / 2, y: DOOR.h / 2, w: DOOR.w, h: DOOR.h, density: 12, color: WOOD }],
   apples: [{ x: 36.5, y: 0.6, r: 0.6 }, { x: 37, y: ATTIC.y + 0.6, r: 0.6 }],
