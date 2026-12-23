@@ -1,6 +1,8 @@
+import { appleCart } from './appleCart.js';
 import { balloonDay } from './balloonDay.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
+import { breakwater } from './breakwater.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
@@ -8,11 +10,14 @@ import { craftTime } from './craftTime.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
+import { fireDoor } from './fireDoor.js';
 import { fireDrill } from './fireDrill.js';
 import { firstStroke } from './firstStroke.js';
+import { fuseBox } from './fuseBox.js';
 import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
+import { hotFeet } from './hotFeet.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
 import { marbleRun } from './marbleRun.js';
@@ -23,9 +28,12 @@ import { pullThePlug } from './pullThePlug.js';
 import { rainyDay } from './rainyDay.js';
 import { recess } from './recess.js';
 import { roadTrip } from './roadTrip.js';
+import { roadWorks } from './roadWorks.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
+import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
+import { sprinkler } from './sprinkler.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { windowSeat } from './windowSeat.js';
@@ -48,7 +56,9 @@ export const chapters = [
   { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
-  { name: 'Everything at once', levels: [fieldDay, finalExam] },
+  { name: 'Everything at once', levels: [
+    fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam,
+  ] },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);
