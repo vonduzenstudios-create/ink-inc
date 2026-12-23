@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { emit } from '../core/events.js';
 import { curve, line, throwAway } from './cards.js';
-import { buildClassroom, SHOTS, SPOT } from './classroom.js';
+import { buildClassroom, DESK, SHOTS, SPOT } from './classroom.js';
 import { Doodle } from './doodle.js';
 import { title } from './letters.js';
 import { HEIGHT, WIDTH } from './notebook.js';
@@ -11,8 +11,9 @@ import './menu.css';
 
 const KEY = 'ink-inc.opening-seen';
 const LEFT = -21; // of the title
+const WIDE = 41; // the title, right across the desk
 const TALL = 1.35; // how much higher everything on the desk is drawn, because it is seen at a slant
-const TITLE = 5; // its lower edge
+const TITLE = 7.2; // its lower edge, above the notebook and the worksheet
 const PIXELS = 38; // of a button for one unit of the desk
 const MOST_LINES = 24; // that players can leave on the desk
 const LEAVE = 1.45; // seconds from a click to the page
@@ -66,7 +67,7 @@ export class StartMenu {
     this.layer = document.createElement('div');
     this.layer.className = 'start-menu';
     this.layer.setAttribute('role', 'group');
-    this.layer.setAttribute('aria-label', 'Ink Inc start menu');
+    this.layer.setAttribute('aria-label', 'Show Your Work start menu');
     this.layer.addEventListener('pointermove', (e) => this.#move(e));
     this.layer.addEventListener('pointerdown', (e) => this.#press(e));
     for (const type of ['pointerup', 'pointercancel']) this.layer.addEventListener(type, () => this.#lift());
@@ -158,13 +159,13 @@ export class StartMenu {
     const root = new THREE.Group();
     root.position.z = 0.12;
     this.#classroom.onDesk.add(root);
-    const name = title('INK INC');
-    const scale = 20 / name.userData.width;
+    const name = title('SHOW YOUR WORK', DESK);
+    const scale = WIDE / name.userData.width;
     name.scale.set(scale, scale * TALL, 1);
     name.position.set(LEFT, TITLE, 0);
     name.rotation.z = 0.012;
     root.add(name);
-    const top = Doodle.ledge(LEFT + 0.8, LEFT + 19, (x) => TITLE + 4 * scale * TALL + 0.15 + (x - LEFT) * 0.012);
+    const top = Doodle.ledge(LEFT + 0.8, LEFT + WIDE - 1, (x) => TITLE + 4 * scale * TALL + 0.15 + (x - LEFT) * 0.012);
 
     const game = this.#game;
     const add = (y, high, wide, act, isSmall = false, x = leftOf(y)) => {

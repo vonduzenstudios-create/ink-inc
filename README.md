@@ -1,4 +1,4 @@
-# Ink Inc
+# Show Your Work
 
 A game built with [three.js](https://threejs.org) and [Vite](https://vite.dev).
 
