@@ -50,7 +50,7 @@ export const stormTheCastle = {
   ],
   apples: [
     { x: 37.6, y: WALK.y + 0.5, r: 0.5 },
-    { x: 26.5, y: DUNGEON.floor + 0.5, r: 0.36 },
+    { x: 26.5, y: DUNGEON.floor + 0.5, r: 0.3 },
     { x: 39.4, y: 1.05, r: 0.5 },
   ],
   basket: { x: (DIP.left + DIP.right) / 2, y: DIP.floor, w: 3.8, h: 1 },
