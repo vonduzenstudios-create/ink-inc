@@ -25,6 +25,7 @@ import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf } from '../scores/rules.js';
 import { Sound } from '../sound/index.js';
+import { Theater } from '../story/theater.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
@@ -88,6 +89,8 @@ export class Game {
     this.raceSign = new Sign({ before: this.bar.time, onStop: () => this.stopRace() });
     this.report = new Report({ stage: view.stage, onRetry: () => this.restart(), onNext: () => this.next(), onWatch: () => this.#watchOwn() });
     this.sound = new Sound(this);
+    /** Shows scenes in the place of the game, which holds still meanwhile. */
+    this.theater = new Theater({ view, getSound: () => this.sound });
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -270,7 +273,7 @@ export class Game {
    * plan, so looking at the level is free.
    */
   beginFrame(realDt) {
-    if (this.watching || this.maker) return;
+    if (this.watching || this.maker || this.theater.isOn) return;
     const { isPlanning, reserves } = this.drawing;
     if (isPlanning) this.input.read(); // or a jump would wait until time goes on
     if (this.state !== 'play' && this.state !== 'hurt') return;
@@ -282,7 +285,7 @@ export class Game {
 
   /** Just before each physics step. */
   fixedUpdate(dt) {
-    if (this.watching || this.maker) return;
+    if (this.watching || this.maker || this.theater.isOn) return;
     if (this.tilt) {
       this.tilt.update(dt, this.state === 'hurt' ? 0 : this.lean);
       this.weather?.lean(this.tilt.angle);
@@ -335,6 +338,8 @@ export class Game {
   }
 
   render(alpha, realDt) {
+    this.theater.render(realDt);
+    if (this.theater.isOn) return;
     if (this.watching) {
       this.watching.render(realDt);
       this.controls.update();

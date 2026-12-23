@@ -1,0 +1,75 @@
+/* While a scene is on, it has the whole window: the bar and what lies over the game are gone. */
+.in-theater .toolbar {
+  display: none;
+}
+
+.in-theater .stage > :not(canvas, .theater) {
+  visibility: hidden;
+}
+
+.theater {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  color: #141416;
+  font: 700 26px/1.15 Caveat, cursive;
+  user-select: none;
+}
+
+.theater[hidden] {
+  display: none;
+}
+
+/* A blank page over everything, to go from the scene to the game. */
+.theater-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #fbfaf6;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theater .caption {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  max-width: min(720px, 80vw);
+  margin: 0;
+  padding: 7px 20px 9px;
+  border: 3px solid #141416;
+  border-radius: 14px 11px 15px 10px;
+  background: #fbfaf6;
+  font-size: 30px;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(-50%) rotate(-0.4deg);
+}
+
+.theater .caption:empty {
+  display: none;
+}
+
+.theater .skip {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 6px 18px 8px;
+  border: 3px solid #141416;
+  border-radius: 10px 13px 9px 14px;
+  background: #fbfaf6;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.theater .skip:hover {
+  background: #141416;
+  color: #fbfaf6;
+}
+
+.theater button:focus-visible {
+  outline: 3px solid #6db6ea;
+  outline-offset: 3px;
+}

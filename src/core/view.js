@@ -36,6 +36,8 @@ export class View {
   painter = null;
   /** True while a page is being made: then the view goes wherever it is put, and much farther out. */
   roams = false;
+  /** A scene that is shown instead of the game: { root, camera } (see story/theater.js). */
+  show = null;
   #zoom = 1; // share of the usual height that shows now
   #zoomGoal = 1;
   #pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -188,7 +190,8 @@ export class View {
   }
 
   render() {
-    if (this.painter) this.painter(this);
+    if (this.show) this.renderer.render(this.show.root, this.show.camera);
+    else if (this.painter) this.painter(this);
     else this.renderer.render(this.scene, this.camera);
     this.overlay?.();
   }
