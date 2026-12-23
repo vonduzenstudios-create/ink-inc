@@ -6,6 +6,8 @@ import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
 import { bellRope } from './bellRope.js';
+import { bigSplash } from './bigSplash.js';
+import { bobbing } from './bobbing.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
 import { breakwater } from './breakwater.js';
@@ -39,11 +41,13 @@ import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
+import { leakyWell } from './leakyWell.js';
 import { leaningTower } from './leaningTower.js';
 import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
 import { longHaul } from './longHaul.js';
 import { looseLeaf } from './looseLeaf.js';
+import { lowTide } from './lowTide.js';
 import { lunchBreak } from './lunchBreak.js';
 import { lunchForTwo } from './lunchForTwo.js';
 import { marbleRun } from './marbleRun.js';
@@ -54,6 +58,7 @@ import { paintWater } from './paintWater.js';
 import { partyFavors } from './partyFavors.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
+import { rainCheck } from './rainCheck.js';
 import { rainyDay } from './rainyDay.js';
 import { recess } from './recess.js';
 import { roadTrip } from './roadTrip.js';
@@ -75,7 +80,9 @@ import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { threadTheNeedle } from './threadTheNeedle.js';
 import { timber } from './timber.js';
+import { tippingPoint } from './tippingPoint.js';
 import { trickShot } from './trickShot.js';
+import { washDay } from './washDay.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
@@ -107,7 +114,10 @@ export const chapters = [
     name: 'Helium',
     levels: [balloonDay, lidOff, partyFavors, fieldTrip, drawbridge, airMail, softLanding, bookFort, storageRoom, cloudNine],
   },
-  { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
+  {
+    name: 'Watercolor',
+    levels: [paintWater, washDay, bobbing, highTide, tippingPoint, leakyWell, lowTide, wishingWell, bigSplash, rainCheck],
+  },
   {
     name: 'White-out',
     levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
