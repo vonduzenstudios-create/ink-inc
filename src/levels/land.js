@@ -21,3 +21,6 @@ export function land(line, { sky, bottom }) {
 
 /** Thorns on flat ground from one x to another. */
 export const bed = (from, to, y, height = 1) => ({ points: [{ x: from + 0.1, y }, { x: to - 0.1, y }], height });
+
+/** A slope in the corner of a floor and a wall at x, so that nothing round gets stuck there. A negative width goes to the left. */
+export const ramp = (x, y, w, h) => (w > 0 ? [{ x, y }, { x: x + w, y }, { x, y: y + h }] : [{ x: x + w, y }, { x, y }, { x, y: y + h }]);
