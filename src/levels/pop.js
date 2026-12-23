@@ -23,7 +23,7 @@ export const pop = {
     { color: GRASS, points: land([[-1, 0], [38, 0]], { sky: 30, bottom: -9 }) },
     { color: STONE, superglue: true, points: box(WALL.x - 0.4, WALL.rows * WALL.h + 0.25, 4.4, 30) },
   ],
-  blocks: bricks(WALL.x, 0, WALL.columns, WALL.rows, { h: WALL.h, density: 15 }),
+  blocks: bricks(WALL.x, 0, WALL.columns, WALL.rows, { h: WALL.h, density: 32 }),
   swings: [{ ...NAIL, length: BALL.length, r: BALL.r, angle: -0.04 }],
   clouds: clouds([3, 8, 1.2], [28, 9, 1.4]),
 };

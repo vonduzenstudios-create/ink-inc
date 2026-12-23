@@ -108,11 +108,12 @@ export class Drawing {
    * and if it needs them reset(), dispose(), fixedUpdate(dt), render(alpha, realDt), and
    * `slow: false` if time should run on while it is used. It takes its ink from the reserves.
    * @param holds the tools that the mouse buttons start with, as { left, right }, instead of what the player chose last
+   * @param missing the tools to show as left out of the level (see leftOut)
    * @param bar the toolbar that the tools are shown in (see Toolbar)
    */
   constructor({
     physics, view, loop, bar, ink, killY, brushes = Object.keys(BRUSHES), getPlayerCollider = () => null, stepPlayerOver = () => {}, onSelect = () => {},
-    getMotor, getWeather, getMovers, solids, tools = {}, holds = null,
+    getMotor, getWeather, getMovers, solids, tools = {}, holds = null, missing = [],
   }) {
     this.#physics = physics;
     this.#view = view;
@@ -151,7 +152,7 @@ export class Drawing {
     if (pen) this.#ink = dip('black', pen);
     this.#lead = this.#ink.brush;
     this.hud = new InkHud({
-      reserves: this.reserves, tools: this.#ids, bar, stage: view.stage,
+      reserves: this.reserves, tools: this.#ids, missing, bar, stage: view.stage,
       onPick: (id, button) => this.#pick(id, button),
       onLead: (id) => this.sketchFor(id),
       onInkAll: () => this.inkAll(),

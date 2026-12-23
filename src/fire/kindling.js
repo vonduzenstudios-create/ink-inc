@@ -150,9 +150,14 @@ export class Kindling {
     const { points, closed } = part;
     const solid = isSolid(part);
     const count = closed ? points.length : points.length - 1;
-    const steps = Math.max(1, Math.round((count * dist(points[0], points[1])) / SPOT_GAP));
+    // The first and last points of what is left of a line can be closer together than the others, so go by the real length.
+    const far = [0]; // how far along each point is
+    for (let k = 1; k <= count; k++) far.push(far[k - 1] + dist(points[k - 1], points[k % points.length]));
+    const steps = Math.min(count, Math.max(1, Math.round(far[count] / SPOT_GAP)));
+    let k = 0;
     return Array.from({ length: closed ? steps : steps + 1 }, (_, n) => {
-      const k = Math.round((n * count) / steps);
+      const goal = (n / steps) * far[count];
+      while (k < count && Math.abs(far[k + 1] - goal) <= Math.abs(far[k] - goal)) k++;
       return this.#spot({ owner: stroke, kind: 'body', part: i, k, along: k / count, solid, lasts: LASTS * (part.ink.width / PEN_WIDTH) });
     });
   }
@@ -169,9 +174,11 @@ export class Kindling {
       const reach = spot.solid ? KEEPS_SOLID : KEEPS;
       let best = null;
       let least = reach;
+      let hottest = 0;
       for (const old of lost) {
         const d = dist(old, spot);
         if (d < least) [least, best] = [d, old];
+        if (d < reach && !old.isAsh) hottest = Math.max(hottest, old.age >= 0 ? 1 : old.heat);
       }
       if (!best) continue;
       if (best.isAsh) {
@@ -179,6 +186,8 @@ export class Kindling {
         if (spot.solid) Object.assign(spot, { heat: 1, age: 0, lasts: spot.lasts * DEEPER });
         else spot.heat = 0.6;
       } else Object.assign(spot, { heat: best.heat, age: best.age, wet: best.wet, slow: best.slow, lasts: Math.min(spot.lasts, best.lasts) });
+      // The spots of a line move a little whenever a bit of it is gone. The fire must not lose ground by that, or it dies out on the way.
+      if (!spot.solid && spot.age < 0 && !(spot.wet > 0)) spot.heat = Math.max(spot.heat, hottest);
     }
     // A fuse must not go out by itself, also where it hangs down, or where another one burns through it.
     if (spots[0].kind === 'cord') {

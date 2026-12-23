@@ -14,9 +14,9 @@ const ICE = { x: 6.85, w: 0.9, h: 1.7 };
 const WALL = { x: 18.2, columns: 3, rows: 8, h: 0.62 };
 
 /** A wrecking ball rests on a block of ice at the edge of a cliff. One push, and it goes right through the brick wall on the other side. */
-export const wreckingDay = {
-  id: 'wrecking-day',
-  name: 'Wrecking Day',
+export const demolitionDay = {
+  id: 'demolition-day',
+  name: 'Demolition Day',
   hint: ['That wall has to go. How lucky that someone parked a wrecking ball on a block of ice.', 'Push the ice out from under the ball and watch. When it has calmed down, draw a marker bridge across.'],
   spawn: { x: 1.5, y: HIGH + 0.85 },
   exit: { x: FAR + 17, y: 0 },
