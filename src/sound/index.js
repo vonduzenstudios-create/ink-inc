@@ -70,6 +70,7 @@ export class Sound {
     });
     on('douse', (at) => this.#play('sizzle', { rate: 0.85 + Math.random() * 0.4 }, at));
     on('burnUp', (at) => this.#play('collapse', {}, at));
+    on('bookmark', ({ x, y }) => this.#play('latch', {}, { x, y }));
     on('door', ({ isOpen, x, y }) => this.#play(isOpen ? 'door' : 'doorShut', {}, { x, y }));
     on('page', () => this.#play('page'));
     on('restart', () => this.#play('restart'));
