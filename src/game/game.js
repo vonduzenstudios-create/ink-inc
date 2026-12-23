@@ -190,6 +190,7 @@ export class Game {
     this.fold?.reset();
     this.level.reset();
     this.player.body.setEnabled(true);
+    this.player.spawn = { ...this.level.spawn };
     this.player.reset();
     this.player.deaths.clear();
     this.drawing.reset();
@@ -420,7 +421,8 @@ export class Game {
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.fireArt?.render(this.view, realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
-    const { exit } = this.level;
+    const { exit, bookmarks } = this.level;
+    for (const bookmark of bookmarks) bookmark.update(realDt);
     exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
@@ -486,8 +488,14 @@ export class Game {
   }
 
   #check(dt) {
-    const { exit, thorns, bounds } = this.level;
+    const { exit, thorns, bounds, bookmarks } = this.level;
     const feet = this.#feet;
+    const { motor } = this.player;
+    const passed = motor.state === 'ground' && bookmarks.find((bookmark) => !bookmark.isReached && bookmark.isNear(feet));
+    if (passed) {
+      passed.reach();
+      this.player.spawn = passed.spawn;
+    }
     this.level.checkApples(({ body }) => body.translation());
     if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
@@ -498,7 +506,6 @@ export class Game {
       this.#drown();
       return;
     }
-    const { motor } = this.player;
     const gas = this.drawing.gasAt(motor.mouth);
     motor.balloon = gas?.body ?? null;
     const burned = this.fire?.burnsPlayer(motor.box, dt);
@@ -534,7 +541,7 @@ export class Game {
   }
 
   /**
-   * The player dies in one of the ways in src/deaths, and then starts over. Drawings and used ink
+   * The player dies in one of the ways in src/deaths, and then starts over, from the last bookmark if there is one. Drawings and used ink
    * stay as they are. Until they are back nothing can touch them, so a boulder rolls on. Unless the death lingers.
    */
   #hurt(kind, a = 0, b = 0) {

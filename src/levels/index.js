@@ -1,8 +1,10 @@
+import { appleRegatta } from './appleRegatta.js';
 import { balloonDay } from './balloonDay.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
+import { chainReaction } from './chainReaction.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
 import { fieldDay } from './fieldDay.js';
@@ -18,6 +20,7 @@ import { looseLeaf } from './looseLeaf.js';
 import { magneticPull } from './magneticPull.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
+import { movingDay } from './movingDay.js';
 import { paintWater } from './paintWater.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
@@ -28,9 +31,11 @@ import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
 import { steelIsland } from './steelIsland.js';
+import { stormTheCastle } from './stormTheCastle.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { underTheRuler } from './underTheRuler.js';
+import { waterworks } from './waterworks.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
@@ -52,7 +57,8 @@ export const chapters = [
   { name: 'Magnet pen', levels: [magneticPull, underTheRuler, steelIsland] },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
-  { name: 'Everything at once', levels: [fieldDay, finalExam] },
+  { name: 'Everything at once', mixed: true, levels: [fieldDay, finalExam] },
+  { name: 'Extra credit', note: 'Big pages, many problems', mixed: true, levels: [movingDay, stormTheCastle, waterworks, chainReaction, appleRegatta] },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

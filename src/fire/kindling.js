@@ -25,6 +25,7 @@ const SOLID_BITE = 0.5;
 const DAMP = 5; // seconds in a fire until something that was wet can burn
 const DRIES = 0.25; // how fast it dries by itself, compared to that
 const KEEPS = 0.18; // metres from a spot before to the same one after its drawing was put together anew
+const KEEPS_ROPE = 0.45; // the same for a rope, whose burned end falls and swings
 const KEEPS_SOLID = 0.42; // the same from what was just burned off a filled shape to its new edge
 
 export class Kindling {
@@ -151,7 +152,7 @@ export class Kindling {
     if (!lost.length || !spots.length) return spots;
     placeAll(spots[0].owner, spots);
     for (const spot of spots) {
-      const reach = spot.solid ? KEEPS_SOLID : KEEPS;
+      const reach = spot.solid ? KEEPS_SOLID : spot.kind === 'cord' ? KEEPS_ROPE : KEEPS;
       let best = null;
       let least = reach;
       for (const old of lost) {
@@ -162,6 +163,8 @@ export class Kindling {
       if (best.isAsh) {
         // The fire has reached the next layer of ink.
         if (spot.solid) Object.assign(spot, { heat: 1, age: 0, lasts: spot.lasts * DEEPER });
+        // A fuse must not go out by itself, so its new end burns.
+        else if (spot.kind === 'cord') Object.assign(spot, { heat: 1, age: 0 });
         else spot.heat = 0.6;
       } else Object.assign(spot, { heat: best.heat, age: best.age, wet: best.wet, slow: best.slow, lasts: Math.min(spot.lasts, best.lasts) });
     }

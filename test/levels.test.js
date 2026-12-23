@@ -46,7 +46,7 @@ test('every level has its own id', () => {
   assert.equal(new Set(levels.map(({ id }) => id)).size, levels.length);
 });
 
-test('each chapter after the first brings one new thing, in its first level, and nothing comes earlier', () => {
+test('each chapter that isn’t mixed brings one new thing, in its first level, and nothing comes earlier', () => {
   const thingsIn = ({ ink, brushes, tilt, fires, paper }) => [
     ...Object.keys(ink).filter((id) => id !== 'black'),
     ...brushes,
@@ -57,7 +57,7 @@ test('each chapter after the first brings one new thing, in its first level, and
   chapters.forEach((chapter, i) => {
     chapter.levels.forEach((level, k) => {
       const fresh = thingsIn(level).filter((thing) => !known.has(thing));
-      const isNew = k === 0 && i > 0 && i < chapters.length - 1;
+      const isNew = k === 0 && i > 0 && !chapter.mixed;
       assert.equal(fresh.length, isNew ? 1 : 0, `${level.name}: ${fresh}`);
       for (const thing of fresh) known.add(thing);
     });

@@ -7,6 +7,7 @@ import { Bits } from '../ink/bits.js';
 import { FireArt } from '../fire/fireArt.js';
 import { INKS } from '../ink/inks.js';
 import { wear } from '../looks/worn.js';
+import { BODY } from '../player/tuning.js';
 import { levelScenery } from '../weather/things.js';
 import { Weather } from '../weather/weather.js';
 import { WeatherArt } from '../weather/weatherArt.js';
@@ -191,6 +192,7 @@ export class Playback {
     this.bits.clear();
     if (this.#frame > 0) this.visuals.reset();
     if (frame < this.run.exit) this.level.exit.reset();
+    for (const bookmark of this.level.bookmarks) bookmark.reset();
   }
 
   #playEvents(frame, jumped) {
@@ -296,10 +298,23 @@ export class Playback {
     this.pen.position.set(at.x + 0.05 * Math.sin(progress * 40), at.y, 8);
   }
 
+  /** Whether the player has been at a bookmark by a frame, which the replay may have jumped to. */
+  #wasAt(bookmark, frame) {
+    const { x, y } = this.run.player;
+    for (let i = Math.min(Math.floor(frame), x.length - 1); i >= 0; i--) {
+      if (bookmark.isNear({ x: x[i] / 100, y: y[i] / 100 - BODY.halfHeight })) return true;
+    }
+    return false;
+  }
+
   #openDoor(frame, realDt) {
     const { exit } = this.level;
     this.level.checkApples(({ art }) => art.position);
     exit.update(realDt, this.ghost.position);
+    for (const bookmark of this.level.bookmarks) {
+      if (!bookmark.isReached && this.#wasAt(bookmark, frame)) bookmark.reach();
+      bookmark.update(realDt);
+    }
     const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
     if (leaving) exit.shut();
     this.ghost.figure.mesh.visible = !this.ghost.gone && !(leaving && exit.isShut);
