@@ -3,6 +3,7 @@ import { lineGeometry, lineMaterial, outlinedShape, subdivide } from '../art/lin
 import { INK, WOOD } from '../art/palette.js';
 import { on } from '../core/events.js';
 import { InkStrokes } from '../player/inkStrokes.js';
+import { BangArt } from './bangArt.js';
 import { BurntArt } from './burntArt.js';
 import { FlamesArt } from './flamesArt.js';
 import { CELL } from './paperFire.js';
@@ -25,6 +26,7 @@ export class FireArt {
   #steam = [];
   #due = 0;
   #extra = []; // flames that only burn in this frame
+  #bangs = null; // made for the first firecracker that goes off
   #stopListening;
 
   constructor(root, source, { getWind = () => 0 } = {}) {
@@ -41,7 +43,7 @@ export class FireArt {
     this.strokes = new InkStrokes({ capacity: 14000 });
     this.strokes.mesh.position.z = 6.4;
     this.over.add(this.strokes.mesh);
-    const stops = [on('flames', (list) => this.#extra.push(...list)), on('douse', (at) => this.#puff(at)), on('burnUp', (at) => this.#collapse(at))];
+    const stops = [on('flames', (list) => this.#extra.push(...list)), on('douse', (at) => this.#puff(at)), on('burnUp', (at) => (at.bang ? this.#bang(at) : this.#collapse(at)))];
     this.#stopListening = () => stops.forEach((stop) => stop());
   }
 
@@ -49,6 +51,7 @@ export class FireArt {
     this.#sparks = [];
     this.#steam = [];
     this.#extra = [];
+    this.#bangs?.clear();
     this.flames.clear();
   }
 
@@ -60,6 +63,7 @@ export class FireArt {
     this.flames.render(view, flames, dt, this.getWind(view.camera.position));
     this.#move(flames, dt);
     this.#draw();
+    this.#bangs?.render(dt);
   }
 
   #move(flames, dt) {
@@ -92,6 +96,11 @@ export class FireArt {
   #puff({ x, y }) {
     if (this.#steam.length > 30) return;
     this.#steam.push({ x: x + (Math.random() - 0.5) * 0.2, y: y + 0.1, vx: (Math.random() - 0.5) * 0.7, age: 0, r: 0.13 + Math.random() * 0.12, side: Math.random() < 0.5 ? -1 : 1 });
+  }
+
+  #bang(at) {
+    this.#bangs ??= new BangArt(this.over);
+    this.#bangs.add(at);
   }
 
   /** Something falls to ash in a burst of sparks. */
@@ -128,6 +137,7 @@ export class FireArt {
     this.flames.dispose();
     this.burnt?.dispose();
     this.strokes.dispose();
+    this.#bangs?.dispose();
     this.over.removeFromParent();
   }
 }

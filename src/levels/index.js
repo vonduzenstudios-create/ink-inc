@@ -20,6 +20,7 @@ import { bridgeToBurn } from './bridgeToBurn.js';
 import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
+import { cannonball } from './cannonball.js';
 import { cargoHold } from './cargoHold.js';
 import { cleanSweep } from './cleanSweep.js';
 import { cliffhanger } from './cliffhanger.js';
@@ -28,7 +29,9 @@ import { countdown } from './countdown.js';
 import { craftTime } from './craftTime.js';
 import { crawlSpace } from './crawlSpace.js';
 import { deadWeight } from './deadWeight.js';
+import { demolitionDay } from './demolitionDay.js';
 import { divingBoard } from './divingBoard.js';
+import { dominoEffect } from './dominoEffect.js';
 import { downhill } from './downhill.js';
 import { drawbridge } from './drawbridge.js';
 import { escapeHatch } from './escapeHatch.js';
@@ -39,11 +42,14 @@ import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
 import { fireDoor } from './fireDoor.js';
 import { fireDrill } from './fireDrill.js';
+import { fireworks } from './fireworks.js';
 import { firstStroke } from './firstStroke.js';
 import { fuseBox } from './fuseBox.js';
 import { garageDoor } from './garageDoor.js';
 import { goingDown } from './goingDown.js';
+import { grandFinale } from './grandFinale.js';
 import { groceryRun } from './groceryRun.js';
+import { gumballMachine } from './gumballMachine.js';
 import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
@@ -68,6 +74,8 @@ import { movingDay } from './movingDay.js';
 import { outOfInk } from './outOfInk.js';
 import { paintWater } from './paintWater.js';
 import { pinball } from './pinball.js';
+import { plinko } from './plinko.js';
+import { pop } from './pop.js';
 import { pullThePlug } from './pullThePlug.js';
 import { rainCheck } from './rainCheck.js';
 import { rainyDay } from './rainyDay.js';
@@ -82,6 +90,7 @@ import { shelfLife } from './shelfLife.js';
 import { skyIslands } from './skyIslands.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
+import { snowDay } from './snowDay.js';
 import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
 import { springCleaning } from './springCleaning.js';
@@ -116,23 +125,23 @@ import { wreckingCrew } from './wreckingCrew.js';
 export const chapters = [
   {
     name: 'Pencil and pen',
-    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, missingKey, rollOut, balancingAct, deadWeight, gymClass, twoKeys, rainyDay, rollingStone],
+    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, missingKey, rollOut, balancingAct, deadWeight, gymClass, dominoEffect, twoKeys, rainyDay, rollingStone],
   },
   {
     name: 'Marker',
-    levels: [boldStrokes, downhill, upstairsDownstairs, movingDay, longShot, windowSeat, divingBoard, weighStation, strike, groceryRun],
+    levels: [boldStrokes, downhill, upstairsDownstairs, movingDay, longShot, windowSeat, demolitionDay, divingBoard, weighStation, strike, groceryRun],
   },
   {
     name: 'Glue',
-    levels: [craftTime, shelfLife, roundTheCorner, lighthouse, backstop, marbleRun, lunchForTwo, cliffhanger, applePicking, topShelf],
+    levels: [craftTime, shelfLife, roundTheCorner, lighthouse, backstop, marbleRun, cannonball, lunchForTwo, cliffhanger, applePicking, topShelf],
   },
   {
     name: 'Fine tip',
-    levels: [recess, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, treehouse, jungleGym, lostProperty],
+    levels: [recess, bunkBeds, swingSet, bellRope, trickShot, garageDoor, gumballMachine, teachersApple, timber, treehouse, jungleGym, lostProperty],
   },
   {
     name: 'Helium',
-    levels: [balloonDay, lidOff, fieldTrip, drawbridge, airMail, softLanding, skyIslands, bookFort, storageRoom, cloudNine, atticAndCellar],
+    levels: [balloonDay, lidOff, fieldTrip, drawbridge, airMail, softLanding, pop, skyIslands, bookFort, storageRoom, cloudNine, atticAndCellar],
   },
   {
     name: 'Watercolor',
@@ -140,14 +149,14 @@ export const chapters = [
   },
   {
     name: 'White-out',
-    levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
+    levels: [secondDraft, looseLeaf, leaningTower, snowDay, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
   },
-  { name: 'Fire', levels: [kindling, slowFuse, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, houseWarming, burningPage] },
-  { name: 'Tipping the page', levels: [marbleTray, cleanSweep, wreckingCrew, roadTrip, swingShift, bottomsUp, pinball, airDrop, cargoHold] },
+  { name: 'Fire', levels: [kindling, slowFuse, fireworks, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, houseWarming, burningPage] },
+  { name: 'Tipping the page', levels: [marbleTray, cleanSweep, wreckingCrew, roadTrip, plinko, swingShift, bottomsUp, pinball, airDrop, cargoHold] },
   {
     name: 'Everything at once',
     mixed: true,
-    levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam],
+    levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
 ];

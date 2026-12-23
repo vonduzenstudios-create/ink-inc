@@ -141,6 +141,14 @@ export class PaperFire {
     return true;
   }
 
+  /** Everything dry this close to a place catches fire at once. */
+  ignite({ x, y }, reach) {
+    for (let i = 0; i < this.heat.length; i++) {
+      const at = this.placeOf(i);
+      if (this.wet[i] <= 0 && Math.hypot(at.x - x, at.y - y) < reach) this.light(i);
+    }
+  }
+
   light(i) {
     if (this.age[i] >= 0) return;
     this.age[i] = 0;

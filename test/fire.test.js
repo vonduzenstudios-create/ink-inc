@@ -106,6 +106,61 @@ test('water puts out a fire on the ground', () => {
   assert.equal(burned.length, 0);
 });
 
+/** A level's fire with crackers at these places, and what goes off and when. */
+function crackersAt(places, fires = []) {
+  const { RAPIER, world } = createPhysics();
+  world.createCollider(RAPIER.ColliderDesc.cuboid(30, 1).setTranslation(0, -1));
+  const movers = places.map((data) => {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(data.x, data.y).setRotation(data.angle ?? 0).setAngularDamping(data.rocket ? 5 : 0));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(0.2, 0.4).setDensity(14), body);
+    return { bang: 0, burns: data.bang > 0, body, outline: [{ x: -0.2, y: -0.4 }, { x: 0.2, y: -0.4 }, { x: 0.2, y: 0.4 }, { x: -0.2, y: 0.4 }], ...data };
+  });
+  const gone = [];
+  let at = 0;
+  const burnUp = (mover) => {
+    mover.gone = true;
+    mover.body.setEnabled(false);
+    gone.push({ i: movers.indexOf(mover), at });
+  };
+  const fire = new Fire({ fires }, { drawing: NOBODY, movers, getWeather: () => null, burnUp });
+  const wait = (seconds) => {
+    for (const end = at + seconds; at < end; at += DT) {
+      world.step();
+      fire.update(DT, true);
+    }
+  };
+  const untilBang = () => {
+    for (let i = 0; i < 600 && !gone.length; i++) wait(DT);
+    assert.equal(gone.length, 1);
+  };
+  return { fire, movers, gone, wait, untilBang };
+}
+
+test('firecrackers in a fire set off each other, one by one', () => {
+  const { gone, wait } = crackersAt([{ x: 0, y: 0.4, bang: 1 }, { x: 2.5, y: 0.4, bang: 1 }, { x: 5, y: 0.4, bang: 1 }, { x: 14, y: 0.4, bang: 1 }], [{ x: 0, y: 0 }]);
+  wait(6);
+  assert.deepEqual(gone.map(({ i }) => i), [0, 1, 2]);
+  assert.ok(gone[1].at - gone[0].at > 0.3 && gone[2].at - gone[1].at > 0.3);
+});
+
+test('a bang throws loose things away from it, and only the player beside it dies', () => {
+  const { fire, movers, untilBang } = crackersAt([{ x: 0, y: 0.4, bang: 1 }, { x: 1.5, y: 0.4 }, { x: -9, y: 0.4 }], [{ x: 0, y: 0 }]);
+  untilBang();
+  assert.ok(movers[1].body.linvel().x > 3, 'it flies away');
+  assert.ok(Math.abs(movers[2].body.linvel().x) < 0.01, 'too far away');
+  assert.equal(fire.burnsPlayer({ x: 3, y: 0.8 }, DT), false);
+  const near = crackersAt([{ x: 0, y: 0.4, bang: 1 }], [{ x: 0, y: 0 }]);
+  near.untilBang();
+  assert.equal(near.fire.burnsPlayer({ x: 1.2, y: 0.8 }, DT), true);
+});
+
+test('a rocket flies up before it goes off', () => {
+  const { movers, untilBang } = crackersAt([{ x: 0, y: 0.6, bang: 1, rocket: true }], [{ x: 0, y: 0 }]);
+  untilBang();
+  const { x, y } = movers[0].body.translation();
+  assert.ok(Math.abs(x) < 2 && y > 5, `${x}, ${y}`);
+});
+
 test('a page that burns kills the player, and starts over with them', () => {
   const fire = new Fire({ paper: SHEET }, { drawing: NOBODY, movers: [], getWeather: () => null, burnUp() {} });
   const stands = { x: 6, y: 3 };

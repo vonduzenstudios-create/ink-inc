@@ -1,6 +1,7 @@
 import { emit } from '../core/events.js';
 import { dist } from '../ink/geometry.js';
 import { BODY } from '../player/tuning.js';
+import { blast, deadlyFor, lightsFor, stageOf, thrust } from './blast.js';
 import { Kindling } from './kindling.js';
 import { EDGE, PaperFire } from './paperFire.js';
 
@@ -33,6 +34,9 @@ export class Fire {
     this.paper = paper ? new PaperFire(paper) : null;
     this.drawing = drawing;
     this.getWeather = getWeather;
+    this.movers = movers;
+    this.crackers = movers.filter(({ bang }) => bang);
+    this.burnUp = burnUp;
     this.kindling = new Kindling({
       getStrokes: () => drawing.strokes,
       getCords: () => drawing.cords.list,
@@ -43,12 +47,13 @@ export class Fire {
         burnUp(crate);
         emit('burnUp', { x, y });
       },
-      onCatch: ({ x, y }) => emit('sound', { name: 'ignite', x, y }),
+      onCatch: ({ owner, x, y }) => emit('sound', { name: owner.rocket ? 'rocket' : 'ignite', x, y }),
       onDouse: (at) => this.#hiss(at),
     });
     this.#soft = new WeakMap();
   }
 
+  #bangs = []; // what went off since the player was last looked at
   #soft; // how much each patch of glue has melted, up to 1
 
   reset() {
@@ -57,6 +62,7 @@ export class Fire {
     this.kindling.reset();
     this.#soft = new WeakMap();
     this.singe = 0;
+    this.#bangs = [];
   }
 
   /** The player starts over. A page that burns by itself begins again too, and what is left of the drawings stays. */
@@ -98,6 +104,25 @@ export class Fire {
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
     this.#melt(lit, dt);
+    for (const cracker of this.crackers) {
+      if (cracker.gone) continue;
+      const stage = stageOf(cracker, this.kindling.ageOf(cracker));
+      if (stage === 'fly') thrust(cracker.body, dt);
+      if (stage === 'bang') this.#goOff(cracker);
+    }
+  }
+
+  /** A firecracker or a rocket goes off. */
+  #goOff(cracker) {
+    const { body, bang, rocket } = cracker;
+    const { x, y } = body.translation();
+    this.burnUp(cracker);
+    // Pieces that were cut out of the ground come later, so this looks at the movers of now.
+    blast({ x, y }, bang, [...this.movers, ...this.drawing.strokes]);
+    this.kindling.ignite({ x, y }, lightsFor(bang));
+    this.paper?.ignite({ x, y }, lightsFor(bang));
+    this.#bangs.push({ x, y, deadly: deadlyFor(bang) });
+    emit('burnUp', { x, y, bang, rocket });
   }
 
   /** Water that lies or falls on the page wets it. */
@@ -157,6 +182,9 @@ export class Fire {
   burnsPlayer({ x, y, halfWidth = BODY.halfWidth, halfHeight = BODY.halfHeight }, dt) {
     const [low, high] = [y - halfHeight, y + halfHeight];
     const isIn = (flame, up, wide) => Math.abs(flame.x - x) < halfWidth + wide && flame.y + up > low && flame.y < high;
+    const isBlown = this.#bangs.some((bang) => Math.hypot(bang.x - x, bang.y - y) < bang.deadly);
+    this.#bangs = [];
+    if (isBlown) return true;
     let rate = 0;
     if (this.kindling.spots.some((spot) => spot.age > 0.15 && isIn(spot, FLAME_HIGH, FLAME_WIDE))) rate = 1 / SINGED.drawing;
     if (this.hearths.some((h) => !h.out && isIn(h, HEARTH_HIGH * 0.7, h.w / 2 - 0.1))) rate = 1 / SINGED.hearth;

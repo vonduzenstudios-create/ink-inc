@@ -122,7 +122,9 @@ export class InkHud {
     // Undo is only for sketches, so it is with them.
     this.sketching = group(SKETCH, [...elements((id) => id === 'pencil'), ...(this.leads.length ? [leadBox] : []), ...elements((id) => id === 'eraser'), bar.undo, this.inkAll]);
     this.sketchingTitle = this.sketching.querySelector('h2');
-    bar.tools.replaceChildren(group('Ink', elements((id) => isPen(id) || id === 'bucket'), this.tank), this.sketching);
+    // A level can come without any pens.
+    const inks = tools.some(isPen) ? [group('Ink', elements((id) => isPen(id) || id === 'bucket'), this.tank), this.sketching] : [];
+    bar.tools.replaceChildren(...inks);
     const special = elements(isSpecial);
     if (special.length) {
       const supplies = group('Supplies', special);

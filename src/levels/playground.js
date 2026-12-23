@@ -1,4 +1,5 @@
-import { APPLE, CLOUD, DOOR, GRASS, STONE, WOOD } from '../art/palette.js';
+import { CLOUD, GRASS, STONE, WOOD } from '../art/palette.js';
+import { cans, dominoes, tower } from './toys.js';
 
 const box = (x, y, w, h) => [
   { x, y },
@@ -7,38 +8,9 @@ const box = (x, y, w, h) => [
   { x, y: y + h },
 ];
 
-const BLUE = 0x4f8fd8;
-const PURPLE = 0x9a8fd0;
 const SEESAW = -34.5;
 const ROCK = { x: SEESAW - 2.1, y: 6.4 };
 const HOOP = { x: -28.5, y: 4.2 };
-
-/** Cans stacked up to a point: each row has one less than the row below it. */
-const cans = (x, y, rows, w = 0.6, h = 0.95) =>
-  Array.from({ length: rows }, (_, row) =>
-    Array.from({ length: rows - row }, (_, i) => ({
-      x: x + (i - (rows - row - 1) / 2) * (w + 0.16), y: y + (row + 0.5) * h, w, h, density: 6, color: [APPLE, BLUE, GRASS][(row + i) % 3], can: true,
-    }))).flat();
-
-/** Dominoes that get taller from right to left, so a nudge to the smallest one brings down the largest. */
-const dominoes = (x, count) => {
-  let at = x;
-  return Array.from({ length: count }, (_, i) => {
-    const h = 1.1 * 1.13 ** i;
-    const w = h * 0.2;
-    const domino = { x: at, y: h / 2, w, h, density: 26, color: [DOOR, BLUE, APPLE, GRASS, PURPLE][i % 5], pips: [(i * 5 + 1) % 7, (i * 3 + 4) % 7] };
-    at -= h * 0.55;
-    return domino;
-  });
-};
-
-/** A tower of toy bricks, two flat ones across every pair that stands. */
-const tower = (x, floors) =>
-  Array.from({ length: floors }, (_, i) => [
-    { x: x - 0.7, y: i * 1.3 + 0.5, w: 0.5, h: 1, density: 24, color: APPLE, burns: true },
-    { x: x + 0.7, y: i * 1.3 + 0.5, w: 0.5, h: 1, density: 24, color: BLUE, burns: true },
-    { x, y: i * 1.3 + 1.15, w: 2.1, h: 0.3, density: 24, color: DOOR, burns: true },
-  ]).flat();
 
 /**
  * A test area, not one of the real levels. Metres; outlines run counter-clockwise.

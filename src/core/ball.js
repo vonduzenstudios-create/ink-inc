@@ -9,21 +9,24 @@ const LINE = 0.13;
 const KINDS = {
   beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
   rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
+  gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 
 const turn = (r, t) => ({ x: Math.cos(t) * r, y: Math.sin(t) * r });
 const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => turn(r, from + ((to - from) * i) / n));
 
-/** A ball to play with: { x, y, r, kind }, where the kind is one of KINDS. */
-export function makeBall({ x, y, r, kind = 'rubber' }, { RAPIER, world, physics }) {
-  const { density, bounce, friction, color, material, draw } = KINDS[kind];
+/** A ball to play with: { x, y, r, kind, color }, where the kind is one of KINDS, which says the color if there is none. */
+export function makeBall({ x, y, r, kind = 'rubber', color = KINDS[kind].color }, { RAPIER, world, physics }) {
+  const { density, bounce, friction, slick = false, material, draw } = KINDS[kind];
   const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));
   world.createCollider(
     RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y])))
       .setDensity(density)
       .setFriction(friction)
+      // Otherwise a heap of slick ones would jam on rough ground.
+      .setFrictionCombineRule(slick ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
       .setRestitution(bounce)
       // Its own bounce counts, whatever it lands on.
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
@@ -59,6 +62,11 @@ function beachArt(art, r) {
 function rubberArt(art, r) {
   for (const side of [-1, 1]) add(art, lineGeometry(arc(r * 1.25, -0.62, 0.62).map((p) => ({ x: side * (p.x - r * 1.5), y: p.y })), 0.05), INK, 0.016);
   add(art, lineGeometry(arc(r * 0.66, 1.9, 2.6, 6), 0.06), 0xffffff, 0.017);
+}
+
+/** Small and light, for heaps of them: only the light on it. */
+function gumballArt(art, r) {
+  add(art, lineGeometry(arc(r * 0.6, 1.9, 2.7, 5), r * 0.16), 0xffffff, 0.017);
 }
 
 /** Three holes for the fingers. */

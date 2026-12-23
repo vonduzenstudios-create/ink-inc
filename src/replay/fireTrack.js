@@ -46,7 +46,7 @@ export class FireTrack {
         if (frame < from || (isOut && !isNew(to))) continue;
         const at = placeOn(thing, on, part, along / 1000);
         if (!at) continue;
-        if (isNew(from) && !before && spots[0][2] === from) emit('sound', { name: 'ignite', x: at.x, y: at.y });
+        if (isNew(from) && !before && spots[0][2] === from) emit('sound', { name: thing.rocket ? 'rocket' : 'ignite', x: at.x, y: at.y });
         if (isOut) emit('douse', at);
         else this.flames.push({ ...at, size: sizeAt((before + frame - from) / FRAME_RATE, Infinity) });
       }
@@ -54,7 +54,7 @@ export class FireTrack {
     for (const [at, i] of gone) {
       const mover = this.#getPlaces('mover', i);
       if (!mover) continue;
-      if (isNew(at)) emit('burnUp', { x: mover.art.position.x, y: mover.art.position.y });
+      if (isNew(at)) emit('burnUp', { x: mover.art.position.x, y: mover.art.position.y, bang: mover.bang, rocket: mover.rocket });
       mover.gone = at <= frame;
       mover.art.visible = !mover.gone;
     }

@@ -10,7 +10,7 @@
  *                         drops are the places of painted water, if that is what it was
  *   paintGone             the same object as in `paint`, once it is no longer on the page
  *   douse {x, y}          water puts out something that burned
- *   burnUp {x, y}         a crate falls to ash
+ *   burnUp {x, y, bang, rocket}   a crate falls to ash, or a firecracker of the size `bang` goes off
  *   flames [{x, y, size}]   something that isn't part of the level burns in this drawn frame
  *   ground {solids, area}   part of the level's ground was erased, or all of it is back. area is a
  *                         box around what changed: {left, right, bottom, top}

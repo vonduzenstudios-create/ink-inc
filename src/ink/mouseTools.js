@@ -30,7 +30,8 @@ const USUAL = { left: ['pen', 'marker', 'fineTip', 'bucket'], right: ['eraser', 
  */
 export function toolsOf(ink, brushes) {
   const special = Object.keys(ink).filter((id) => INKS[id].tool || INKS[id].fillOnly);
-  const has = [...brushes, 'bucket', 'pencil', 'eraser', ...special];
+  // Without a pen there is nothing to plan for or to fill with.
+  const has = [...brushes, ...(brushes.length ? ['bucket', 'pencil', 'eraser'] : []), ...special];
   return ORDER.filter((id) => has.includes(id));
 }
 
@@ -116,7 +117,8 @@ export class MouseTools {
   }
 
   #usual(button, other) {
-    return USUAL[button].find((id) => id !== other && this.#tools.includes(id));
+    // A level without pens has only tools that are brushed on, or perhaps just one.
+    return USUAL[button].find((id) => id !== other && this.#tools.includes(id)) ?? this.#tools.find((id) => id !== other) ?? other;
   }
 
   #save() {

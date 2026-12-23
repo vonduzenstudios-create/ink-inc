@@ -154,6 +154,10 @@ export const SOUNDS = {
   sizzle: { peak: 0.24, versions: 3, gap: 0.09, crowded: true, make: (v) => shape(filter(noise(0.7, 134 + v), 'high', 3000), (t) => pluck(0.012, 0.16)(t) * (0.7 + 0.3 * Math.sin(t * 130 + 9 * Math.sin(t * 31)))) },
   collapse: { peak: 0.4, versions: 2, make: (v) => mix([shape(filter(noise(0.8, 138 + v), 'low', 900), pluck(0.03, 0.2)), 1], [scatter(14, 140 + v, (random) => [ring(0.06, [[500 + 900 * random(), 0.01, 1]]), 0.5 * random() + 0.1, 0.45 * random() ** 2]), 0.7]) },
 
+  // A firecracker, or a rocket at the end of its flight.
+  bang: { peak: 0.72, versions: 3, gap: 0.03, crowded: true, make: (v) => mix([shape(noise(0.12, 150 + v), pluck(0.0003, 0.012)), 1], [shape(filter(noise(0.9, 153 + v), 'low', 520), pluck(0.002, 0.13)), 1.6], [shape(glide(0.5, (t) => 130 * Math.exp(-t * 7) + 38), pluck(0.002, 0.11)), 1.1], [scatter(12, 156 + v, (random) => [shape(noise(0.02, random() * 900), pluck(0.0004, 0.004)), 0.25 * random() + 0.05, 0.12 + 0.6 * random()]), 0.8]) },
+  rocket: { peak: 0.3, versions: 2, gap: 0.08, make: (v) => mix([shape(filter(noise(1.3, 160 + v), 'band', 2300, 0.7), swell(1.3, 0.5)), 1], [shape(glide(1.2, (t) => 520 + 900 * t + 40 * Math.sin(t * 70), 0.2), swell(1.2, 0.6)), 0.4, 0.1]) },
+
   // The classroom, in the scenes between the levels (see src/story).
   tick: { bus: 'desk', peak: 0.3, gap: 0.1, make: () => knock([[2300, 0.012, 1], [3900, 0.007, 0.5]], { click: 0.9, seconds: 0.12, hiss: 7000 })(0) },
   tock: { bus: 'desk', peak: 0.36, gap: 0.1, make: () => mix([knock([[880, 0.05, 1], [1420, 0.02, 0.5]], { click: 0.8, seconds: 0.25, hiss: 4000 })(0), 1], [shape(glide(0.3, (t) => 900 - 1700 * t, 0.3), pluck(0.004, 0.06)), 0.4, 0.03]) },
