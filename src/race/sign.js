@@ -3,7 +3,7 @@ import './race.css';
 
 /** The sign in the toolbar that tells whose ghost is on the page, with a button to send it away. */
 export class Sign {
-  constructor({ before, onStop }) {
+  constructor({ parent, onStop }) {
     this.root = document.createElement('div');
     this.root.className = 'race-sign';
     this.root.hidden = true;
@@ -14,13 +14,16 @@ export class Sign {
     // Keep keyboard focus on the game, so Space still jumps.
     button.addEventListener('pointerdown', (e) => e.preventDefault());
     button.addEventListener('click', onStop);
-    before.before(this.root);
+    parent.append(this.root);
   }
 
   /** @param race the Race that is on, or null */
   show(race) {
     this.root.hidden = !race;
-    if (race) this.root.querySelector('span').textContent = `Racing ${race.name ?? 'your own run'}, ${clock(race.finish)}`;
+    if (!race) return;
+    const span = this.root.querySelector('span');
+    span.textContent = `Racing ${race.name ?? 'your own run'}, ${clock(race.finish)}`;
+    span.title = span.textContent; // a long name is cut off
   }
 }
 
