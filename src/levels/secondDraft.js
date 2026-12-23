@@ -21,7 +21,7 @@ const hanger = (x) => [
 export const secondDraft = {
   id: 'second-draft',
   name: 'Second Draft',
-  hint: 'A gift from the art teacher: correction fluid. Brush it over walls to erase them. Whatever they held up falls, so mind your head.',
+  hint: 'Brush correction fluid over a wall to erase it. Whatever it held up falls, so mind your head.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
   ink: { black: 18, whiteout: 24 },
