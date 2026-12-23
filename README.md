@@ -39,6 +39,14 @@ Ctrl+Z, Cmd+Z or the arrow beside restart takes back the last sketch, or the las
 
 Every level lists which `brushes` it has. The pencil only sketches, and is always there. In a level with more than one pen, the lines next to the pencil in the bar choose which pen it sketches for, and X picks the next one. A sketch is an outline as wide as that pen and in its colour, and its tag names the pen. It keeps that pen, so one plan can mix them, and any pen that is held on it inks it as it was sketched. Click a sketch with the pencil to change it to the pen that is chosen now. A sketch shows how much ink it takes and what it would weigh, together with anything it touches (`src/ink/plan.js`). A unit of ink weighs 12.9 kg however it is used: as a pen line, a marker line, a rope or poured into a shape. The first levels have just the **pen**. Draw over a line to make it stronger, or go back and forth without lifting the pen: every pass adds strength and costs as much ink as the first. A long line sags under a load and gives way if it sags too far: one line carries the player over about 5.5 m, two over about 10 m and three over 13 m. The **marker** is for later levels. It is as strong as three pen lines and takes less ink than two. It comes in Bold Strokes.
 
+## New tools
+
+The first level that has a new tool starts with an explanation, once for each player (`src/unlocks/`). The art teacher brings the tool in a short scene in the classroom (`gift.js`, on the stage of `src/story/`), and then a page shows how it works: a run that was really played in the game, with a text for each step. Skip or Enter goes on. Tipping the page and fire have one too. "How it works" at the end of the contents shows them again.
+
+Which level that is comes from the levels themselves, so they can be moved around freely. Only the game's own chapters have explanations. A level that is opened by its address has none either.
+
+To explain another tool, add it to `lessons.js`, with a demonstration, and draw what the teacher brings in `props.js`. A demonstration is a replay, so it keeps working when the physics change.
+
 ## Helium
 
 Pick the balloon and hold inside a closed shape to fill it with helium. The shape floats up once the helium lifts more than the whole drawing weighs, and a label shows the difference while you fill. Only levels that list `helium` in their `ink` have any: one unit lifts 43 kg and the player weighs 60, so the amount decides whether they can ever fly. Balloons stop just below the top of the level's `bounds`. Balloon Day introduces it.

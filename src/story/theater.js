@@ -106,7 +106,7 @@ export class Theater {
 
   /**
    * Back to the game. next() is called while the scene's last picture is still up, and can turn the
-   * page to a level from it.
+   * page to a level from it, or show another scene.
    */
   close(next = () => {}) {
     const scene = this.#scene;
@@ -117,6 +117,7 @@ export class Theater {
     this.root.hidden = true;
     this.#view.resize();
     next();
+    if (this.#scene !== scene) return; // it has started another one
     this.#end();
     this.#view.show = null;
     if (veiled) this.#unveil = UNVEIL;

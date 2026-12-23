@@ -75,7 +75,8 @@ export class InkHud {
     this.#bar = bar;
     const pens = tools.filter(isPen);
     this.buttons = tools.map((id) => {
-      const el = this.#button(infoOf(id).name, `${this.#picture(id)}<span>${LABELS[id] ?? (pens.length > 1 || !isPen(id) ? costOf(id) : 'draw')}</span><kbd>${keyOf(id)}</kbd>${MOUSE}`);
+      const el = this.#button(infoOf(id).name, `${toolPicture(id)}<span>${LABELS[id] ?? (pens.length > 1 || !isPen(id) ? costOf(id) : 'draw')}</span><kbd>${keyOf(id)}</kbd>${MOUSE}`);
+      el.dataset.tool = id;
       el.addEventListener('click', () => onPick(id, 'left'));
       el.addEventListener('contextmenu', () => onPick(id, 'right'));
       el.addEventListener('pointerenter', () => (this.#hovered = `${infoOf(id).name}. Left or right click to pick it.`));
@@ -213,17 +214,18 @@ export class InkHud {
     el.addEventListener('pointerleave', () => (this.#hovered = null));
     return el;
   }
+}
 
-  #picture(id) {
-    if (!isPen(id)) return drawIcon(id, infoOf(id));
-    const { body, nib, color, nibColor } = PENS[id];
-    return `
-      <svg viewBox="0 0 48 60" aria-hidden="true">
-        <path class="stroke" d="M8 51C18 45 28 56 40 49" stroke-width="${(BRUSHES[id].width * LINE_SCALE).toFixed(1)}"/>
-        <path class="glass" d="${nib}" style="fill: ${nibColor}"/>
-        <path class="glass" d="${body}" style="fill: ${color}"/>
-      </svg>`;
-  }
+/** A picture of a tool, as it is in the toolbar. */
+export function toolPicture(id) {
+  if (!isPen(id)) return drawIcon(id, infoOf(id));
+  const { body, nib, color, nibColor } = PENS[id];
+  return `
+    <svg viewBox="0 0 48 60" aria-hidden="true">
+      <path class="stroke" d="M8 51C18 45 28 56 40 49" stroke-width="${(BRUSHES[id].width * LINE_SCALE).toFixed(1)}"/>
+      <path class="glass" d="${nib}" style="fill: ${nibColor}"/>
+      <path class="glass" d="${body}" style="fill: ${color}"/>
+    </svg>`;
 }
 
 /** A bit of a sketch for a pen, a little less wide than next to the pen itself. */

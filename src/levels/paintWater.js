@@ -14,7 +14,7 @@ const REST = WELL.floor + 1.2; // the crate's bottom
 export const paintWater = {
   id: 'paint-water',
   name: 'Paint Water',
-  hint: 'A gift from the art teacher: watercolor. It is real water: it falls, fills things up, and wood floats on it. Coffee doesn’t stop it. Don’t get wet!',
+  hint: 'Coffee dissolves ink, but it doesn’t stop water. Fill the well, and the crate floats up. Don’t get wet!',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
   ink: { black: 18, watercolor: 66 },

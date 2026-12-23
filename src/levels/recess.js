@@ -13,7 +13,7 @@ const BEAM = 11.6;
 export const recess = {
   id: 'recess',
   name: 'Recess',
-  hint: 'A gift from the art teacher: the fine tip. Drawn straight from edge to edge it is a trampoline, so hold jump to bounce high. Let it dangle from something and it is a rope.',
+  hint: 'First a high shelf, then a wide gap. The fine tip can throw you up as a trampoline, and it can hang down as a rope.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: DROP.right + 5, y: SHELF },
   ink: { black: 24 },

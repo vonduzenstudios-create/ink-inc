@@ -123,8 +123,13 @@ export class StartMenu {
     if (this.#leaving) return;
     const { theater } = this.#game;
     if (index === null && this.#hasRun) this.#leave(() => theater.close());
-    else if (!this.#hasSeen) this.#leaveFor(() => this.playOpening(index ?? this.#nextLevel));
+    else if (!this.#hasSeen) this.#fade(() => this.playOpening(index ?? this.#nextLevel));
     else this.#leave(() => theater.close(() => this.#game.turnTo(index ?? this.#nextLevel)));
+  }
+
+  /** Go down into the notebook to something other than a level. */
+  leaveFor(next) {
+    if (!this.#leaving) this.#leave(() => this.#game.theater.close(next));
   }
 
   /** Show how it all began, and then go to a level. Without one, it comes back here. */
@@ -181,7 +186,7 @@ export class StartMenu {
       catalog: add(game.openMaker ? -8.1 : -5, 2.8, 12, () => game.catalog.open()),
     };
     const low = game.openMaker ? -10.6 : -7.8;
-    this.buttons.opening = add(low, 1.8, 8.2, () => this.#leaveFor(() => this.playOpening()), true);
+    this.buttons.opening = add(low, 1.8, 8.2, () => this.#fade(() => this.playOpening()), true);
     this.buttons.sound = add(low, 1.8, 5.6, () => game.sound.panel.toggleMute(), true, leftOf(low) + 9.4);
 
     const doodle = new Doodle({ scale: 1.9, tall: 1.2 });
@@ -220,7 +225,7 @@ export class StartMenu {
   }
 
   /** The writing fades, and the view stays on the desk. */
-  #leaveFor(next) {
+  #fade(next) {
     this.#leaving = { age: 0, seconds: 0.3, next, isDive: false };
     this.layer.classList.add('leaving');
   }
