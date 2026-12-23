@@ -5,7 +5,7 @@ import { on } from '../core/events.js';
 export class Visit {
   constructor({ game, page }) {
     document.body.classList.add('own-page');
-    document.title = `${page.name || 'A page'} · Ink Inc`;
+    document.title = `${page.name || 'A page'} · Show Your Work`;
     const make = document.createElement('a');
     make.className = 'maker-button';
     make.textContent = 'Make your own version';
@@ -13,7 +13,7 @@ export class Visit {
     make.href = `${location.pathname}?make${location.hash}`;
     const home = document.createElement('a');
     home.className = 'maker-button';
-    home.textContent = 'Play Ink Inc';
+    home.textContent = 'Play Show Your Work';
     home.title = 'Go to the game that this page was made for';
     home.href = location.pathname;
     const links = document.createElement('div');

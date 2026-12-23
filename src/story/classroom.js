@@ -18,6 +18,8 @@ const BEHIND = 60;
 const TALL = 8.6; // scale of the people
 const OUTSIDE = 7.6; // scale of the window
 
+export const DESK = 0xf0cf9d; // the colour of its top
+
 /** Where the notebook lies, and the worksheet before it. */
 export const SPOT = { x: 11, z: 0.5 };
 
@@ -161,7 +163,7 @@ function posters() {
 
 function deskTop() {
   const root = new THREE.Group();
-  const top = card(box(-24, -13, 48, 26), 0xb87333, { fill: 0xf0cf9d, line: 0.26, inner: 0.07, gap: 0.4 });
+  const top = card(box(-24, -13, 48, 26), 0xb87333, { fill: DESK, line: 0.26, inner: 0.07, gap: 0.4 });
   const grain = [];
   for (let i = 0; i < 9; i++) {
     const y = -11.4 + i * 2.85;

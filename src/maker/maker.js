@@ -57,7 +57,7 @@ export class Maker {
     this.view = game.view;
     this.shelf = shelf;
     document.body.classList.add('own-page');
-    document.title = 'Level maker · Ink Inc';
+    document.title = 'Level maker · Show Your Work';
     this.overlay = new Overlay(game.view);
     this.tray = new Tray({
       onPick: (tool) => this.pick(tool),
