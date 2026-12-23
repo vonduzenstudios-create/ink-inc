@@ -1,11 +1,10 @@
-/* The level's tools, in the toolbar. */
+/* The level's tools, in the toolbar. What belongs together is in a box with a title. */
 .tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: stretch;
-  min-height: 86px; /* also without any tools, as in a replay */
-  font-size: 13px;
+  gap: 14px 8px;
+  min-height: 97px; /* also without any tools, as in a replay */
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -14,36 +13,89 @@
 
 .ink-group {
   display: flex;
-  gap: 2px;
-  align-items: stretch;
-}
-
-/* One line around the bottle and everything that draws from it. */
-.ink-group.shared {
-  padding: 0 3px;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 3px 4px 8px;
   border: 2.5px solid #141416;
-  border-radius: 14px 9px 16px 8px / 9px 15px 8px 14px;
+  border-radius: 10px 8px 11px 7px;
   background: #fff;
 }
 
-.ink-group.shared .ink-bottle {
-  margin-right: 2px;
-  border-right: 2px dashed #c3c7d1;
+.ink-group header {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px;
+  color: #565b69;
 }
 
-.ink-tool,
-.ink-bottle {
-  position: relative;
-  box-sizing: border-box;
-  width: 48px;
-  padding: 3px 2px 2px;
+.ink-group h2 {
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ink-group .row {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+/* Time stands still. */
+.ink-group.planning {
+  border-color: #2f6fd8;
+  background: #e6effd;
+}
+
+.ink-group.planning h2 {
+  color: #2f6fd8;
+}
+
+/* How much ink is left, over everything that uses it. */
+.ink-tank {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  color: #141416;
+  font-size: 14px;
+}
+
+.ink-tank div {
+  flex: 1;
+  min-width: 24px;
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid #141416;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.ink-tank i {
+  display: block;
+  height: 100%;
+  background: #141416;
+}
+
+.ink-tank.low i {
+  background: #d23b2e;
+}
+
+.ink-tank span {
+  white-space: nowrap;
 }
 
 .ink-tool {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 52px;
+  padding: 2px 3px;
   border: 0;
-  border-radius: 10px 7px 11px 6px;
+  border-radius: 8px 6px 9px 6px;
   background: none;
-  color: #565b69;
+  color: #141416;
   font: inherit;
   cursor: pointer;
 }
@@ -52,11 +104,15 @@
   background: #e9edf5;
 }
 
-/* A stroke of a highlighter behind what the mouse holds. */
-.ink-tool.selected,
-.ink-tool.selected:hover {
-  background: #ffe88a;
-  color: #141416;
+/* What the mouse holds: yellow on the left button, blue on the right one. */
+.ink-tool.on-left,
+.ink-tool.on-left:hover {
+  background: #ffe27a;
+}
+
+.ink-tool.on-right,
+.ink-tool.on-right:hover {
+  background: #bfe0fb;
 }
 
 .ink-tool:focus-visible {
@@ -69,40 +125,153 @@
   cursor: default;
 }
 
-.ink-tool svg,
-.ink-bottle svg {
+.ink-tool > svg {
   display: block;
+  height: 34px;
+  margin: 0 auto 1px;
   overflow: visible;
 }
 
-.ink-tool > svg:first-child,
-.ink-bottle svg {
-  height: 40px;
-  margin: 0 auto 2px;
-}
-
-.ink-tool span,
-.ink-bottle span {
+.ink-tool b,
+.ink-tool .note {
   display: block;
   white-space: nowrap;
 }
 
-.ink-tool.low span,
-.ink-bottle.low span,
-.ink-tool.short span {
+.ink-tool .note {
+  height: 1lh;
+  color: #565b69;
+  font-size: 11px;
+}
+
+.ink-tool.low .note,
+.ink-tank.low span,
+.ink-tool.short .note {
   color: #d23b2e;
 }
 
 .ink-tool kbd {
-  display: block;
+  position: absolute;
+  top: 1px;
+  left: 1px;
   box-sizing: border-box;
-  width: 18px;
-  margin: 1px auto 0;
-  border: 1.5px solid currentcolor;
+  min-width: 15px;
+  border: 1.5px solid #8a8f9c;
   border-radius: 4px;
-  background: #fbfaf6;
+  background: #fff;
+  color: #565b69;
   font: inherit;
+  font-size: 10px;
+}
+
+.ink-tool .arrow {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Which mouse button holds the tool, on a tag that hangs from its box. */
+.ink-tool .held {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  display: none;
+  gap: 3px;
+  align-items: center;
+  padding: 1px 6px 1px 4px;
+  border: 2px solid #141416;
+  border-radius: 8px;
+  background: #ffe27a;
   font-size: 11px;
+  font-style: normal;
+  text-transform: capitalize;
+  translate: -50%;
+}
+
+.ink-tool .held.right {
+  background: #bfe0fb;
+}
+
+.ink-tool.on-left .held.left,
+.ink-tool.on-right .held.right {
+  display: flex;
+}
+
+.ink-tool .held svg {
+  width: 9px;
+}
+
+.ink-tool .held .body {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+}
+
+/* Tools that the player knows, but that this level goes without. */
+.ink-group.left-out {
+  border-color: #b9bcc4;
+  border-style: dashed;
+  background: none;
+}
+
+.left-out .row {
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+
+.ink-missing {
+  position: relative;
+}
+
+.ink-missing > svg {
+  display: block;
+  height: 38px;
+  opacity: 0.6;
+}
+
+.ink-missing > .cross {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 1;
+}
+
+.ink-missing .cross path {
+  fill: none;
+  stroke: #d23b2e;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.ink-tool .glass,
+.ink-tool .cap,
+.ink-missing .glass,
+.ink-missing .cap {
+  fill: none;
+  stroke: #141416;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.ink-tool .cap,
+.ink-missing .cap {
+  fill: var(--core);
+}
+
+.ink-tool .line,
+.ink-missing .line {
+  stroke: var(--core);
+  stroke-width: 2;
+}
+
+.ink-tool .stroke,
+.ink-missing .stroke {
+  fill: none;
+  stroke: #141416;
+  stroke-linecap: round;
 }
 
 /* The pens that the pencil can sketch for, each with a line as it looks in a sketch. */
@@ -143,66 +312,6 @@
 
 .ink-lead path {
   fill: none;
-  stroke-linecap: round;
-}
-
-/* Which mouse button holds the tool, on that side of it. */
-.ink-tool .mouse {
-  position: absolute;
-  bottom: 3px;
-  width: 11px;
-  display: none;
-}
-
-.ink-tool.on-left .mouse {
-  display: block;
-  left: 2px;
-}
-
-.ink-tool.on-right .mouse {
-  display: block;
-  right: 2px;
-}
-
-.ink-tool .mouse .body {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2.4;
-}
-
-.ink-tool .mouse .button {
-  fill: #fff;
-}
-
-.ink-tool.on-left .mouse .left,
-.ink-tool.on-right .mouse .right {
-  fill: currentcolor;
-}
-
-.ink-tool .glass,
-.ink-tool .cap,
-.ink-bottle .glass,
-.ink-bottle .cap {
-  fill: none;
-  stroke: #141416;
-  stroke-width: 3.5;
-  stroke-linejoin: round;
-}
-
-.ink-tool .cap,
-.ink-bottle .cap {
-  fill: var(--core);
-}
-
-.ink-tool .line,
-.ink-bottle .line {
-  stroke: var(--core);
-  stroke-width: 2;
-}
-
-.ink-tool .stroke {
-  fill: none;
-  stroke: #141416;
   stroke-linecap: round;
 }
 
@@ -293,4 +402,44 @@
 @keyframes ink-refused {
   25%, 75% { translate: -8px; }
   50% { translate: 8px; }
+}
+
+/* There is room to make it all easier to see. */
+@media (width >= 1200px) {
+  .few .ink-tool {
+    min-width: 64px;
+  }
+}
+
+@media (width >= 1500px) {
+  .tools {
+    min-height: 107px;
+  }
+
+  .tools,
+  .ink-group h2 {
+    font-size: 14px;
+  }
+
+  .ink-tool {
+    min-width: 62px;
+  }
+
+  .ink-tool .note {
+    font-size: 12px;
+  }
+
+  .ink-tool > svg,
+  .ink-missing > svg {
+    height: 40px;
+  }
+
+  .few .ink-tool {
+    min-width: 80px;
+  }
+
+  .ink-tool kbd {
+    min-width: 17px;
+    font-size: 11px;
+  }
 }
