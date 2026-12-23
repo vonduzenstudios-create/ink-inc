@@ -53,7 +53,7 @@ export function openingScene(classroom, { calm = false } = {}) {
 
   // "Blah": what is left of the lesson by the time it gets to the last row.
   const words = ['blah', 'blah blah', 'carry the 2', 'blah', 'remainder', 'blah blah blah'].map((text, i) => {
-    const wide = text.length * 0.36 + 0.4;
+    const wide = text.length * 0.42 + 0.4;
     const mesh = stack(card(blob([1.9, [-wide / 2, 0], [wide / 2, 0]]), 0x9aa0ad, { inner: 0.04 }), writing(text, { size: 1.5 }));
     mesh.scale.setScalar(8.5);
     mesh.userData.at = 2.3 + i * 0.72;
