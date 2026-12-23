@@ -1,0 +1,41 @@
+import { CLOUD, GRASS } from '../art/palette.js';
+
+/*
+ * Shapes that many levels need.
+ */
+
+/** The outline of a box, counter-clockwise like all solids. */
+export const box = (left, bottom, right, top) => [
+  { x: left, y: bottom },
+  { x: right, y: bottom },
+  { x: right, y: top },
+  { x: left, y: top },
+];
+
+const MARGIN = 8; // metres of ground outside the walls of the page and under it
+
+/**
+ * The ground of a level as one solid, with a wall on each side of the page.
+ * @param profile the ground from left to right, as [x, y] pairs. It starts at the left wall and ends at the right one
+ * @param sky how high the walls reach
+ */
+export function yard(profile, sky) {
+  const points = profile.map(([x, y]) => ({ x, y }));
+  const [first, last] = [points[0], points.at(-1)];
+  const bottom = Math.min(...points.map(({ y }) => y)) - MARGIN;
+  return {
+    color: GRASS,
+    points: [
+      { x: first.x - MARGIN, y: bottom },
+      { x: last.x + MARGIN, y: bottom },
+      { x: last.x + MARGIN, y: sky },
+      { x: last.x, y: sky },
+      ...points.reverse(),
+      { x: first.x, y: sky },
+      { x: first.x - MARGIN, y: sky },
+    ],
+  };
+}
+
+/** Clouds from [x, y, scale]. */
+export const clouds = (list) => list.map(([x, y, scale]) => ({ x, y, scale, color: CLOUD }));
