@@ -356,7 +356,8 @@ export function checkLevel(level) {
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
-  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'bowling'].includes(kind)), 'level');
+  check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
+  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'bowling'].includes(kind)), 'level');
   check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
   check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.swings ?? []).every(({ length, seat = 0, r = 0 }) => length > 0 && length <= 100 && (r ? r >= 0.2 && r <= 20 : seat >= 0.5 && seat <= 50)), 'level');

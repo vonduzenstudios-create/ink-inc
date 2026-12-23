@@ -77,6 +77,20 @@ export class Kindling {
     if (this.#sinceCut > CUT_WAIT) this.#takeOff();
   }
 
+  /** How many seconds something has burned, or -1. */
+  ageOf(owner) {
+    return (this.#owners.get(owner) ?? []).reduce((most, { age }) => Math.max(most, age), -1);
+  }
+
+  /** Everything dry this close to a place catches fire at once. */
+  ignite(at, reach) {
+    for (const spot of this.spots) {
+      if (spot.age >= 0 || spot.wet > 0 || spot.owner.gone || dist(spot, at) > reach) continue;
+      if (this.ageOf(spot.owner) < 0) this.onCatch(spot);
+      Object.assign(spot, { age: 0, heat: 1 });
+    }
+  }
+
   #heatFrom(lit, spot, windAt) {
     let sum = 0;
     for (const from of lit) {
