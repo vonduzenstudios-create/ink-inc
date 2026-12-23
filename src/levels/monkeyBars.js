@@ -16,7 +16,7 @@ export const monkeyBars = {
   hint: ['Only the fine tip today. It is floppy, but it can be as long as you like.', 'Draw one line from the edge on this side to the edge over there. Hang from it and move along.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
-  ink: { black: 24 },
+  ink: { black: 45 },
   par: 20,
   brushes: ['fineTip'],
   time: 60,

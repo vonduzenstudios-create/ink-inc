@@ -3,7 +3,6 @@ import { pointAround } from '../fire/kindling.js';
 import { StrokeArt } from '../ink/art.js';
 import { containsPoint, dist, pathLength, resample } from '../ink/geometry.js';
 import { BRUSHES, CORD_CORES, dip, INKS } from '../ink/inks.js';
-import { spotsAlong } from '../ink/poles.js';
 import { feltShape, shownPose } from '../weather/things.js';
 import { ANGLE, CORD_POINTS, CORD_STEP } from './format.js';
 import { along, bentLine, toPoints } from './shapes.js';
@@ -42,7 +41,7 @@ export class InkBody {
         { share: shareOf(part, points), ink: inkOf({ ...part, ink: part.fill }) },
         ...pours.filter(({ pour }) => pour.part === i).map((stop) => ({ share: shareOf(stop.pour, points), ink: inkOf({ ...part, ink: stop.pour.ink }), stop })),
       ];
-      return { art, points, rims: cut?.rims, closed: part.closed, stages, bends: saved.bends[i], shown: '', filled: 0 };
+      return { art, points, closed: part.closed, stages, bends: saved.bends[i], shown: '', filled: 0 };
     });
     for (const at of toPoints(saved.hubs)) {
       const gap = ({ points }) => Math.min(...points.map((p) => dist(p, at)));
@@ -88,18 +87,6 @@ export class InkBody {
     this.group.updateMatrixWorld();
     const at = part.art.group.localToWorld(new THREE.Vector3(x, y, 0));
     return { x: at.x, y: at.y };
-  }
-
-  /** The poles of its magnets in the world, for the iron filings around them. */
-  get spots() {
-    const magnets = this.#parts.filter(({ art }) => art.ink.poles);
-    if (!magnets.length) return [];
-    this.group.updateMatrixWorld();
-    return magnets.flatMap(({ art, points, bent, closed, rims }) =>
-      (rims ?? [bent ?? points]).flatMap((line) => spotsAlong(line, closed && !rims)).map(({ x, y, pole }) => {
-        const p = art.group.localToWorld(new THREE.Vector3(x, y, 0));
-        return { x: p.x, y: p.y, pole };
-      }));
   }
 
   /** Let fresh ink dry. */
@@ -209,7 +196,6 @@ export class InkCord {
 
 /** A line while the pen draws it, and until it becomes part of a drawing. */
 export class InkLine {
-  spots = [];
   #shown = 0;
 
   constructor(saved) {
@@ -235,7 +221,6 @@ export class InkLine {
       left -= dist(a, b);
     }
     this.tip = drawn.at(-1);
-    this.spots = this.art.ink.poles ? spotsAlong(drawn) : [];
     this.art.setShape({ points: drawn, closed: false });
   }
 

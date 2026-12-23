@@ -3,12 +3,12 @@ import {
 } from '../core/clip.js';
 
 /*
- * The ground that players draw. A page keeps it as `ground: { grass, stone, steel }`, each a list of
+ * The ground that players draw. A page keeps it as `ground: { grass, stone }`, each a list of
  * rings, [x, y, x, y...] in whole centimetres: outlines counter-clockwise and holes clockwise. The
- * three never lie over each other. No three.js or physics in here.
+ * two never lie over each other. No three.js or physics in here.
  */
 
-export const KINDS = ['grass', 'stone', 'steel'];
+export const KINDS = ['grass', 'stone'];
 export const STEP = 0.5; // metres between the points that corners snap to
 export const MOST_CORNERS = 1200; // of all ground on a page
 
@@ -31,7 +31,7 @@ const toRings = (area) =>
     .map((ring) => ring.flatMap(({ X, Y }) => [Math.round(X / MM), Math.round(Y / MM)]))
     .filter((ring) => ring.length >= 6);
 
-export const emptyLand = () => ({ grass: [], stone: [], steel: [] });
+export const emptyLand = () => ({ grass: [], stone: [] });
 
 export const boxPoints = ({ left, right, bottom, top }) => [{ x: left, y: bottom }, { x: right, y: bottom }, { x: right, y: top }, { x: left, y: top }];
 

@@ -14,7 +14,7 @@ export const bellRope = {
   hint: ['Too high for any trampoline. Is there something up there that a rope could hang from?', 'Start at the purple beam and draw a rope all the way down. Jump on, climb with Up, swing, and leap off.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: CLIFF + 5, y: TOP },
-  ink: { black: 27 },
+  ink: { black: 45 },
   par: 20,
   brushes: ['fineTip'],
   time: 75,

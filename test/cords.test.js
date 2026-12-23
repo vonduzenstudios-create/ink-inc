@@ -139,6 +139,16 @@ test('elastic throws the player back, higher with jump held, but never without e
   assert.ok(Math.max(...high.tops) < 12, `bounced to ${high.tops}`);
 });
 
+test('elastic holds what falls onto it from high up, also when it sags by more than their height', () => {
+  const sim = setup({ spawn: { x: 0, y: 16 } });
+  sim.tie(CORD, [{ x: -5, y: 6 }, { x: 5, y: 6 }]);
+  sim.run(1.5);
+  assert.ok(sim.low < 6 - BODY.halfHeight, `sank to ${sim.low}`);
+  assert.ok(sim.low > 1.5, `sank to ${sim.low}`);
+  sim.run(3);
+  assert.ok(sim.low > 4, `ended up at ${sim.low}`);
+});
+
 test('the player can jump up through elastic', () => {
   const sim = setup({ spawn: { x: 0, y: 0.82 } });
   sim.tie(CORD, [{ x: -2, y: 2 }, { x: 2, y: 2 }]);

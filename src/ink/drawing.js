@@ -12,13 +12,10 @@ import { Eraser, ERASER_WIDTH } from './eraser.js';
 import { Glue } from './glue.js';
 import { containsPoint, dist, lineMass, pathLength, unfold } from './geometry.js';
 import { InkHud } from './hud.js';
-import { BRUSHES, dip, INKS, PENCIL, penInk, toolOf } from './inks.js';
-import { FilingsArt } from './filingsArt.js';
-import { Magnets } from './magnets.js';
-import { drawsLines, isPlanner, keyOf, MouseTools, toolsOf } from './mouseTools.js';
+import { BRUSHES, dip, INKS, PENCIL } from './inks.js';
+import { isPen, isPlanner, keyOf, MouseTools, toolsOf } from './mouseTools.js';
 import { byShape, isInside, nearestOn, OVER_LENGTH, runsAlong, split, touches, weightOf, weldsBetween } from './parts.js';
 import { Pen } from './pen.js';
-import { spotsAlong } from './poles.js';
 import { planWeights } from './plan.js';
 import { Reserves } from './reserves.js';
 import { Sketch, SKETCH_WIDTH } from './sketch.js';
@@ -135,8 +132,6 @@ export class Drawing {
       onTear: ({ points, ink: { core, line } }) => points.forEach((p, i) => i % 3 || [core, line].forEach((color) => this.bits.spray(p, color, 4, 3))),
     });
     this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids, glue: this.glue });
-    this.magnets = new Magnets({ physics, getStrokes: () => this.strokes, getMovers, solids });
-    this.filings = new FilingsArt(view.scene);
     const first = Object.keys(ink).find((id) => !INKS[id].tool);
     this.#ink = dip(first, brushes.includes('pen') ? 'pen' : brushes[0]);
     this.#tools = Object.fromEntries(
@@ -152,9 +147,9 @@ export class Drawing {
     this.#mouse = new MouseTools(this.#ids, holds ? { getItem: () => JSON.stringify(holds), setItem() {} } : undefined);
     const { left, right } = this.#mouse.held;
     this.#selected = left;
-    const pen = [left, right].find(drawsLines);
-    if (pen) this.#ink = penInk(pen);
-    this.#lead = toolOf(this.#ink);
+    const pen = [left, right].find(isPen);
+    if (pen) this.#ink = dip('black', pen);
+    this.#lead = this.#ink.brush;
     this.hud = new InkHud({
       reserves: this.reserves, tools: this.#ids, bar, stage: view.stage,
       onPick: (id, button) => this.#pick(id, button),
@@ -214,7 +209,7 @@ export class Drawing {
     if (this.drawing || !this.#ids.includes(id)) return;
     this.#mouse.pick(id, button);
     this.#take('left');
-    if (drawsLines(id)) this.#setLead(id);
+    if (isPen(id)) this.#setLead(id);
     if (!this.isPlanning) this.forgetUndo();
     this.hud.tellTool(id, button);
   }
@@ -228,7 +223,7 @@ export class Drawing {
   /** Get the ink of the pen in hand, or of the one that the pencil in hand sketches for. */
   #dip() {
     const id = this.#selected === 'pencil' ? this.#lead : this.#selected;
-    if (drawsLines(id)) this.#ink = penInk(id);
+    if (isPen(id)) this.#ink = dip('black', id);
   }
 
   /** The next sketches are for this pen. Those on the page stay as they are. */
@@ -241,7 +236,7 @@ export class Drawing {
 
   /** Take the pencil, if no button holds it, and sketch for this pen from now on. */
   sketchFor(id) {
-    if (this.drawing || !this.#ids.includes(id) || !drawsLines(id)) return;
+    if (this.drawing || !this.#ids.includes(id) || !isPen(id)) return;
     if (!Object.values(this.#mouse.held).includes('pencil')) this.select('pencil');
     this.#setLead(id);
     this.hud.tellLead(id);
@@ -249,7 +244,7 @@ export class Drawing {
 
   /** Sketch for the next pen of the level, if it has more than one. */
   #nextLead() {
-    const pens = this.#ids.filter(drawsLines);
+    const pens = this.#ids.filter(isPen);
     if (pens.length > 1) this.sketchFor(pens[(pens.indexOf(this.#lead) + 1) % pens.length]);
   }
 
@@ -308,7 +303,7 @@ export class Drawing {
     if (!this.#before || this.drawing) return;
     const before = this.#before;
     this.#before = null;
-    const isSame = ({ sketch, raw, ink }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length && toolOf(sketch.ink) === toolOf(ink);
+    const isSame = ({ sketch, raw, ink }) => this.sketches.includes(sketch) && sketch.raw.length === raw.length && sketch.ink.brush === ink.brush;
     if (before.length !== this.sketches.length || !before.every(isSame)) this.#undo = before;
   }
 
@@ -341,7 +336,6 @@ export class Drawing {
     for (const { art } of this.#waiting.flat()) art.dispose();
     this.#waiting = [];
     for (const stroke of [...this.strokes]) this.#remove(stroke);
-    this.magnets.reset();
     for (const sketch of this.sketches) sketch.dispose();
     this.sketches = [];
     this.bits.clear();
@@ -385,7 +379,6 @@ export class Drawing {
     this.liftLabel.remove();
     this.stackLabel.remove();
     this.hud.dispose();
-    this.filings.dispose();
   }
 
   fixedUpdate(dt) {
@@ -397,7 +390,6 @@ export class Drawing {
     }
     this.#burstTouched(dt);
     this.cords.update(dt, this.killY);
-    this.magnets.update();
     for (const tool of Object.values(this.#tools)) tool.fixedUpdate?.(dt);
   }
 
@@ -412,7 +404,6 @@ export class Drawing {
     if (this.#line?.art) this.#rest(this.#line, realDt);
     if (this.#line?.changed) this.#redraw(this.#line);
     this.cords.render(alpha, realDt);
-    this.filings.show([...this.magnets.spots, ...this.#wetSpots]);
     this.#showRing(realDt);
     this.#weighSketches(realDt);
     this.#showCosts();
@@ -430,12 +421,6 @@ export class Drawing {
     this.bits.update(realDt * this.#loop.timeScale);
     this.#loop.targetTimeScale = this.#pace;
     this.hud.update({ held: this.#mouse.held, lead: this.#lead, planning: this.isPlanning, sketched: this.#sketched, drawing: this.drawing });
-  }
-
-  /** The poles of magnets that aren't part of the world yet. */
-  get #wetSpots() {
-    const lines = [this.#line, ...this.#waiting.flat()].filter((line) => line?.art && line.ink.poles);
-    return lines.flatMap(({ points, shape = { points, closed: false } }) => spotsAlong(shape.points, shape.closed));
   }
 
   #listen(canvas) {
@@ -515,7 +500,7 @@ export class Drawing {
     if (tip && tip !== start) line.points.push(tip);
     line.points.push(start);
     if (pencil) {
-      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink, isNamed: this.#ids.filter(drawsLines).length > 1 });
+      line.sketch = old?.sketch ?? new Sketch({ scene: this.#view.scene, ink, isNamed: this.#ids.filter(isPen).length > 1 });
       this.sketches = this.sketches.filter((sketch) => sketch !== line.sketch);
     } else {
       line.art = this.#wetArt(ink);
@@ -535,7 +520,7 @@ export class Drawing {
   #startAt(at) {
     const old = this.#selected === 'pencil' ? this.#sketchEnd(at) : null;
     // A sketch for another pen isn't made longer, but the new one starts right at its end.
-    if (old) return { old: toolOf(old.sketch.ink) === toolOf(this.#ink) ? old : null, tip: old.path.at(-1) };
+    if (old) return { old: old.sketch.ink.brush === this.#ink.brush ? old : null, tip: old.path.at(-1) };
     const tie = this.#selected === 'pencil' && this.#ink.limp ? this.cords.tieAt(at, { ...this.#ink, snap: true }) : null;
     if (tie) return { tie };
     const anchor = this.#anchorAt(at);
@@ -673,7 +658,7 @@ export class Drawing {
           // Near an end, that wins over the line right beside it.
           if (d > END_REACH || d - SIDE_REACH >= nearest) continue;
           nearest = d - SIDE_REACH;
-          best = { stroke, part, at: path.at(-1), path, backward: path !== points };
+          best = { stroke, part, at: path.at(-1), path };
         }
       }
     }
@@ -681,11 +666,10 @@ export class Drawing {
   }
 
   /** Going on from the end of a single line of the same ink makes it longer, and it can become a loop. */
-  #continue(line, { stroke, part, path, backward }) {
+  #continue(line, { stroke, part, path }) {
     if (!path || stroke.parts.length > 1 || part.ink.id !== line.ink.id || part.ink.brush !== line.ink.brush) return;
     line.base = path;
     line.continues = stroke;
-    line.backward = backward;
   }
 
   #sketchEnd(at) {
@@ -768,7 +752,7 @@ export class Drawing {
       const points = this.cords.snapped(line.points, ties);
       line.art.setShape({ points, closed: false });
       line.art.tint(this.cords.coreOf(points, ties));
-    } else line.art.setShape({ points: line.points, closed: false, pole: poleOf(line) });
+    } else line.art.setShape({ points: line.points, closed: false });
     line.joins = !line.art?.ink.limp && path.length > 2 && loopOf(path) !== null;
     line.stack = line.art && !line.joins && !line.ink.limp ? this.#stackUnder(line) : 1;
   }
@@ -1176,34 +1160,19 @@ export class Drawing {
     if (line.continues && runsAlong(firstBit(line.points), line.ink, { points: line.base, ink: line.ink })) {
       line.base = [];
       line.continues = null;
-      line.backward = false;
     }
     const [first, ...others] = loopOf(this.#path(line)) ? [line.points] : unfold(line.points, line.ink.width);
     line.points = first;
     const { ink, held } = line;
     const lines = [line, ...others.map((points) => ({ ink, held, points, base: [], art: this.#wetArt(ink) }))];
-    if (ink.poles) this.#alignPoles(lines);
     for (const one of lines) {
       this.reserves.spend(ink, pathLength(one.points));
       emit('line', one);
       one.shape = shapeStroke(this.#path(one));
-      // A magnet that was made longer at its start keeps its colours the way they were.
-      if (one.backward) one.shape.points.reverse();
       // Until it is solid, a continued line shows only its new part. The old part is still there.
-      one.art.setShape(one.continues ? { points: one.points, closed: false, pole: poleOf(one) } : one.shape);
+      one.art.setShape(one.continues ? { points: one.points, closed: false } : one.shape);
     }
     return lines;
-  }
-
-  /** A magnet drawn over another one, in whichever direction, makes that stronger: red goes on red. */
-  #alignPoles(lines) {
-    const below = this.strokes.flatMap((stroke) => stroke.parts.filter(({ ink, closed }) => ink.poles && !closed).map((part) => inWorld(stroke, part)));
-    for (const line of lines) {
-      const { points, ink, continues } = line;
-      const under = !continues && below.find((part) => runsAlong(points, ink, part));
-      if (under && nearestOn(under, points[0]).i > nearestOn(under, points.at(-1)).i) line.points = [...points].reverse();
-      below.unshift({ points: line.points, closed: false, ink });
-    }
   }
 
   #solidifySoon(lines) {
@@ -1524,9 +1493,6 @@ function firstBit(points) {
   const end = points.findIndex((p, i) => i > 0 && (length += dist(points[i - 1], p)) >= OVER_LENGTH);
   return end < 0 ? points : points.slice(0, end + 1);
 }
-
-/** The colour of the bit that is being added to a magnet, 0 or 1, or undefined for a whole one, which has both. */
-const poleOf = ({ continues, backward }) => (continues ? Number(!backward) : undefined);
 
 const motionOf = ({ body }) => ({ velocity: body.linvel(), spin: body.angvel(), origin: body.translation(), mass: 1 });
 

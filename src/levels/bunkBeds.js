@@ -15,7 +15,7 @@ export const bunkBeds = {
   hint: ['Jumping on the beds is allowed here.', 'A tight line from the edge of a shelf to the wall across from it is a trampoline. Hold Jump to go higher.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: RIGHT + 4.5, y: TOP },
-  ink: { black: 27 },
+  ink: { black: 45 },
   par: 22,
   brushes: ['fineTip'],
   time: 90,

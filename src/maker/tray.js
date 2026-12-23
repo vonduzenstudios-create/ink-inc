@@ -1,4 +1,4 @@
-import { STEEL, GRASS, STONE } from '../art/palette.js';
+import { GRASS, STONE } from '../art/palette.js';
 import { picture } from './icons.js';
 import { THINGS } from './things.js';
 
@@ -11,7 +11,6 @@ const HANDS = {
 const KINDS = {
   grass: ['Grass', GRASS],
   stone: ['Stone', STONE],
-  steel: ['Steel, which magnets stick to', STEEL],
 };
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 

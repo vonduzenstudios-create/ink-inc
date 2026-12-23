@@ -19,7 +19,7 @@ const PIPS = [
 /**
  * A heavy box that can move: { x, y, w, h, density, color }, with its middle at (x, y). The density is
  * in kg per square metre. With `book: true` it looks like a closed book that lies flat,
- * with `can: true` like a tin can, which magnets stick to, and with `pips: [3, 5]` like a domino that
+ * with `can: true` like a tin can, and with `pips: [3, 5]` like a domino that
  * stands upright. With `burns: true` it catches fire like a crate.
  */
 export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false }, { RAPIER, world, physics }) {
@@ -62,5 +62,5 @@ export function makeBlock({ x, y, w, h, density, color, book = false, can = fals
   }
   art.position.z = 1;
   physics.track(body, art);
-  return { body, outline: corners(w / 2, h / 2), art, steel: can, burns, material: book ? 'book' : can ? 'steel' : 'crate', home: { x, y } };
+  return { body, outline: corners(w / 2, h / 2), art, burns, material: book ? 'book' : can ? 'steel' : 'crate', home: { x, y } };
 }
