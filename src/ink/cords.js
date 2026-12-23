@@ -967,11 +967,13 @@ export class Cords {
       return 0;
     }
     // It counts once it has been wholly on one side. Coming in past an end, it goes behind the band.
-    if (low > 0 || high < 0) {
-      known.set(key, { side: low > 0 ? 1 : -1, on: false });
+    // What presses the band in by more than its own size is still in it, and not on the other side.
+    const met = known.get(key);
+    const beside = low > 0 ? 1 : high < 0 ? -1 : 0;
+    if (beside && !(met?.on && beside !== met.side)) {
+      known.set(key, { side: beside, on: false });
       return 0;
     }
-    const met = known.get(key);
     if (!met) return 0;
     // The player bounces only on top of it. They can jump up through it to get there, and a steep
     // one is there to climb.
