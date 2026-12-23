@@ -40,7 +40,7 @@ export class Ground {
     this.#bottom = data.bounds.bottom - LOST;
     this.#terrain = new Terrain(data);
     this.#built = new Map(this.#terrain.parts.map((part) => {
-      const art = new GroundArt(part.points, part.color, data.thorns, part.steel);
+      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, part.steel);
       root.add(art.group);
       const glue = part.superglue ? new SuperglueArt(part.points) : null;
       if (glue) root.add(glue.group);

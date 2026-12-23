@@ -100,7 +100,7 @@ export class Toolbar {
 
   show(index) {
     const level = this.levels[index];
-    this.title.querySelector('h1').textContent = `${index + 1}. ${level.name}`;
+    this.title.querySelector('h1').textContent = this.levels.length > 1 ? `${index + 1}. ${level.name}` : level.name;
     if (level !== this.#level) this.#since = performance.now();
     this.#level = level;
     this.#hints = [level.hint].flat();

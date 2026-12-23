@@ -20,6 +20,9 @@ const MARGIN = 100; // metres around the page
  *
  * Magnets stick to a solid with `steel: true`, and to any piece of it.
  *
+ * A solid with holes has `points` with a seam to each hole (see `seamed` in clip.js), and the outline and
+ * the holes on their own in `rings`, so that the seam isn't drawn.
+ *
  * Some parts can't be erased: solids with `permanent: true`, the boxes in the level's `permanent`
  * list ({ x, y, w, h }), everything outside its bounds, and what the start, the exit, seesaws and
  * thorns stand on.
@@ -32,9 +35,9 @@ export class Terrain {
   #kept = null; // the area that can't be erased, or null if nothing can be
 
   constructor(level) {
-    this.parts = level.solids.map(({ points, color, permanent = false, superglue = false, steel = false }) => {
+    this.parts = level.solids.map(({ points, rings = null, color, permanent = false, superglue = false, steel = false }) => {
       const whole = areaFrom(points);
-      return { points, color, permanent, superglue, steel, whole, box: boundsOf(whole), pieces: [whole] };
+      return { points, rings, color, permanent, superglue, steel, whole, box: boundsOf(whole), pieces: [whole] };
     });
     if (!level.ink.whiteout) return;
     const marked = [...(level.permanent ?? []), ...neededBoxes(level)].reduce((area, box) => unite(area, boxArea(box)), []);

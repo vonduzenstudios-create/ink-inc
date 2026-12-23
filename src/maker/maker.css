@@ -1,0 +1,489 @@
+/* The level maker. `making` is on the body while a page is changed, and off while it is played. */
+.own-page .contents-button,
+.own-page .catalog-tab {
+  display: none;
+}
+
+.maker-bar,
+.maker-tray,
+.stage > .maker-overlay,
+.maker-menu {
+  display: none;
+}
+
+.making .toolbar,
+.making .tilt-dial,
+.making .maker-button.floating {
+  display: none;
+}
+
+.maker-bar,
+.maker-tray,
+.maker-sheet,
+.maker-menu,
+.maker-note,
+.maker-button {
+  box-sizing: border-box;
+  color: #141416;
+  font-family: ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
+  user-select: none;
+}
+
+.making .maker-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 62px;
+  padding: 0 12px;
+  border-bottom: 3px solid #141416;
+  background: #fbfaf6;
+}
+
+.glyph {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.maker-button {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  border: 3px solid #141416;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.maker-button.icon {
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+}
+
+.maker-button:hover:not(:disabled) {
+  background: #fff3c4;
+}
+
+.maker-button:disabled {
+  color: #b9bcc4;
+  cursor: default;
+}
+
+.maker-button.play {
+  padding: 0 18px;
+  background: #4fae4a;
+  color: #fff;
+  font-size: 18px;
+}
+
+.maker-button.play .glyph {
+  fill: currentColor;
+}
+
+.maker-button.play:hover {
+  background: #3d9638;
+}
+
+.maker-links {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 8px;
+}
+
+.maker-button.floating {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+}
+
+.maker-name {
+  box-sizing: border-box;
+  width: 190px;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 3px dashed #b9bcc4;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.maker-name:focus {
+  border-bottom: 3px solid #2f6fd8;
+  outline: none;
+}
+
+.maker-help {
+  flex: 1;
+  min-width: 0;
+  max-height: 3lh;
+  margin: 0;
+  overflow: hidden;
+  color: #565b69;
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.maker-help.bad {
+  color: #b52c21;
+  font-weight: 700;
+}
+
+.making .stage {
+  margin-left: 172px;
+}
+
+.making .maker-tray {
+  position: absolute;
+  top: 62px;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 172px;
+  padding: 4px 8px 14px;
+  overflow-y: auto;
+  border-right: 3px solid #141416;
+  background: #fbfaf6;
+  scrollbar-width: thin;
+}
+
+.maker-tray h2 {
+  margin: 8px 0 3px 3px;
+  font-size: 14px;
+}
+
+.maker-tray section > div:not(.kinds) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.maker-tray button {
+  padding: 3px 0 4px;
+  border: 2.5px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.maker-tray button:hover {
+  background: #f1eee2;
+}
+
+.maker-tray button[aria-pressed='true'] {
+  border-color: #141416;
+  background: #ffe27a;
+}
+
+.maker-tray button.full {
+  opacity: 0.35;
+}
+
+.maker-tray svg {
+  display: block;
+  width: 44px;
+  height: 37px;
+  margin: 0 auto 1px;
+  stroke: #141416;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.maker-tray svg .line {
+  fill: none;
+}
+
+.maker-tray .kinds {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 5px;
+}
+
+.maker-tray .kinds button {
+  width: 38px;
+  height: 24px;
+  border-color: #14141666;
+  background: color-mix(in srgb, var(--kind) 65%, #fff);
+}
+
+.maker-tray .kinds button[aria-pressed='true'] {
+  border-color: #141416;
+  box-shadow: 0 0 0 3px #ffe27a;
+}
+
+.making .stage > .maker-overlay {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.making .maker-menu:not([hidden]) {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 2.5px solid #141416;
+  border-radius: 9px;
+  background: #fff;
+  translate: -50% -100%;
+}
+
+.maker-menu button {
+  display: grid;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  place-items: center;
+}
+
+.maker-menu button[hidden] {
+  display: none;
+}
+
+.maker-menu button:hover {
+  background: #ffe27a;
+}
+
+.maker-note {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  margin: 0;
+  padding: 8px 14px;
+  border: 3px solid #141416;
+  border-radius: 8px;
+  background: #ffe27a;
+  font-weight: 700;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.report .buttons > a {
+  padding: 9px 16px;
+  border: 3px solid #141416;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.maker-sheet {
+  width: min(760px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  padding: 18px 24px 24px;
+  border: 3px solid #141416;
+  border-radius: 12px;
+  background: #fbfaf6;
+}
+
+.maker-sheet::backdrop {
+  background: rgb(60 52 46 / 0.35);
+}
+
+.maker-sheet header {
+  display: flex;
+  justify-content: space-between;
+}
+
+.maker-sheet h2 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.maker-sheet h3 {
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+
+.maker-sheet p {
+  margin: 10px 0;
+  line-height: 1.4;
+}
+
+.maker-sheet button {
+  padding: 7px 14px;
+  border: 3px solid #141416;
+  border-radius: 7px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.maker-sheet button:hover {
+  background: #fff3c4;
+}
+
+.maker-sheet button.close {
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.maker-sheet .worry {
+  padding: 8px 12px;
+  border-left: 5px solid #d23b2e;
+  background: #fbe9e4;
+}
+
+.page-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.maker-sheet .page-card {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  text-align: center;
+}
+
+.maker-sheet .page-card[aria-current] {
+  border-color: #2f6fd8;
+}
+
+.page-card canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.page-list .mine > div {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 5px;
+}
+
+.maker-sheet .mine > div button {
+  padding: 2px 9px;
+  border-width: 2px;
+  font-size: 13px;
+}
+
+.supplies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 4px 26px;
+}
+
+.supply {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.supply label {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+}
+
+.supply input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #4fae4a;
+  grid-row: span 2;
+}
+
+.supply small {
+  color: #565b69;
+  font-size: 12.5px;
+}
+
+.supply .amount {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.maker-sheet .amount button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.supply output {
+  width: 42px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.maker-sheet input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 3px solid #141416;
+  border-radius: 7px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.share-sheet .link {
+  display: flex;
+  gap: 8px;
+}
+
+.share-sheet .main {
+  flex: none;
+  background: #141416;
+  color: #fff;
+}
+
+.share-sheet .main:hover {
+  background: #3a3a40;
+}
+
+@media (width < 1250px) {
+  .maker-bar .maker-button:not(.play) span {
+    display: none;
+  }
+
+  .maker-name {
+    width: 150px;
+  }
+}
