@@ -1,5 +1,6 @@
 import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
+import { bathTime } from './bathTime.js';
 import { bellRope } from './bellRope.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
@@ -8,7 +9,10 @@ import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
+import { crawlSpace } from './crawlSpace.js';
 import { duckPond } from './duckPond.js';
+import { escapeHatch } from './escapeHatch.js';
+import { fallInLine } from './fallInLine.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
@@ -19,6 +23,7 @@ import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { jungleGym } from './jungleGym.js';
+import { leaningTower } from './leaningTower.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
 import { lunchBreak } from './lunchBreak.js';
@@ -35,6 +40,7 @@ import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
+import { springboard } from './springboard.js';
 import { stepUp } from './stepUp.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
@@ -60,7 +66,10 @@ export const chapters = [
   },
   { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
-  { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
+  {
+    name: 'White-out',
+    levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
+  },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   { name: 'Everything at once', levels: [fieldDay, finalExam] },
