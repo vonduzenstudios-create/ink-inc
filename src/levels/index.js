@@ -1,6 +1,7 @@
 import { airMail } from './airMail.js';
 import { appleCart } from './appleCart.js';
 import { applePicking } from './applePicking.js';
+import { atticAndCellar } from './atticAndCellar.js';
 import { backstop } from './backstop.js';
 import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
@@ -47,6 +48,7 @@ import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
 import { longHaul } from './longHaul.js';
 import { looseLeaf } from './looseLeaf.js';
+import { lostProperty } from './lostProperty.js';
 import { lowTide } from './lowTide.js';
 import { lunchBreak } from './lunchBreak.js';
 import { lunchForTwo } from './lunchForTwo.js';
@@ -68,6 +70,7 @@ import { rollOut } from './rollOut.js';
 import { roundTheCorner } from './roundTheCorner.js';
 import { secondDraft } from './secondDraft.js';
 import { shelfLife } from './shelfLife.js';
+import { skyIslands } from './skyIslands.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { softLanding } from './softLanding.js';
@@ -81,8 +84,10 @@ import { teachersApple } from './teachersApple.js';
 import { threadTheNeedle } from './threadTheNeedle.js';
 import { timber } from './timber.js';
 import { tippingPoint } from './tippingPoint.js';
+import { treehouse } from './treehouse.js';
 import { trickShot } from './trickShot.js';
 import { washDay } from './washDay.js';
+import { waterWorks } from './waterWorks.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 
@@ -108,15 +113,15 @@ export const chapters = [
   },
   {
     name: 'Fine tip',
-    levels: [recess, monkeyBars, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, jungleGym],
+    levels: [recess, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, treehouse, jungleGym, lostProperty],
   },
   {
     name: 'Helium',
-    levels: [balloonDay, lidOff, partyFavors, fieldTrip, drawbridge, airMail, softLanding, bookFort, storageRoom, cloudNine],
+    levels: [balloonDay, lidOff, skyIslands, fieldTrip, drawbridge, airMail, softLanding, bookFort, storageRoom, cloudNine, atticAndCellar],
   },
   {
     name: 'Watercolor',
-    levels: [paintWater, washDay, bobbing, highTide, tippingPoint, leakyWell, lowTide, wishingWell, bigSplash, rainCheck],
+    levels: [paintWater, washDay, bobbing, highTide, tippingPoint, leakyWell, lowTide, bigSplash, wishingWell, rainCheck, waterWorks],
   },
   {
     name: 'White-out',
