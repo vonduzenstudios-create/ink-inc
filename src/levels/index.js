@@ -1,5 +1,7 @@
 import { airMail } from './airMail.js';
 import { appleCart } from './appleCart.js';
+import { applePicking } from './applePicking.js';
+import { backstop } from './backstop.js';
 import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
@@ -10,6 +12,7 @@ import { breakwater } from './breakwater.js';
 import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
+import { cliffhanger } from './cliffhanger.js';
 import { cloudNine } from './cloudNine.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
@@ -38,8 +41,10 @@ import { jungleGym } from './jungleGym.js';
 import { leaningTower } from './leaningTower.js';
 import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
+import { longHaul } from './longHaul.js';
 import { looseLeaf } from './looseLeaf.js';
 import { lunchBreak } from './lunchBreak.js';
+import { lunchForTwo } from './lunchForTwo.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
 import { monkeyBars } from './monkeyBars.js';
@@ -54,7 +59,9 @@ import { roadTrip } from './roadTrip.js';
 import { roadWorks } from './roadWorks.js';
 import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
+import { roundTheCorner } from './roundTheCorner.js';
 import { secondDraft } from './secondDraft.js';
+import { shelfLife } from './shelfLife.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { softLanding } from './softLanding.js';
@@ -87,7 +94,10 @@ export const chapters = [
     name: 'Marker',
     levels: [boldStrokes, downhill, longDivision, threadTheNeedle, movingDay, halfwayHouse, windowSeat, divingBoard, strike, groceryRun],
   },
-  { name: 'Glue', levels: [craftTime, coffeeBreak, marbleRun] },
+  {
+    name: 'Glue',
+    levels: [craftTime, shelfLife, roundTheCorner, coffeeBreak, backstop, longHaul, marbleRun, lunchForTwo, cliffhanger, applePicking],
+  },
   {
     name: 'Fine tip',
     levels: [recess, monkeyBars, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, jungleGym],
