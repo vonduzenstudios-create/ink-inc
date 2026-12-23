@@ -2,6 +2,7 @@ import { airMail } from './airMail.js';
 import { appleCart } from './appleCart.js';
 import { applePicking } from './applePicking.js';
 import { backstop } from './backstop.js';
+import { bakedApple } from './bakedApple.js';
 import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
@@ -9,12 +10,14 @@ import { bellRope } from './bellRope.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
 import { breakwater } from './breakwater.js';
+import { bridgeToBurn } from './bridgeToBurn.js';
 import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { cliffhanger } from './cliffhanger.js';
 import { cloudNine } from './cloudNine.js';
 import { coffeeBreak } from './coffeeBreak.js';
+import { countdown } from './countdown.js';
 import { craftTime } from './craftTime.js';
 import { crawlSpace } from './crawlSpace.js';
 import { divingBoard } from './divingBoard.js';
@@ -32,6 +35,7 @@ import { fireDrill } from './fireDrill.js';
 import { firstStroke } from './firstStroke.js';
 import { fuseBox } from './fuseBox.js';
 import { garageDoor } from './garageDoor.js';
+import { goingDown } from './goingDown.js';
 import { groceryRun } from './groceryRun.js';
 import { gymClass } from './gymClass.js';
 import { halfwayHouse } from './halfwayHouse.js';
@@ -39,6 +43,7 @@ import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
+import { kindling } from './kindling.js';
 import { leaningTower } from './leaningTower.js';
 import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
@@ -67,6 +72,7 @@ import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
+import { springCleaning } from './springCleaning.js';
 import { sprinkler } from './sprinkler.js';
 import { stepUp } from './stepUp.js';
 import { storageRoom } from './storageRoom.js';
@@ -112,7 +118,7 @@ export const chapters = [
     name: 'White-out',
     levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
   },
-  { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
+  { name: 'Fire', levels: [kindling, slowFuse, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, burningPage] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   {
     name: 'Everything at once',
