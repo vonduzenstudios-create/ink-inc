@@ -1,10 +1,14 @@
 import { balloonDay } from './balloonDay.js';
+import { bathTime } from './bathTime.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
+import { crawlSpace } from './crawlSpace.js';
+import { escapeHatch } from './escapeHatch.js';
+import { fallInLine } from './fallInLine.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
@@ -27,9 +31,11 @@ import { roadTrip } from './roadTrip.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
+import { springboard } from './springboard.js';
 import { steelIsland } from './steelIsland.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
+import { timber } from './timber.js';
 import { underTheRuler } from './underTheRuler.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
@@ -48,7 +54,7 @@ export const chapters = [
   { name: 'Fine tip', levels: [recess, swingSet, teachersApple] },
   { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
-  { name: 'White-out', levels: [secondDraft, looseLeaf, buriedTreasure, pullThePlug] },
+  { name: 'White-out', levels: [secondDraft, looseLeaf, timber, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch] },
   { name: 'Magnet pen', levels: [magneticPull, underTheRuler, steelIsland] },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
