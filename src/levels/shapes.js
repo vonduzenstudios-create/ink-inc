@@ -1,4 +1,4 @@
-import { CLOUD, GRASS } from '../art/palette.js';
+import { CLOUD, GRASS, STONE } from '../art/palette.js';
 
 /*
  * Shapes that many levels need.
@@ -39,3 +39,9 @@ export function yard(profile, sky) {
 
 /** Clouds from [x, y, scale]. */
 export const clouds = (list) => list.map(([x, y, scale]) => ({ x, y, scale, color: CLOUD }));
+
+/** A block of stone that hangs on the page by superglue, so it looks purple. */
+export const glued = (left, bottom, right, top) => ({ color: STONE, superglue: true, points: box(left, bottom, right, top) });
+
+/** Thorns along a flat piece of ground. */
+export const thornsOn = (left, right, y, height = 1) => ({ points: [{ x: left + 0.1, y }, { x: right - 0.1, y }], height });

@@ -22,6 +22,7 @@ import { downhill } from './downhill.js';
 import { drawbridge } from './drawbridge.js';
 import { duckPond } from './duckPond.js';
 import { escapeHatch } from './escapeHatch.js';
+import { extraCredit } from './extraCredit.js';
 import { fallInLine } from './fallInLine.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
@@ -81,7 +82,7 @@ import { wishingWell } from './wishingWell.js';
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
  * with levels that turn on its new tool, and goes on with ones where that is just one of the tools so far. The
- * last chapter mixes everything. A level’s number
+ * last one mixes everything, and extra credit comes after it (extraCredit.js). A level’s number
  * comes from its place here, so don't write numbers anywhere else. Its board hangs on its `id`,
  * so levels can be moved around freely.
  */
@@ -115,8 +116,10 @@ export const chapters = [
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
   {
     name: 'Everything at once',
+    mixed: true,
     levels: [fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam],
   },
+  ...extraCredit,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

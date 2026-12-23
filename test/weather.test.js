@@ -7,6 +7,7 @@ import { createBody, makePart, shapeStroke, updateMass } from '../src/ink/stroke
 import { windowSeat } from '../src/levels/windowSeat.js';
 import { AIR_DENSITY } from '../src/weather/air.js';
 import { drawnThing } from '../src/weather/things.js';
+import { Pool } from '../src/weather/pool.js';
 import { Weather } from '../src/weather/weather.js';
 
 const DT = 1 / 60;
@@ -306,4 +307,13 @@ test('closing the window of Window Seat sends its wind through the cave', () => 
   };
   assert.ok(Math.abs(inCave(false)) < 3, `${inCave(false)}`);
   assert.ok(inCave(true) > 6, `${inCave(true)}`);
+});
+
+test('ponds at different heights keep their own water', () => {
+  const box = (left, bottom, right, top) => ({ points: [{ x: left, y: bottom }, { x: right, y: bottom }, { x: right, y: top }, { x: left, y: top }] });
+  const solids = [box(-5, -10, 40, -4), box(-5, -4, 0, 0), box(10, -4, 20, 5), box(20, -4, 30, 2), box(30, -4, 40, 5)];
+  const pool = new Pool([{ x: 0, y: -1, w: 10 }, { x: 20, y: 4, w: 10 }], solids, 20, { left: -5, right: 40, bottom: -10 });
+  pool.makeRoom();
+  assert.ok(Math.abs(pool.depthAt(5, -2) - 3) < 0.05, `low one ${pool.depthAt(5, -2)}`);
+  assert.ok(Math.abs(pool.depthAt(25, 3) - 2) < 0.05, `high one ${pool.depthAt(25, 3)}`);
 });
