@@ -6,8 +6,8 @@ const DENSITY = 14;
 
 /** A plank that turns freely on a fixed pivot. Its longer arm is on the right and rests low. */
 export class Seesaw {
-  /** (x, y) is the ground under the pivot, height is where the plank turns. */
-  constructor({ x, y, height, left, right }, { RAPIER, world, physics }) {
+  /** (x, y) is the ground under the pivot, height is where the plank turns. Beside a gap, angle says how low the plank starts, in radians. */
+  constructor({ x, y, height, left, right, angle = -Math.asin((height - THICKNESS / 2) / right) }, { RAPIER, world, physics }) {
     this.physics = physics;
     const pivot = { x, y: y + height };
     const half = THICKNESS / 2;
@@ -20,7 +20,7 @@ export class Seesaw {
     const slim = wedge.map((p) => ({ x: x + (p.x - x) * 0.9, y: y + (p.y - y) * 0.85 }));
     world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(slim.flatMap((p) => [p.x, p.y]))), fixed);
 
-    this.home = { ...pivot, angle: -Math.asin((height - half) / right) };
+    this.home = { ...pivot, angle };
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(pivot.x, pivot.y).setRotation(this.home.angle).setCcdEnabled(true),
     );

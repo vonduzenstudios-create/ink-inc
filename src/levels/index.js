@@ -1,3 +1,4 @@
+import { airMail } from './airMail.js';
 import { appleCart } from './appleCart.js';
 import { applePicking } from './applePicking.js';
 import { backstop } from './backstop.js';
@@ -12,11 +13,13 @@ import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { cliffhanger } from './cliffhanger.js';
+import { cloudNine } from './cloudNine.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
 import { crawlSpace } from './crawlSpace.js';
 import { divingBoard } from './divingBoard.js';
 import { downhill } from './downhill.js';
+import { drawbridge } from './drawbridge.js';
 import { duckPond } from './duckPond.js';
 import { escapeHatch } from './escapeHatch.js';
 import { fallInLine } from './fallInLine.js';
@@ -36,6 +39,7 @@ import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
 import { leaningTower } from './leaningTower.js';
+import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
 import { longHaul } from './longHaul.js';
 import { looseLeaf } from './looseLeaf.js';
@@ -46,6 +50,7 @@ import { marbleTray } from './marbleTray.js';
 import { monkeyBars } from './monkeyBars.js';
 import { movingDay } from './movingDay.js';
 import { paintWater } from './paintWater.js';
+import { partyFavors } from './partyFavors.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
 import { rainyDay } from './rainyDay.js';
@@ -59,9 +64,11 @@ import { secondDraft } from './secondDraft.js';
 import { shelfLife } from './shelfLife.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
+import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
 import { sprinkler } from './sprinkler.js';
 import { stepUp } from './stepUp.js';
+import { storageRoom } from './storageRoom.js';
 import { strike } from './strike.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
@@ -95,7 +102,10 @@ export const chapters = [
     name: 'Fine tip',
     levels: [recess, monkeyBars, bunkBeds, swingSet, bellRope, trickShot, garageDoor, teachersApple, timber, jungleGym],
   },
-  { name: 'Helium', levels: [balloonDay, fieldTrip, bookFort] },
+  {
+    name: 'Helium',
+    levels: [balloonDay, lidOff, partyFavors, fieldTrip, drawbridge, airMail, softLanding, bookFort, storageRoom, cloudNine],
+  },
   { name: 'Watercolor', levels: [paintWater, highTide, wishingWell] },
   {
     name: 'White-out',
