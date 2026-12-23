@@ -31,16 +31,27 @@ const DROP = 'M24 6C24 6 41 27 41 39a17 17 0 0 1-34 0C7 27 24 6 24 6z';
 
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
-// A mouse with one button pressed, to tell which button holds a tool.
-const MOUSE = `
-  <svg class="mouse" viewBox="0 0 20 26" aria-hidden="true">
-    <path class="button left" d="M10 2v9H2v-1a8 8 0 0 1 8-8z"/>
-    <path class="button right" d="M10 2v9h8v-1a8 8 0 0 0-8-8z"/>
-    <path class="body" d="M2 10a8 8 0 0 1 16 0v6a8 8 0 0 1-16 0zM2 11h16M10 2v9"/>
-  </svg>`;
+// Hangs from a tool that a mouse button holds: a mouse with that button pressed, and its name.
+const HELD = ['left', 'right'].map((side) => `
+  <em class="held ${side}">
+    <svg viewBox="0 0 20 26" aria-hidden="true">
+      <path class="button" d="${side === 'left' ? 'M10 2v9H2v-1a8 8 0 0 1 8-8z' : 'M10 2v9h8v-1a8 8 0 0 0-8-8z'}"/>
+      <path class="body" d="M2 10a8 8 0 0 1 16 0v6a8 8 0 0 1-16 0zM2 11h16M10 2v9"/>
+    </svg>${side}
+  </em>`).join('');
 
 const TOOLS = { pencil: PENCIL, eraser: ERASER, bucket: BUCKET };
-const LABELS = { pencil: 'free', eraser: 'erase', bucket: 'fill' };
+
+// What tools are called under their pictures, and in a word or two what they do or cost.
+const NAMES = {
+  pen: 'Pen', marker: 'Marker', fineTip: 'Fine tip', bucket: 'Bucket', pencil: 'Pencil', eraser: 'Eraser',
+  helium: 'Helium', glue: 'Glue', whiteout: 'White-out', watercolor: 'Water', fold: 'Fold',
+};
+const NOTES = { pencil: 'free', eraser: 'pencil only', bucket: 'fills' };
+
+const SKETCH = 'Plan in pencil';
+const FEW = 7; // with no more tools than this, there is room for bigger ones
+const FROZEN = 'Time is stopped';
 
 const INK_ALL = 'Ink all: turn every sketch into ink at once (F)';
 const PLANNING = 'Plan mode: time stands still, but the clock runs. Sketch for free, and pick a pen to go on.';
@@ -53,7 +64,7 @@ const isSpecial = (id) => id in INKS;
 
 /**
  * The tools of a level, in the toolbar. A left click on one puts it on the left mouse button, and a
- * right click on the right one. The pens and the bucket share one bottle of ink. What there is to
+ * right click on the right one. The pens and the bucket share one supply of ink. What there is to
  * tell about a tool goes in the place of the level's hint.
  */
 export class InkHud {
@@ -64,17 +75,18 @@ export class InkHud {
 
   /**
    * @param tools the ids of the level's tools, in the order to show them
-   * @param bar the toolbar: { tools, say(text) }
+   * @param missing the ids of tools to show as left out of this level
+   * @param bar the toolbar: { tools, undo, say(text) }
    * @param stage what the toolbar leaves for the game
    * @param onPick called with a tool and 'left' or 'right'
    * @param onLead called with the pen that the pencil should sketch for
    */
-  constructor({ reserves, tools, bar, stage, onPick, onLead, onInkAll }) {
+  constructor({ reserves, tools, missing = [], bar, stage, onPick, onLead, onInkAll }) {
     this.reserves = reserves;
     this.#bar = bar;
     const pens = tools.filter(isPen);
     this.buttons = tools.map((id) => {
-      const el = this.#button(infoOf(id).name, `${toolPicture(id)}<span>${LABELS[id] ?? (pens.length > 1 || !isPen(id) ? costOf(id) : 'draw')}</span><kbd>${keyOf(id)}</kbd>${MOUSE}`);
+      const el = this.#button(infoOf(id).name, tile(toolPicture(id), NAMES[id], NOTES[id] ?? (pens.length > 1 ? costOf(id) : isPen(id) ? 'draws' : ''), keyOf(id)) + HELD);
       el.dataset.tool = id;
       el.addEventListener('click', () => onPick(id, 'left'));
       el.addEventListener('contextmenu', () => onPick(id, 'right'));
@@ -82,15 +94,16 @@ export class InkHud {
       return { id, el };
     });
 
-    this.bottle = document.createElement('div');
-    this.bottle.className = 'ink-bottle';
-    this.bottle.title = 'Ink for all the pens and the paint bucket';
-    this.bottle.innerHTML = `${drawIcon('black', INKS.black)}<span></span>`;
+    // The ink that is left is a bar over everything that uses it.
+    this.tank = document.createElement('div');
+    this.tank.className = 'ink-tank';
+    this.tank.title = 'Ink for all the pens and the paint bucket';
+    this.tank.innerHTML = '<div><i></i></div><span></span>';
 
-    this.inkAll = this.#button(INK_ALL, `<svg viewBox="0 0 48 60" aria-hidden="true"><path class="glass" d="${DROP}" style="fill: #141416"/></svg><span></span><kbd>F</kbd>`);
+    this.inkAll = this.#button(INK_ALL, tile(`<svg viewBox="0 0 48 60" aria-hidden="true"><path class="glass" d="${DROP}" style="fill: #141416"/></svg>`, 'Ink all', '', 'F'));
     this.inkAll.addEventListener('click', onInkAll);
     this.inkAll.addEventListener('pointerenter', () => (this.#hovered = INK_ALL));
-    this.inkAllCost = this.inkAll.querySelector('span');
+    this.inkAllCost = this.inkAll.querySelector('.note');
 
     // With only one pen there is nothing to choose.
     const leads = tools.filter(isPen);
@@ -106,17 +119,24 @@ export class InkHud {
     leadBox.append(...this.leads.map(({ el }) => el));
 
     const elements = (which) => this.buttons.filter(({ id }) => which(id)).map(({ el }) => el);
-    bar.tools.replaceChildren(
-      group('Ink', 'shared', [this.bottle, ...elements((id) => isPen(id) || id === 'bucket')]),
-      group('Sketches', '', [...elements((id) => id === 'pencil'), ...(this.leads.length ? [leadBox] : []), ...elements((id) => id === 'eraser'), this.inkAll]),
-    );
+    // Undo is only for sketches, so it is with them.
+    this.sketching = group(SKETCH, [...elements((id) => id === 'pencil'), ...(this.leads.length ? [leadBox] : []), ...elements((id) => id === 'eraser'), bar.undo, this.inkAll]);
+    this.sketchingTitle = this.sketching.querySelector('h2');
+    bar.tools.replaceChildren(group('Ink', elements((id) => isPen(id) || id === 'bucket'), this.tank), this.sketching);
     const special = elements(isSpecial);
-    if (special.length) bar.tools.append(group('Special', '', special));
+    if (special.length) {
+      const supplies = group('Supplies', special);
+      supplies.classList.add('supplies');
+      bar.tools.append(supplies);
+    }
+    bar.tools.classList.toggle('few', tools.length + missing.length <= FEW);
+    if (missing.length) bar.tools.append(this.#leftOut(missing));
 
     // What shows how much is left of each reserve. The bucket pours the ink of the pens.
     this.gauges = Object.keys(reserves.capacity).map((ink) => {
-      const el = ink === 'black' ? this.bottle : this.#find(ink);
-      return { ink, el, level: el.querySelector('.level'), label: el.querySelector('span') };
+      if (ink === 'black') return { ink, el: this.tank, bar: this.tank.querySelector('i'), label: this.tank.querySelector('span') };
+      const el = this.#find(ink);
+      return { ink, el, level: el.querySelector('.level'), label: el.querySelector('.note') };
     });
 
     this.veil = document.createElement('div');
@@ -172,9 +192,12 @@ export class InkHud {
     // It tells about plan mode for as long as that lasts, once it has told what was picked.
     this.#bar.say(this.#hovered ?? (isTelling ? this.#message : isPlanner(held.left) ? PLANNING : ''));
     if (this.inkAll.disabled !== !sketched) this.inkAll.disabled = !sketched;
-    const text = sketched ? sketched.cost.toFixed(1) : 'ink all';
+    const text = sketched ? `${sketched.cost.toFixed(1)} ink` : 'sketches';
     if (this.inkAllCost.textContent !== text) this.inkAllCost.textContent = text;
     this.inkAll.classList.toggle('short', Boolean(sketched) && !sketched.enough);
+    this.sketching.classList.toggle('planning', planning);
+    const title = planning ? FROZEN : SKETCH;
+    if (this.sketchingTitle.textContent !== title) this.sketchingTitle.textContent = title;
     this.veil.classList.toggle('on', planning || drawing);
     for (const { id, el } of this.buttons) {
       el.classList.toggle('selected', id === held.left || id === held.right);
@@ -182,15 +205,31 @@ export class InkHud {
       el.classList.toggle('on-right', id === held.right);
     }
     for (const { id, el } of this.leads) el.classList.toggle('selected', id === lead);
-    for (const { ink, el, level, label } of this.gauges) {
+    for (const { ink, el, bar, level, label } of this.gauges) {
       const left = this.reserves.left[ink];
       const isEndless = left === Infinity;
       const share = isEndless ? 1 : left / this.reserves.capacity[ink];
-      level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
-      const amount = isEndless ? '∞' : left.toFixed(INKS[ink].whole ? 0 : 1);
+      if (bar) bar.style.width = `${(share * 100).toFixed(1)}%`;
+      else level.setAttribute('transform', `translate(0 ${((1 - share) * 41).toFixed(2)})`);
+      const amount = isEndless ? 'no limit' : left.toFixed(INKS[ink].whole ? 0 : 1);
       if (label.textContent !== amount) label.textContent = amount;
       el.classList.toggle('low', share < 0.2);
     }
+  }
+
+  /** The tools that the player knows and can't use here, crossed out. */
+  #leftOut(ids) {
+    const el = group('Not here', ids.map((id) => {
+      const tool = document.createElement('div');
+      tool.className = 'ink-missing';
+      tool.setAttribute('aria-label', NAMES[id]);
+      tool.innerHTML = `${toolPicture(id)}<svg class="cross" viewBox="0 0 30 40" preserveAspectRatio="none" aria-hidden="true"><path d="M3 4C10 14 19 25 27 36M27 5C20 15 11 26 3 35"/></svg>`;
+      tool.addEventListener('pointerenter', () => (this.#hovered = `${NAMES[id]}: you have to do without it on this page.`));
+      tool.addEventListener('pointerleave', () => (this.#hovered = null));
+      return tool;
+    }));
+    el.classList.add('left-out');
+    return el;
   }
 
   #find(id) {
@@ -256,15 +295,27 @@ function drawIcon(id, tool) {
 function costOf(id) {
   if (!isPen(id)) return '';
   const { cost } = BRUSHES[id];
-  return `${cost === 0.5 ? '½' : Number(cost.toFixed(1))}×`;
+  return `${cost === 0.5 ? '½' : Number(cost.toFixed(1))}× ink`;
 }
 
-function group(label, kind, elements) {
-  const el = document.createElement('div');
-  el.className = `ink-group ${kind}`;
-  el.setAttribute('role', 'group');
+/** What is on a button in the toolbar: a picture, a name, a note and a key. */
+export function tile(picture, name, note, key = '') {
+  return `${picture}<b>${name}</b><span class="note">${note}</span>${key && `<kbd>${key}</kbd>`}`;
+}
+
+/** A box with a title around the tools that belong together. `extra` goes next to the title. */
+function group(label, elements, extra = '') {
+  const el = document.createElement('section');
+  el.className = 'ink-group';
   el.setAttribute('aria-label', label);
-  el.append(...elements);
+  const head = document.createElement('header');
+  const title = document.createElement('h2');
+  title.textContent = label;
+  head.append(title, extra);
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.append(...elements);
+  el.append(head, row);
   return el;
 }
 
