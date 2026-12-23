@@ -106,10 +106,11 @@ export class InkHud {
     leadBox.append(...this.leads.map(({ el }) => el));
 
     const elements = (which) => this.buttons.filter(({ id }) => which(id)).map(({ el }) => el);
-    bar.tools.replaceChildren(
+    const hasPens = tools.some(isPen);
+    bar.tools.replaceChildren(...(hasPens ? [
       group('Ink', 'shared', [this.bottle, ...elements((id) => isPen(id) || id === 'bucket')]),
       group('Sketches', '', [...elements((id) => id === 'pencil'), ...(this.leads.length ? [leadBox] : []), ...elements((id) => id === 'eraser'), this.inkAll]),
-    );
+    ] : []));
     const special = elements(isSpecial);
     if (special.length) bar.tools.append(group('Special', '', special));
 

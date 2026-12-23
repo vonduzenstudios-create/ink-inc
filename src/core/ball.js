@@ -9,7 +9,7 @@ const LINE = 0.13;
 const KINDS = {
   beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
   rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
-  gumball: { density: 8, bounce: 0.2, friction: 0.35, color: APPLE, material: 'apple', draw: gumballArt },
+  gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 
@@ -18,13 +18,15 @@ const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => tur
 
 /** A ball to play with: { x, y, r, kind, color }, where the kind is one of KINDS, which says the color if there is none. */
 export function makeBall({ x, y, r, kind = 'rubber', color = KINDS[kind].color }, { RAPIER, world, physics }) {
-  const { density, bounce, friction, material, draw } = KINDS[kind];
+  const { density, bounce, friction, slick = false, material, draw } = KINDS[kind];
   const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));
   world.createCollider(
     RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y])))
       .setDensity(density)
       .setFriction(friction)
+      // Otherwise a heap of slick ones would jam on rough ground.
+      .setFrictionCombineRule(slick ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
       .setRestitution(bounce)
       // Its own bounce counts, whatever it lands on.
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),

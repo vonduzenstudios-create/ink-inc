@@ -129,9 +129,11 @@ function checkPath({ frames, exit, player }, level) {
   const door = { x: level.exit.x, y: level.exit.y + CENTRE };
   demand(gap(at(0), level.spawn) < NEAR, 'start');
   demand(gap(at(exit), door) < NEAR, 'end');
+  const starts = [level.spawn, ...(level.bookmarks ?? []).map(({ x, y }) => ({ x, y: y + CENTRE }))];
   for (let i = 1; i <= exit; i++) {
-    // Getting hurt puts the player back at the start.
-    demand(gap(at(i - 1), at(i)) < FASTEST || gap(at(i), level.spawn) < NEAR, 'a jump through space');
+    if (gap(at(i - 1), at(i)) < FASTEST) continue;
+    // Getting hurt puts the player back at the start, or at a bookmark that they have been to.
+    demand(starts.some((start) => gap(at(i), start) < NEAR && (start === level.spawn || player.x.slice(0, i).some((_, k) => gap(at(k), start) < 2 * NEAR))), 'a jump through space');
   }
 }
 

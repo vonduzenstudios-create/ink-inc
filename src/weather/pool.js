@@ -391,15 +391,35 @@ export class Pool {
 
   /**
    * Let the water lie flat around what is in it, and in every hole that it can get to, as if it
-   * had been there for long. Objects must have taken their room.
+   * had been there for long. Objects must have taken their room. Ponds at different heights each keep their own water.
    */
   makeRoom() {
-    let left = this.volume;
+    const ponds = new Map(); // by the height that their surface had at first
+    let rest = this.volume;
+    for (const c of this.#seeds()) {
+      const height = this.#specAt(this.columnX(this.cells[c].column)).y;
+      const pond = ponds.get(height) ?? { from: [], area: 0 };
+      pond.from.push(c);
+      pond.area += this.depth[c] * this.step;
+      rest -= this.depth[c] * this.step;
+      ponds.set(height, pond);
+    }
     this.#smoothTaken();
     this.depth.fill(0);
     this.flow.fill(0);
     const done = new Set();
-    let from = this.#seeds();
+    // Water that is elsewhere by now goes with the first one.
+    for (const { from, area } of ponds.values()) {
+      this.#lieFlat(from, area + rest, done);
+      rest = 0;
+    }
+    this.#measure();
+    this.before.set(this.surface);
+  }
+
+  /** Fill up the space around some cells with this much water. Those in `done` have theirs. */
+  #lieFlat(from, left, done) {
+    const mine = [];
     // If it runs over an edge into a deeper hole, the pool stays at that edge, and the rest fills the hole.
     for (let round = 0; round < 4 && left > 1e-9 && from.length; round++) {
       let [low, high] = [this.bottom, this.level + 20];
@@ -413,13 +433,12 @@ export class Pool {
         this.depth[c] = this.#depthUnder(low, c);
         left -= this.depth[c] * this.step;
         done.add(c);
+        mine.push(c);
       }
       from = [...this.#reach(from, high + 1e-6, new Set())].filter((c) => !done.has(c));
     }
-    const wet = [...done].filter((c) => this.depth[c] > 0);
+    const wet = mine.filter((c) => this.depth[c] > 0);
     for (const c of wet) this.depth[c] += left / this.step / wet.length;
-    this.#measure();
-    this.before.set(this.surface);
   }
 
   #depthUnder(level, c) {

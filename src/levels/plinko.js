@@ -3,13 +3,13 @@ import { bed, box, land } from './land.js';
 import { clouds } from './parts.js';
 import { heap } from './toys.js';
 
-const TRAY = { left: 5, right: 14.4, y: 10.2, deep: 0.7 };
-const PIT = { left: 17, right: 25, floor: -3.2 };
+const TRAY = { left: 5, right: 14.9, y: 10.2, deep: 0.7 };
+const PIT = { left: 17, right: 24, floor: -2.7 };
 
 /** The pegs that the balls fall through, in rows that are shifted by half a step. */
 const pegs = [0, 1, 2, 3].flatMap((row) =>
-  Array.from({ length: row % 2 ? 4 : 5 }, (_, i) => {
-    const [x, y, r] = [PIT.left - 0.4 + (row % 2 ? 1.05 : 0) + i * 2.1, 8.4 - row * 1.7, 0.32];
+  Array.from({ length: 4 }, (_, i) => {
+    const [x, y, r] = [PIT.left - 0.6 + (row % 2 ? 1.05 : 0) + i * 2.1, 8.4 - row * 1.7, 0.2];
     return { color: STONE, superglue: true, points: [{ x, y: y - r }, { x: x + r, y }, { x, y: y + r }, { x: x - r, y }] };
   }));
 
@@ -36,10 +36,10 @@ export const plinko = {
       ],
     },
     // Walls that keep the balls over the pit.
-    { color: STONE, superglue: true, points: box(PIT.right + 0.4, 2.6, 0.6, 9) },
+    { color: STONE, superglue: true, points: box(PIT.right, 3.4, 0.6, 8.2) },
     ...pegs,
   ],
-  balls: heap(TRAY.left + 0.05, TRAY.y + 0.02, 9, 5, 0.47),
+  balls: heap(TRAY.left + 0.05, TRAY.y + 0.02, 10, 5, 0.47),
   thorns: [bed(PIT.left, PIT.right, PIT.floor, 0.8)],
   clouds: clouds([1, 7, 1], [31, 9, 1.3]),
 };

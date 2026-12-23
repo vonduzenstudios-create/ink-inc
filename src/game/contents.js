@@ -24,9 +24,14 @@ export class Contents {
       onMenu();
     });
     this.rows = [];
-    for (const { name, levels } of chapters) {
+    for (const { name, note, levels } of chapters) {
       const title = document.createElement('h3');
       title.textContent = name;
+      if (note) {
+        const words = document.createElement('small');
+        words.textContent = note;
+        title.append(words);
+      }
       const list = document.createElement('ol');
       for (const level of levels) list.append(this.#row(level));
       this.root.append(title, list);

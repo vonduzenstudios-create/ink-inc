@@ -133,7 +133,7 @@ export class Drawing {
     });
     this.cords = new Cords({ physics, scene: view.scene, getStrokes: () => this.strokes, getMotor, getWeather, getMovers, solids, glue: this.glue });
     const first = Object.keys(ink).find((id) => !INKS[id].tool);
-    this.#ink = dip(first, brushes.includes('pen') ? 'pen' : brushes[0]);
+    this.#ink = dip(first ?? 'black', brushes.includes('pen') ? 'pen' : brushes[0]);
     this.#tools = Object.fromEntries(
       Object.keys(ink).filter((id) => INKS[id].tool).map((id) => [
         id, id === 'glue' ? this.glue : tools[id]({ ink: { ...INKS[id], id }, reserves: this.reserves, scene: view.scene, physics, drawing: this }),
