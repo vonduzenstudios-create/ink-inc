@@ -11,9 +11,9 @@ const TOP = 6;
  * Introduces keys. The door is right there on the left, behind a gate, and its key is at the other end of the page. The
  * way there takes a bridge and a box, and a walkway above leads straight back.
  */
-export const lostAndFound = {
-  id: 'lost-and-found',
-  name: 'Lost and Found',
+export const missingKey = {
+  id: 'missing-key',
+  name: 'Missing Key',
   hint: ['The door is just behind that red gate. Its key must be somewhere on this page.', 'The key is on top of the wall at the far right. Bridge the pit with two lines on top of each other, and draw a box to climb the wall.'],
   spawn: { x: 12, y: 0.85 },
   exit: { x: 2, y: 0 },

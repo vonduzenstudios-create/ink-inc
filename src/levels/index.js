@@ -55,13 +55,13 @@ import { lidOff } from './lidOff.js';
 import { lighthouse } from './lighthouse.js';
 import { longShot } from './longShot.js';
 import { looseLeaf } from './looseLeaf.js';
-import { lostAndFound } from './lostAndFound.js';
 import { lostProperty } from './lostProperty.js';
 import { lowTide } from './lowTide.js';
 import { lunchBreak } from './lunchBreak.js';
 import { lunchForTwo } from './lunchForTwo.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
+import { missingKey } from './missingKey.js';
 import { movingDay } from './movingDay.js';
 import { outOfInk } from './outOfInk.js';
 import { paintWater } from './paintWater.js';
@@ -114,7 +114,7 @@ import { wreckingCrew } from './wreckingCrew.js';
 export const chapters = [
   {
     name: 'Pencil and pen',
-    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, lostAndFound, rollOut, balancingAct, deadWeight, gymClass, twoKeys, rainyDay, rollingStone],
+    levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, missingKey, rollOut, balancingAct, deadWeight, gymClass, twoKeys, rainyDay, rollingStone],
   },
   {
     name: 'Marker',
