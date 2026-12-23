@@ -1,9 +1,6 @@
-<<<<<<< HEAD
 import { airMail } from './airMail.js';
-=======
 import { appleCart } from './appleCart.js';
 import { balancingAct } from './balancingAct.js';
->>>>>>> origin/main
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
 import { bellRope } from './bellRope.js';
@@ -16,16 +13,13 @@ import { burningPage } from './burningPage.js';
 import { cloudNine } from './cloudNine.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
-<<<<<<< HEAD
-import { drawbridge } from './drawbridge.js';
-=======
 import { crawlSpace } from './crawlSpace.js';
 import { divingBoard } from './divingBoard.js';
 import { downhill } from './downhill.js';
+import { drawbridge } from './drawbridge.js';
 import { duckPond } from './duckPond.js';
 import { escapeHatch } from './escapeHatch.js';
 import { fallInLine } from './fallInLine.js';
->>>>>>> origin/main
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
@@ -41,11 +35,8 @@ import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
-<<<<<<< HEAD
-import { lidOff } from './lidOff.js';
-=======
 import { leaningTower } from './leaningTower.js';
->>>>>>> origin/main
+import { lidOff } from './lidOff.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
 import { lunchBreak } from './lunchBreak.js';
@@ -66,15 +57,12 @@ import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
-<<<<<<< HEAD
 import { softLanding } from './softLanding.js';
-import { storageRoom } from './storageRoom.js';
-=======
 import { springboard } from './springboard.js';
 import { sprinkler } from './sprinkler.js';
 import { stepUp } from './stepUp.js';
+import { storageRoom } from './storageRoom.js';
 import { strike } from './strike.js';
->>>>>>> origin/main
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { threadTheNeedle } from './threadTheNeedle.js';
