@@ -33,3 +33,31 @@ test('every sound of the opening exists', async () => {
   assert.ok(names.length > 8);
   for (const name of names) assert.ok(name in SOUNDS, name);
 });
+
+test('the level takes over with its player where the scene had the doodle', async () => {
+  const { lookFrom } = await import('../src/story/landing.js');
+  let look;
+  const view = {
+    usualHeight: 13,
+    stage: { getBoundingClientRect: () => ({ top: 100, height: 600 }) },
+    look: (place) => (look = place),
+  };
+  lookFrom({ view, player: { feet: { x: 2, y: 0 } } }, { high: 3.5, x: 0.4, y: -0.8 });
+  const metre = (13 * look.zoom) / 600; // for one pixel of the game
+  assert.ok(Math.abs(metre - 3.5 / 700) < 1e-9);
+  // The feet, in pixels from the middle of the window. The middle of the game is 50 pixels lower.
+  assert.ok(Math.abs((2 - look.x) / metre - 0.4 / metre) < 1e-6);
+  assert.ok(Math.abs((0 - look.y) / metre - 50 - -0.8 / metre) < 1e-6);
+});
+
+test('where the player left off is kept next to the best scores', async () => {
+  const { Progress } = await import('../src/game/progress.js');
+  const kept = new Map();
+  const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  const progress = new Progress(storage);
+  assert.equal(progress.place, null);
+  progress.record('one', 900);
+  progress.place = 'two';
+  const later = new Progress(storage);
+  assert.deepEqual([later.place, later.best('one')], ['two', 900]);
+});

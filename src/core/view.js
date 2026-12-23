@@ -47,6 +47,7 @@ export class View {
   // Some people get sick when everything on the screen turns. For them only gravity does.
   #keepsLevel = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
   #aside = { x: 0, y: 0 }; // how far the view is from the followed point
+  #arrival = null; // { from, age, seconds } while the view moves back from somewhere
   #target = null; // the followed point, as it was last
 
   constructor() {
@@ -126,6 +127,10 @@ export class View {
    * holds still under the mouse instead: it can zoom, but what is under the mouse stays there.
    */
   follow(target, bounds, realDt, { still = false } = {}) {
+    if (this.#arrival) {
+      if (!still) this.#arrive(target, bounds, realDt);
+      return;
+    }
     this.#ease(target, bounds, realDt, still);
     if (still) return;
     const moved = this.#target ? Math.hypot(target.x - this.#target.x, target.y - this.#target.y) : 0;
@@ -137,11 +142,33 @@ export class View {
     this.camera.position.y += (goal.y - this.camera.position.y) * k;
   }
 
-  /** Jump straight to a point. The zoom stays as it is. */
-  snap(target, bounds) {
+  /** Move from where the view was put with look() to the usual view of the followed point, in some seconds. */
+  arrive(seconds) {
+    this.#arrival = { from: this.place, age: 0, seconds };
+  }
+
+  #arrive(target, bounds, realDt) {
+    const arrival = this.#arrival;
+    const { from, seconds } = arrival;
+    arrival.age += realDt;
+    const t = Math.min(1, arrival.age / seconds);
+    this.snap(target, bounds, 1);
+    this.#arrival = t < 1 ? arrival : null;
+    const { x, y } = this.camera.position;
+    this.#zoom = from.zoom ** (1 - t * t * (3 - 2 * t));
+    // Sideways in step with the zoom, so that it looks like one move.
+    const share = from.zoom === 1 ? 1 - t : (1 - this.#zoom) / (1 - from.zoom);
+    this.camera.position.x = x + (from.x - x) * share;
+    this.camera.position.y = y + (from.y - y) * share;
+    this.#frame();
+  }
+
+  /** Jump straight to a point. The zoom stays as it is, unless another one is given. */
+  snap(target, bounds, zoom = this.#zoomGoal) {
+    this.#arrival = null;
     this.#aside = { x: 0, y: 0 };
     this.#target = null;
-    this.#zoom = this.#zoomGoal = Math.min(this.#zoomGoal, this.#farthest(bounds));
+    this.#zoom = this.#zoomGoal = Math.min(zoom, this.#farthest(bounds));
     this.#frame();
     const goal = this.#settle(target, bounds, this.#aside);
     this.camera.position.x = goal.x;
@@ -155,6 +182,7 @@ export class View {
 
   /** Put the view somewhere. It goes on from there to the zoom `toward`. */
   look({ x, y, zoom = this.#zoom }, toward = zoom) {
+    this.#arrival = null;
     this.camera.position.x = x;
     this.camera.position.y = y;
     this.#zoom = zoom;

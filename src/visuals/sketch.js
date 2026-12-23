@@ -10,6 +10,7 @@ const EVERYTHING = 1e9;
 export class Sketch {
   #jobs = [];
   #age = 0;
+  #placeholder = null;
   #lead = null; // the outline that the visible pen follows
 
   constructor(scene) {
@@ -25,6 +26,12 @@ export class Sketch {
   /** Leave the page blank for a while longer. */
   hold(seconds) {
     this.#age = -seconds;
+  }
+
+  /** Show something on the blank page, in a place where the level has the same, until that is drawn. */
+  begin(mesh) {
+    this.#placeholder = mesh;
+    this.pen.parent.add(mesh);
   }
 
   /** Blank everything under a root, then draw it in. view is {x, y, width, height}. */
@@ -93,6 +100,10 @@ export class Sketch {
     for (const job of this.#jobs) complete(job);
     this.#jobs = [];
     this.#lead = null;
+    this.#placeholder?.removeFromParent();
+    this.#placeholder?.geometry.dispose();
+    this.#placeholder?.material.dispose();
+    this.#placeholder = null;
     this.pen.visible = false;
   }
 

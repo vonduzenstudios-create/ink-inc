@@ -1,7 +1,7 @@
 import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
-import { emit, on } from '../core/events.js';
+import { emit, on, quietly } from '../core/events.js';
 import { Crush } from '../deaths/crush.js';
 import { PageFold } from '../fold/pageFold.js';
 import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
@@ -46,6 +46,7 @@ const WADE = 0.35; // how deep the player can get their feet wet, such as from a
 const SOAKED = 0.5; // seconds the player can stand in painted water deeper than that, so a splash is harmless
 const DEEP = 3; // metres of water under the player that make a difference to how they sink
 const FALL_ROOM = 3; // how far below the level the player can fall
+const SETTLING = 30; // physics steps in which the player comes to rest on the ground before a new game shows
 
 /** Runs one level at a time: loading, falling and thorns, reaching the exit, and grading. */
 export class Game {
@@ -243,6 +244,30 @@ export class Game {
       return;
     }
     this.visuals.turnPage(() => this.load(index));
+    this.#keepPlace(index);
+  }
+
+  /**
+   * Begin again at the first level, which is ready when this returns, on a page that is still blank.
+   * Best scores, points and everything that was bought stay.
+   */
+  startOver() {
+    this.stopRace();
+    this.load(0);
+    this.#keepPlace(0);
+    // They stand on the ground from the first picture on, instead of landing.
+    quietly(() => {
+      for (let i = 0; i < SETTLING; i++) {
+        this.player.fixedUpdate(FIXED_DT);
+        this.physics.step(FIXED_DT);
+        this.player.render(1);
+      }
+    });
+  }
+
+  /** Continue in the start menu goes here. */
+  #keepPlace(index) {
+    if (this.menu) this.progress.place = this.levels[index].id;
   }
 
   /**
@@ -606,6 +631,7 @@ export class Game {
     const score = scoreOf(result, level);
     emit('finish', { ...result });
     const isRecord = this.progress.record(id, score.total);
+    this.#keepPlace(Math.min(this.index + 1, this.levels.length - 1));
     this.bar.show(this.index);
     this.report.show({
       ...gradeFor(score.total),

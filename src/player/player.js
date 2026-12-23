@@ -54,6 +54,11 @@ export class Player {
     return this.motor.collider;
   }
 
+  /** Where their feet are, as drawn. */
+  get feet() {
+    return { x: this.position.x, y: this.position.y - BODY.halfHeight };
+  }
+
   /** Back to the start. The level restart calls this. */
   reset() {
     this.dead = false;

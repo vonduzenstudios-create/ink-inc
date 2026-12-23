@@ -17,7 +17,7 @@ Move with the arrow keys or A and D, jump with Space. Hold toward a wall to slid
 
 ## Start menu and scenes
 
-The game opens on the kid's desk (`src/story/menu.js`). Lines that are drawn on the desk are for fun: the doodle there leaps onto them. Esc, or "Start menu" in the contents, goes there from a level, which waits with its clock until the player comes back. An address with a level, such as `#recess`, goes straight to it. The first time, Play shows the opening scene (`opening.js`), and "Watch the opening" shows it again.
+The game opens on the kid's desk (`src/story/menu.js`). Lines that are drawn on the desk are for fun: the doodle there leaps onto them. Esc, or "Start menu" in the contents, goes there from a level, which waits with its clock until the player comes back. An address with a level, such as `#recess`, goes straight to it. Continue goes to where the player left off. "New game", or Play before anything was finished, shows the opening scene (`opening.js`), and the page that the kid draws on becomes the first level (`landing.js`). Skip goes to the level right away. A new game keeps best scores, points and what was bought.
 
 `game.theater.play(scene)` shows a scene in the place of the game, which holds still meanwhile. What a scene consists of is at the top of `src/story/theater.js`. All of them can use the same classroom, seen from the kid's desk: `buildClassroom()` in `classroom.js` lists what is in it. The people, the hands and the notebook are flat drawings made with `cards.js`, with the lines of the levels. The room is gray, and what is `vivid()` keeps its color. `cameraWork()` in `shots.js` moves the camera, and only cuts for players who asked their system for less motion.
 
