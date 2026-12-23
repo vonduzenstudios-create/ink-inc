@@ -12,16 +12,21 @@ export const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><p
 /** A pen line around a price, not quite closed. */
 const RING = '<svg class="ring" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M120 5C60-1 8 8 6 30c-2 24 60 26 104 24 50-2 86-10 84-28C192 6 130 2 78 8"/></svg>';
 
+const PER_PAGE = 6;
+
+/** What is at the top of each page of a slot. A slot that needs more pages repeats the last one. */
 const HEADS = {
-  ink: ['Ink colors', 'Your line stays black. The inside is up to you.'],
-  hat: ['Hats! Hats! Hats!', 'One head? No problem. Collect them all.'],
-  back: ['Things to wear', 'Tested on a real doodle.'],
-  trail: ['Trails', 'Leave something behind.'],
-  splat: ['Splats', 'For big falls and bad days.'],
+  ink: [['Ink colors', 'Your line stays black. The inside is up to you.'], ['Fancy inks', 'Do not drink any of these.']],
+  hat: [['Hats! Hats! Hats!', 'One head? No problem. Collect them all.'], ['More hats!', 'Your head called. It wants another.'], ['The good hats', 'Please wash your hair first.']],
+  face: [['Faces', 'You didn’t have one before.']],
+  back: [['Things to wear', 'Tested on a real doodle.'], ['Big things to wear', 'Mind the door.']],
+  trail: [['Trails', 'Leave something behind.'], ['More trails', 'Somebody else will sweep up.']],
+  splat: [['Splats', 'For big falls and bad days.']],
 };
 
 /** The catalog: a book of things to buy with good boy points, beside a mirror to try them on in. */
 export class Catalog {
+  cards = [];
   #hovered = {};
   #kept = {}; // tried on by a click, for as long as the catalog is open
 
@@ -33,14 +38,17 @@ export class Catalog {
     this.root = document.createElement('dialog');
     this.root.className = 'catalog';
     this.root.setAttribute('aria-label', 'Catalog');
-    this.root.autofocus = true; // rather than one of the buttons in it
+    this.root.tabIndex = -1; // so that it can have the focus itself
     document.body.append(this.root);
   }
 
   /** The pictures take a moment to draw, so that waits until they are wanted. */
   #build() {
     this.mirror = new Mirror(() => ({ ...this.wallet.look, ...this.#kept, ...this.#hovered }));
-    const pages = [this.#cover(), ...Object.keys(SLOTS).map((slot) => this.#shelf(slot)), earning(), this.#keeping()];
+    const shelves = Object.keys(SLOTS).flatMap((slot) => this.#shelves(slot));
+    const cover = pageOf('cover');
+    const pages = [cover, ...shelves, earning(), this.#keeping()];
+    this.#fillCover(cover, pages);
     pages.forEach((page, i) => page.insertAdjacentHTML('beforeend', `<span class="folio">${i ? i + 1 : ''}</span>`));
     this.book = new Book(pages, () => this.update());
     this.root.innerHTML = `
@@ -77,6 +85,7 @@ export class Catalog {
     if (!this.book) this.#build();
     this.book.goTo(0);
     if (!this.root.open) this.root.showModal();
+    this.root.focus(); // rather than the first button in it
     this.mirror.start();
   }
 
@@ -87,16 +96,19 @@ export class Catalog {
     this.root.querySelector('.balance b').textContent = points(wallet.balance);
     for (const card of this.cards) {
       const item = itemOf(card.dataset.item);
+      // Drawing takes a moment, so each picture waits until its page is first turned to.
+      const picture = card.querySelector('.picture');
+      if (!picture.firstChild && card.isConnected) picture.append(pictureOf(item));
       const owned = wallet.owns(item.id);
       const worn = wallet.look[item.slot] === item.id;
       const short = item.price - wallet.balance;
       card.classList.toggle('owned', owned);
       card.classList.toggle('worn', worn);
       const button = card.querySelector('.order');
-      button.textContent = worn ? 'Take off' : owned ? 'Put on' : short > 0 ? `${points(short)} more to go` : 'Order';
+      button.textContent = worn ? 'Take off' : owned ? 'Put on' : short > 0 ? `${points(short)} to go` : 'Order';
       button.disabled = !owned && short > 0;
       button.setAttribute('aria-label', `${button.textContent}: ${item.name}`);
-      card.querySelector('.picture').setAttribute('aria-pressed', this.#kept[item.slot] === item.id);
+      picture.setAttribute('aria-pressed', this.#kept[item.slot] === item.id);
     }
     const [back, on] = this.root.querySelectorAll('.leaf');
     back.disabled = !this.book.hasPrevious;
@@ -142,28 +154,34 @@ export class Catalog {
     return this.update();
   }
 
-  #cover() {
-    const page = pageOf('cover');
+  #fillCover(page, pages) {
+    const numberOf = (name) => pages.findIndex((other) => other.classList.contains(name));
+    const contents = Object.entries(SLOTS).map(([slot, { name }]) => {
+      const at = numberOf(`for-${slot}`);
+      return `<button type="button" class="goto" value="${at}">${name} <b>${at + 1}</b></button>`;
+    });
     page.innerHTML = `
       <p class="issue">Free! Take one home</p>
       <h2>The Big Doodle Catalog</h2>
       <div class="hero"></div>
       <p class="boast">${ITEMS.length} things you do not need!</p>
-      <p class="small">No money! We only take good boy points.<br><button type="button" class="goto" value="6">How do I get some?</button></p>`;
+      <nav class="inside" aria-label="In this catalog">${contents.join('')}</nav>
+      <p class="small">No money! We only take good boy points.<br><button type="button" class="goto" value="${numberOf('earning')}">How do I get some?</button></p>`;
     const canvas = makeCanvas(320, 230);
     paintFigure(canvas, { hat: 'crown', back: 'cape', trail: 'stars', ink: 'gold' }, { x: -0.55, y: 0.98, scale: 112 }, 6.5);
     page.querySelector('.hero').append(canvas);
-    return page;
   }
 
-  #shelf(slot) {
-    const page = pageOf(`for-${slot}`);
-    const [title, line] = HEADS[slot];
-    page.innerHTML = `<h2>${title}</h2><p class="line">${line}</p><div class="items"></div>`;
+  #shelves(slot) {
     const cards = ITEMS.filter((item) => item.slot === slot).map((item) => cardOf(item));
-    this.cards = [...(this.cards ?? []), ...cards];
-    page.querySelector('.items').append(...cards);
-    return page;
+    this.cards.push(...cards);
+    return Array.from({ length: Math.ceil(cards.length / PER_PAGE) }, (_, i) => {
+      const page = pageOf(`for-${slot}`);
+      const [title, line] = HEADS[slot][i] ?? HEADS[slot].at(-1);
+      page.innerHTML = `<h2>${title}</h2><p class="line">${line}</p><div class="items"></div>`;
+      page.querySelector('.items').append(...cards.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+      return page;
+    });
   }
 
   #keeping() {
@@ -220,8 +238,7 @@ function cardOf(item) {
     <button type="button" class="picture" aria-label="Try on: ${item.name}"></button>
     <h3>${item.name}</h3>
     <p>${item.blurb}</p>
-    <div class="deal"><span class="price">${STAR}${item.price}${RING}</span><button type="button" class="order"></button></div>`;
-  card.querySelector('.picture').append(pictureOf(item));
+    <div class="deal"><span class="price">${STAR}${points(item.price)}${RING}</span><button type="button" class="order"></button></div>`;
   return card;
 }
 

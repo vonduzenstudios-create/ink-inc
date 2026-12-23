@@ -90,8 +90,13 @@ const VIEWS = {
   ink: { x: 0, y: 0.86, scale: 50 },
   hat: { x: 0.03, y: 1.69, scale: 94 },
   back: { x: -0.12, y: 0.9, scale: 52 },
+  face: { x: 0.03, y: 1.57, scale: 120 },
   trail: { x: -0.75, y: 0.86, scale: 48 },
 };
+const CHEST = { x: 0.02, y: 1.42, scale: 105 };
+const BACK = { x: -0.14, y: 1.25, scale: 76 };
+// Things that show better on somebody who stands still.
+const CLOSE = { bowtie: CHEST, tie: CHEST, medal: CHEST, backpack: BACK, pencils: BACK, shell: BACK, guitar: BACK, wings: { x: -0.3, y: 1.3, scale: 62 }, rocket: BACK };
 const SPEED = 6.5;
 
 /** A picture of one thing from the catalog. */
@@ -103,8 +108,9 @@ export function pictureOf({ id, slot }, width = 150, height = 96) {
     ctx.fill(splatPath(id));
     return canvas;
   }
-  const isStill = slot === 'hat' || id === 'bowtie' || id === 'backpack';
-  paintFigure(canvas, { [slot]: id }, id === 'bowtie' ? { x: 0.02, y: 1.42, scale: 105 } : VIEWS[slot], isStill ? 0 : SPEED);
+  const close = slot === 'back' ? CLOSE[id] : null;
+  const isStill = close || slot === 'hat' || slot === 'face';
+  paintFigure(canvas, { [slot]: id }, close ?? VIEWS[slot], isStill ? 0 : SPEED);
   return canvas;
 }
 
