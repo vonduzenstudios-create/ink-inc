@@ -5,6 +5,7 @@ import { box, card, curve, line, lines, patch, stack, writing } from './cards.js
 
 export const WIDTH = 16;
 export const HEIGHT = 10.4;
+export const COVERED = 0.7; // how high a picture lies that covers what is drawn on the page
 const LINED = 1.25; // metres of a level's page in one unit of this one, so its lines are as far apart as there
 const [W, H] = [WIDTH / 2, HEIGHT / 2];
 
@@ -39,11 +40,11 @@ function sheet() {
 
 /** A picture of the game on the page. `reach` is how far past the page it shows, from 1 for all of it to 0. */
 function photo() {
-  const uniforms = { picture: { value: null }, page: { value: new THREE.Vector2(W, H) }, reach: { value: 0 } };
+  const uniforms = { picture: { value: null }, page: { value: new THREE.Vector2(W, H) }, reach: { value: 0 }, share: { value: 1 } };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({
-      uniforms,
+      uniforms, transparent: true,
       vertexShader: /* glsl */ `
         varying vec2 place;
         varying vec2 at;
@@ -57,12 +58,13 @@ function photo() {
         uniform sampler2D picture;
         uniform vec2 page;
         uniform float reach;
+        uniform float share;
         varying vec2 place;
         varying vec2 at;
         void main() {
           vec2 room = page + reach * 40.0;
           if (abs(at.x) > room.x || abs(at.y) > room.y) discard;
-          gl_FragColor = vec4(texture2D(picture, place).rgb, 1.0);
+          gl_FragColor = vec4(texture2D(picture, place).rgb, share);
         }`,
     }),
   );
@@ -134,8 +136,16 @@ export function buildNotebook() {
       picture.visible = next !== null;
       const high = Math.max(HEIGHT, WIDTH / aspect);
       picture.scale.set(high * aspect, high, 1);
+      picture.position.z = 0.52;
+      uniforms.share.value = 1;
       api.reach = 0;
       return high;
+    },
+    /** Fade in the picture over everything on the page, `high` units from top to bottom. */
+    cover(high, share) {
+      picture.scale.set((picture.scale.x / picture.scale.y) * high, high, 1);
+      picture.position.z = COVERED;
+      uniforms.share.value = share;
     },
     set reach(k) {
       uniforms.reach.value = k;

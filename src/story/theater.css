@@ -21,6 +21,27 @@
   display: none;
 }
 
+/* When a scene goes over into a level, the bar comes down over the same page. */
+body {
+  background: #fbfaf6;
+}
+
+.arriving .toolbar {
+  animation: arrive 0.5s 0.25s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(calc(-100% - 8px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arriving .toolbar {
+    animation: none;
+  }
+}
+
 /* A blank page over everything, to go from the scene to the game. */
 .theater-veil {
   position: absolute;

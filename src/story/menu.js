@@ -5,11 +5,11 @@ import { buildClassroom, DESK, SHOTS, SPOT } from './classroom.js';
 import { Doodle } from './doodle.js';
 import { title } from './letters.js';
 import { HEIGHT, WIDTH } from './notebook.js';
+import { grab, lookFrom, pictureFrom } from './landing.js';
 import { openingScene, pageShot } from './opening.js';
 import { between, mixShots } from './shots.js';
 import './menu.css';
 
-const KEY = 'ink-inc.opening-seen';
 const LEFT = -21; // of the title
 const WIDE = 41; // the title, right across the desk
 const TALL = 1.35; // how much higher everything on the desk is drawn, because it is seen at a slant
@@ -18,6 +18,7 @@ const PIXELS = 38; // of a button for one unit of the desk
 const MOST_LINES = 24; // that players can leave on the desk
 const LEAVE = 1.45; // seconds from a click to the page
 const ARRIVE = 1.3; // and from the game to the desk
+const BACK = 1.9; // seconds in which the view moves back when the opening goes over into the first level
 const AWAY = 7; // seconds after which the doodle finds something else to do
 
 /** Where the list begins at some height. Less of the desk is in view the nearer it is. */
@@ -57,7 +58,7 @@ export class StartMenu {
   #hasRun = false; // whether there is a run to go back to
   #age = 0;
   #bored = 0;
-  #hasSeen = false; // the opening. Until then there is a worksheet in the place of the notebook
+  #isNew = true; // nothing was played yet. Until then there is a worksheet in the place of the notebook
   #photo = null; // the size of the picture of the game on the notebook, if there is one
   #wanted = null; // the item that is pointed at
   #isMuted = false;
@@ -89,9 +90,10 @@ export class StartMenu {
     this.#age = 0;
     this.#leaving = null;
     this.layer.classList.remove('leaving');
-    this.#hasSeen = hasRun || hasSeen() || this.#game.levels.some(({ id }) => this.#game.progress.best(id) !== null);
-    notebook.root.visible = this.#hasSeen;
-    this.#classroom.worksheet.visible = !this.#hasSeen;
+    const { levels, progress } = this.#game;
+    this.#isNew = !hasRun && [null, levels[0].id].includes(progress.place) && levels.every(({ id }) => progress.best(id) === null);
+    notebook.root.visible = !this.#isNew;
+    this.#classroom.worksheet.visible = this.#isNew;
     if (picture) {
       this.#photo = { high: notebook.show(picture.texture, picture.aspect), aspect: picture.aspect };
       notebook.open(2);
@@ -124,7 +126,8 @@ export class StartMenu {
     if (this.#leaving) return;
     const { theater } = this.#game;
     if (index === null && this.#hasRun) this.#leave(() => theater.close());
-    else if (!this.#hasSeen) this.#fade(() => this.playOpening(index ?? this.#nextLevel));
+    else if (this.#isNew && !index) this.newGame();
+    else if (this.#isNew) this.#fade(() => theater.close(() => this.#game.turnTo(index)));
     else this.#leave(() => theater.close(() => this.#game.turnTo(index ?? this.#nextLevel)));
   }
 
@@ -133,22 +136,48 @@ export class StartMenu {
     if (!this.#leaving) this.#leave(() => this.#game.theater.close(next));
   }
 
-  /** Show how it all began, and then go to a level. Without one, it comes back here. */
-  async playOpening(index = null) {
-    const { theater } = this.#game;
-    this.#build();
-    rememberSeen();
-    const scene = openingScene(this.#classroom, { calm: theater.isCalm });
-    this.#art.root.visible = false;
-    await theater.show(scene);
-    if (theater.scene !== scene) return;
-    if (index === null) this.open({ hasRun: this.#hasRun });
-    else theater.close(() => this.#game.turnTo(index));
+  /**
+   * Begin at the first level: the opening shows how it all began, and the page that the kid draws on
+   * becomes the level. Skipping it goes to the level right away. Nothing that was earned is lost.
+   */
+  newGame() {
+    if (this.#leaving) return;
+    this.#fade(async () => {
+      const game = this.#game;
+      const { theater, view, visuals } = game;
+      const { isCalm } = theater;
+      game.startOver();
+      const scene = openingScene(this.#classroom, { calm: isCalm, getPicture: (place) => pictureFrom(game, place) });
+      this.#art.root.visible = false;
+      if (!isCalm) {
+        // The line under the doodle is on the level's page, too, until its ground is drawn.
+        const line = scene.line();
+        line.position.set(game.player.feet.x, game.player.feet.y, 1);
+        visuals.sketch.begin(line);
+      }
+      const hasEnded = await theater.show(scene);
+      if (theater.scene !== scene) return;
+      if (!hasEnded || isCalm) await scene.leave();
+      if (theater.scene !== scene) return;
+      const { landing } = scene;
+      theater.close(() => {
+        if (isCalm) {
+          view.snap(game.player.position, game.level.bounds, 1);
+          return;
+        }
+        lookFrom(game, landing);
+        view.arrive(BACK);
+        document.body.classList.add('arriving');
+        setTimeout(() => document.body.classList.remove('arriving'), 1500);
+      });
+    });
   }
 
-  /** The first level that isn't finished yet, or the last one. */
+  /** Where the player left off, or else the first level that isn't finished yet, or the last one. */
   get #nextLevel() {
     const { levels, progress } = this.#game;
+    const place = levels.findIndex(({ id }) => id === progress.place);
+    if (place >= 0) return place;
     const next = levels.findIndex(({ id }) => progress.best(id) === null);
     return next < 0 ? levels.length - 1 : next;
   }
@@ -177,18 +206,18 @@ export class StartMenu {
       const under = line(curve([[x, y], [x + wide * 0.4, y - 0.12], [x + wide * 0.75, y + 0.08], [x + wide, y - 0.05]]), { width: isSmall ? 0.09 : 0.15, color: isSmall ? 0x8a6a3f : 0x141416 });
       const mark = line(curve([[x, y - 0.32], [x + wide * 0.5, y - 0.5], [x + wide * 0.96, y - 0.3]]), { width: 0.16, color: 0xd23b2e });
       root.add(under, mark);
-      this.#items.push({ button, x, y, high, wide, mark, shown: 0, ledge: Doodle.ledge(x + 0.5, x + wide - 0.4, y + 0.08), rest: x + wide - 1.3 });
+      this.#items.push({ button, x, y, high, wide, mark, art: [under, mark], shown: 0, ledge: Doodle.ledge(x + 0.5, x + wide - 0.4, y + 0.08), rest: x + wide - 1.3 });
       return button;
     };
     this.buttons = {
       play: add(1.2, 2.8, 20, () => this.start()),
+      fresh: add(-1.9, 2.8, 9, () => this.newGame(), false, leftOf(-1.9) + 12.2),
       levels: add(-1.9, 2.8, 11, () => game.contents.open(game.index)),
       ...(game.openMaker && { maker: add(-5, 2.8, 14.5, () => game.openMaker()) }),
       catalog: add(game.openMaker ? -8.1 : -5, 2.8, 12, () => game.catalog.open()),
     };
     const low = game.openMaker ? -10.6 : -7.8;
-    this.buttons.opening = add(low, 1.8, 8.2, () => this.#fade(() => this.playOpening()), true);
-    this.buttons.sound = add(low, 1.8, 5.6, () => game.sound.panel.toggleMute(), true, leftOf(low) + 9.4);
+    this.buttons.sound = add(low, 1.8, 5.6, () => game.sound.panel.toggleMute(), true);
 
     const doodle = new Doodle({ scale: 1.9, tall: 1.2 });
     doodle.place(top, LEFT + 9.6);
@@ -208,12 +237,14 @@ export class StartMenu {
       button.replaceChildren(words, ...(note ? [small] : []));
     };
     const next = this.#hasRun ? this.#game.index : this.#nextLevel;
-    const isNew = !this.#hasSeen;
+    const isNew = this.#isNew;
+    for (const mesh of this.#items.find(({ button }) => button === this.buttons.fresh).art) mesh.visible = !isNew;
+    this.buttons.fresh.hidden = isNew;
     write(this.buttons.play, this.#hasRun ? 'Keep playing' : isNew ? 'Play' : 'Continue', isNew ? '' : `${next + 1}. ${levels[next].name}`);
     write(this.buttons.levels, 'Levels');
     if (openMaker && this.buttons.maker) write(this.buttons.maker, 'Make a level');
     write(this.buttons.catalog, 'Catalog');
-    write(this.buttons.opening, 'Watch the opening');
+    write(this.buttons.fresh, 'New game');
     this.#isMuted = sound.panel.settings.muted;
     write(this.buttons.sound, `Sound: ${this.#isMuted ? 'off' : 'on'}`);
   }
@@ -323,7 +354,7 @@ export class StartMenu {
     if (wanted && !doodle.isBusy) doodle.gesture = 'wave';
     else if (this.#bored > AWAY) {
       this.#bored = 0;
-      const places = [top, ...this.#items.slice(0, 4).map(({ ledge }) => ledge), ...this.#drawn.map(({ ledge }) => ledge).filter(Boolean)];
+      const places = [top, ...this.#items.filter(({ button }) => !button.hidden && !button.classList.contains('small')).map(({ ledge }) => ledge), ...this.#drawn.map(({ ledge }) => ledge).filter(Boolean)];
       const ledge = places[Math.floor(Math.random() * places.length)];
       doodle.goTo(ledge, ledge.x0 + Math.random() * (ledge.x1 - ledge.x0));
     }
@@ -347,7 +378,7 @@ export class StartMenu {
   }
 
   #isNotebook(p) {
-    return this.#hasSeen && p && Math.abs(p.x - SPOT.x) < WIDTH / 2 && Math.abs(p.y + SPOT.z) < HEIGHT / 2;
+    return !this.#isNew && p && Math.abs(p.x - SPOT.x) < WIDTH / 2 && Math.abs(p.y + SPOT.z) < HEIGHT / 2;
   }
 
   #move(e) {
@@ -413,7 +444,7 @@ export class StartMenu {
     const step = { ArrowDown: 1, KeyS: 1, ArrowRight: 1, ArrowUp: -1, KeyW: -1, ArrowLeft: -1 }[e.code];
     if (step) {
       e.preventDefault();
-      const buttons = this.#items.map(({ button }) => button);
+      const buttons = this.#items.map(({ button }) => button).filter(({ hidden }) => !hidden);
       const i = buttons.indexOf(document.activeElement);
       buttons[(i + step + buttons.length) % buttons.length].focus({ focusVisible: true });
     } else if (e.code === 'Escape' && this.#hasRun && !e.repeat) this.start();
@@ -444,25 +475,6 @@ function takePicture(view) {
   view.show = null; // the opening may still be up
   view.render();
   view.show = show;
-  const { x, y } = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const texture = new THREE.FramebufferTexture(x, y);
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
-  renderer.copyFramebufferToTexture(texture);
-  return { texture, aspect: x / y };
-}
-
-function hasSeen() {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function rememberSeen() {
-  try {
-    localStorage.setItem(KEY, '1');
-  } catch {
-    // Private windows can refuse to store anything. Then it plays again the next time.
-  }
+  const texture = grab(renderer);
+  return { texture, aspect: texture.image.width / texture.image.height };
 }

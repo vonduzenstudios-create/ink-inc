@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { blob, card, curve, line, stack, throwAway, writing } from './cards.js';
 import { SHOTS, SPOT } from './classroom.js';
+import { COVERED } from './notebook.js';
 import { Doodle, doodleLines } from './doodle.js';
 import { between, cameraWork, clamp } from './shots.js';
 
 const SIZE = 2.7; // of the doodle on the page
+const FIRST = -4.2; // where it is drawn
+const LAST = 0.6; // and where it stands when the level begins
 const GROUND = -2.3; // where the first line on the page is
-const EDGE = 0.6; // where it ends
+const EDGE = -0.6; // where it ends
 const NAPS = [[4.6, 5.25, 0.45], [5.5, 6.5, 0]]; // when the eyes fall shut: from, until, and how far they stay open
 const TALKS = [[2.2, 6.4], [13.1, 13.9]]; // when the teacher does
 const PULL = 15.6; // the notebook comes out from under the desk
@@ -15,7 +18,8 @@ const DRAW = 18.9; // the pen is on the page
 const ALIVE = 23.1;
 const GAP = 26; // the pen draws on over the gap
 const DIVE = 28.1;
-const END = 29.5;
+const END = 29.6;
+const BLANK = 0.22; // seconds until a blank page covers a scene that is skipped
 
 /** Straight above the page, so near that nothing else is in view. */
 export function pageShot(aspect, { wide = 15.4, high = 10 } = {}) {
@@ -43,8 +47,10 @@ function along(points, share) {
  * How the game begins: a lesson that doesn't end, a look at the clock and out of the window, and
  * then the notebook. The pen draws a figure, which comes alive, and the view goes down into the page.
  * It starts from the menu's view of the desk, with the worksheet on it.
+ * It ends on the figure on the page, right where the first level has its player (see landing.js).
+ * @param getPicture gives a picture of that level for a place in the window
  */
-export function openingScene(classroom, { calm = false } = {}) {
+export function openingScene(classroom, { calm = false, getPicture = null } = {}) {
   const { notebook, worksheet, leftHand, rightHand, teacher, board, clock, outside, camera, gray } = classroom;
   classroom.reset();
   notebook.root.visible = false;
@@ -64,27 +70,27 @@ export function openingScene(classroom, { calm = false } = {}) {
 
   const drawn = new THREE.Group();
   notebook.page.add(drawn);
-  const first = line(curve([[-6.2, GROUND], [-3, GROUND + 0.05], [EDGE, GROUND]]), { width: 0.24 });
-  const second = line(curve([[EDGE, GROUND], [3.4, GROUND + 0.03], [6.8, GROUND]]), { width: 0.24 });
+  const first = line(curve([[-7, GROUND], [-3.8, GROUND + 0.05], [EDGE, GROUND]]), { width: 0.24 });
+  const second = line(curve([[EDGE, GROUND], [2.6, GROUND + 0.03], [6.4, GROUND]]), { width: 0.24 });
   second.visible = false;
   drawn.add(first, second);
   const parts = doodleLines();
   const sketch = new THREE.Group();
   sketch.scale.setScalar(SIZE);
-  sketch.position.set(-3.2, GROUND + 0.1, 0.02);
+  sketch.position.set(FIRST, GROUND + 0.1, 0.02);
   sketch.add(...parts.map(({ mesh }) => mesh));
   drawn.add(sketch);
   const doodle = new Doodle({ scale: SIZE });
   doodle.root.visible = false;
   doodle.root.position.z = 0.05;
   drawn.add(doodle.root);
-  const ground = Doodle.ledge(-6, EDGE - 0.4, GROUND + 0.1);
-  const longer = Doodle.ledge(-6, 6.6, GROUND + 0.1);
-  doodle.place(ground, -3.2);
+  const ground = Doodle.ledge(-6.8, EDGE - 0.4, GROUND + 0.1);
+  const longer = Doodle.ledge(-6.8, 6.2, GROUND + 0.1);
+  doodle.place(ground, FIRST);
 
   // What the pen draws, one line after another: { from, to, points in page units, draw }.
   const total = parts.reduce((sum, { mesh }) => sum + mesh.userData.length + 0.25, 0);
-  const strokes = [{ from: DRAW, to: DRAW + 0.7, points: [[-6.2, GROUND], [EDGE, GROUND]], draw: first.userData.draw }];
+  const strokes = [{ from: DRAW, to: DRAW + 0.7, points: [[-7, GROUND], [EDGE, GROUND]], draw: first.userData.draw }];
   let at = DRAW + 0.95;
   for (const { mesh, points } of parts) {
     const seconds = ((ALIVE - 0.35 - DRAW - 0.95) * (mesh.userData.length + 0.25)) / total;
@@ -92,9 +98,18 @@ export function openingScene(classroom, { calm = false } = {}) {
     strokes.push({ from: at, to: at + seconds * 0.8, points: onPage, draw: mesh.userData.draw });
     at += seconds;
   }
-  strokes.push({ from: GAP, to: GAP + 0.55, points: [[EDGE, GROUND], [6.8, GROUND]], draw: second.userData.draw });
+  strokes.push({ from: GAP, to: GAP + 0.55, points: [[EDGE, GROUND], [6.4, GROUND]], draw: second.userData.draw });
+
+  /** How much of the desk is in view from top to bottom at the end, for something this high over the notebook's lowest page. */
+  const highAt = (z) => {
+    const { eye, fov } = pageShot(camera.aspect);
+    return 2 * Math.tan((fov * Math.PI) / 360) * (eye[1] - (classroom.onDesk.getWorldPosition(new THREE.Vector3()).y + 0.3 + z));
+  };
+  /** The doodle's place in the last picture. It is the size of the level's player, so its metres are SIZE wide here. */
+  const landing = () => ({ high: highAt(0.61) / SIZE, x: LAST / SIZE, y: (GROUND + 0.1) / SIZE });
 
   let time = 0;
+  let skipped = null; // when it was, and whom to tell when the blank page covers everything
   let writes = false; // the pen
   let chalk = false;
   let slides = false; // the notebook, over the desk
@@ -121,8 +136,8 @@ export function openingScene(classroom, { calm = false } = {}) {
 
   const look = (shot, change) => ({ ...shot, ...change });
   const nod = look(SHOTS.board, { at: [2, 22, -230], roll: 0.05 });
-  const close = look(SHOTS.notebook, { eye: [SPOT.x - 1, 14, 8], at: [SPOT.x - 1.4, 0, SPOT.z - 0.2] });
-  const nearer = look(close, { eye: [SPOT.x + 1.2, 14, 8], at: [SPOT.x + 0.8, 0, SPOT.z - 0.2] });
+  const close = look(SHOTS.notebook, { eye: [SPOT.x - 2, 14, 8], at: [SPOT.x - 2.4, 0, SPOT.z - 0.2] });
+  const nearer = look(close, { eye: [SPOT.x - 0.2, 14, 8], at: [SPOT.x - 0.6, 0, SPOT.z - 0.2] });
   let work = null;
   let shape = 0;
   const aimAt = (t) => {
@@ -160,8 +175,13 @@ export function openingScene(classroom, { calm = false } = {}) {
       doodle.ledge = longer;
       doodle.hop(1.8);
     }],
-    [GAP + 1.35, () => doodle.goTo(longer, 5.6)],
-    [GAP + 2.3, () => doodle.hop(2)],
+    [GAP + 1.35, () => {
+      doodle.gesture = null;
+      doodle.goTo(longer, LAST);
+    }],
+    [DIVE - 0.2, () => (doodle.gesture = 'wave')],
+    [DIVE + 0.55, () => (doodle.gesture = null)],
+    ...(getPicture && !calm ? [[DIVE + 0.3, () => notebook.show(getPicture(landing()), camera.aspect)]] : []),
   ];
 
   const ticks = [7.3, 7.95, 8.6].map((when) => ({ at: when, sound: 'tick' }));
@@ -174,6 +194,14 @@ export function openingScene(classroom, { calm = false } = {}) {
   return {
     root: classroom.root,
     camera,
+    get landing() {
+      return landing();
+    },
+    /** The line that the doodle stands on, in metres from its feet. */
+    line: () => line(curve([[-7, 0], [-3.8, 0.05], [EDGE, 0], [2.6, 0.03], [6.4, 0]].map(([x, y]) => [(x - LAST) / SIZE, (y - 0.1) / SIZE])), { width: 0.24 / SIZE }),
+    /** Cover it with a blank page. Resolves when nothing else is in view. */
+    leave: () => new Promise((done) => (skipped = { at: time, done })),
+    veil: () => (skipped ? clamp((time - skipped.at) / BLANK) : 0),
     seconds: END,
     captions: [
       { at: 2.3, until: 5.4, text: '“...carry the two, and then, class, we carry it again...”' },
@@ -194,6 +222,7 @@ export function openingScene(classroom, { calm = false } = {}) {
     hush: () => 1 - between(time, OPEN, OPEN + 0.8),
     update(t, dt) {
       time = t;
+      if (skipped && t - skipped.at >= BLANK) skipped.done();
       classroom.live(t);
       classroom.look(aimAt(t));
 
@@ -267,6 +296,7 @@ export function openingScene(classroom, { calm = false } = {}) {
 
       while (acts.length && t >= acts[0][0]) acts.shift()[1]();
       if (doodle.root.visible) doodle.update(dt);
+      if (t > DIVE + 0.3 && getPicture && !calm) notebook.cover(highAt(COVERED), between(t, END - 0.6, END - 0.1));
     },
     dispose() {
       for (const mesh of words) {

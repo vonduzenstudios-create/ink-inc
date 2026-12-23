@@ -1,11 +1,13 @@
 import { INK_POINTS } from '../scores/rules.js';
 
 const KEY = 'ink-inc.best-scores';
+const PLACE_KEY = 'ink-inc.place';
 const OLD_KEY = 'ink-inc.best'; // from before time counted: shares of ink left, from 0 to 1
 
-/** The best score on each level, kept in the browser. */
+/** The best score on each level and where the player left off, kept in the browser. */
 export class Progress {
   #best;
+  #place = null;
 
   constructor(storage = safeStorage()) {
     this.storage = storage;
@@ -13,6 +15,25 @@ export class Progress {
       this.#best = JSON.parse(storage?.getItem(KEY)) ?? fromShares(JSON.parse(storage?.getItem(OLD_KEY)));
     } catch {
       this.#best = {};
+    }
+    try {
+      this.#place = storage?.getItem(PLACE_KEY) ?? null;
+    } catch {
+      // Then they go on at the first level that isn't finished.
+    }
+  }
+
+  /** The id of the level that the player goes on with, or null. */
+  get place() {
+    return this.#place;
+  }
+
+  set place(id) {
+    this.#place = id;
+    try {
+      this.storage?.setItem(PLACE_KEY, id);
+    } catch {
+      // As with the best scores.
     }
   }
 
