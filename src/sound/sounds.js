@@ -155,6 +155,21 @@ export const SOUNDS = {
   sizzle: { peak: 0.24, versions: 3, gap: 0.09, crowded: true, make: (v) => shape(filter(noise(0.7, 134 + v), 'high', 3000), (t) => pluck(0.012, 0.16)(t) * (0.7 + 0.3 * Math.sin(t * 130 + 9 * Math.sin(t * 31)))) },
   collapse: { peak: 0.4, versions: 2, make: (v) => mix([shape(filter(noise(0.8, 138 + v), 'low', 900), pluck(0.03, 0.2)), 1], [scatter(14, 140 + v, (random) => [ring(0.06, [[500 + 900 * random(), 0.01, 1]]), 0.5 * random() + 0.1, 0.45 * random() ** 2]), 0.7]) },
 
+  // The classroom, in the scenes between the levels (see src/story).
+  tick: { bus: 'desk', peak: 0.3, gap: 0.1, make: () => knock([[2300, 0.012, 1], [3900, 0.007, 0.5]], { click: 0.9, seconds: 0.12, hiss: 7000 })(0) },
+  tock: { bus: 'desk', peak: 0.36, gap: 0.1, make: () => mix([knock([[880, 0.05, 1], [1420, 0.02, 0.5]], { click: 0.8, seconds: 0.25, hiss: 4000 })(0), 1], [shape(glide(0.3, (t) => 900 - 1700 * t, 0.3), pluck(0.004, 0.06)), 0.4, 0.03]) },
+  // What a teacher sounds like from the last row.
+  mumble: {
+    bus: 'desk', peak: 0.26, versions: 4, gap: 0.05,
+    make: (v) => {
+      const seconds = 0.2 + 0.04 * v;
+      const voice = make(seconds, (t) => ((t * (118 + v * 7 + 18 * Math.sin((t / seconds) * Math.PI))) % 1) * 2 - 1);
+      const [shut, wide] = [filter(voice, 'band', 330, 2.5), filter(voice, 'band', 640 + v * 60, 3)];
+      const open = swell(seconds, 0.55);
+      return shape(shut.map((x, i) => x * 0.8 + wide[i] * open(i / 44100) * 1.4), swell(seconds, 0.35));
+    },
+  },
+
   // The ways to die, named after those in src/deaths. A new one without a sound here gets `die`.
   die: { peak: 0.4, make: () => shape(glide(0.5, (t) => 420 - 560 * t, 0.3), pluck(0.01, 0.17)) },
   burst: { peak: 0.5, make: () => mix([shape(filter(noise(0.3, 100), 'band', 1500, 0.5), pluck(0.001, 0.05)), 1], [bubble(500, 130, 0.13), 0.9], [scatter(8, 101, (random) => [bubble(700 + 700 * random(), 350, 0.04), 0.4 * random() + 0.1, 0.08 + 0.3 * random()]), 0.8]) },

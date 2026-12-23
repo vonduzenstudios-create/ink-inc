@@ -1,4 +1,5 @@
 import '@fontsource/caveat/latin-700.css';
+import { page } from '../art/page.js';
 import { emit } from '../core/events.js';
 import './theater.css';
 
@@ -84,6 +85,7 @@ export class Theater {
     this.#view.resize();
     this.#view.show = scene;
     this.#sound()?.reset();
+    page.drain.value = 0; // it is gray while the player plans, and the game brings that back by itself
     const over = new Promise((resolve) => (this.#done = resolve));
     this.render(0);
     return over;

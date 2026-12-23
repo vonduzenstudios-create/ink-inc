@@ -25,6 +25,7 @@ import { Recorder } from '../replay/recorder.js';
 import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf } from '../scores/rules.js';
 import { Sound } from '../sound/index.js';
+import { StartMenu } from '../story/menu.js';
 import { Theater } from '../story/theater.js';
 import { Unlocks } from '../unlocks/index.js';
 import { LessonCard } from '../unlocks/lessonCard.js';
@@ -56,8 +57,11 @@ export class Game {
   /** While a page is being made (see src/maker), what is called for every drawn frame: update(realDt). The game stands still then. */
   maker = null;
 
-  /** @param isOwn whether the level is a page that a player made. Those have no board, pay no points and keep no best run */
-  constructor({ view, loop, levels, chapters = null, isOwn = false }) {
+  /**
+   * @param isOwn whether the level is a page that a player made. Those have no board, pay no points and keep no best run
+   * @param hasMenu whether there is a start menu to go to, as in the real game but not on test pages or pages of players
+   */
+  constructor({ view, loop, levels, chapters = null, isOwn = false, hasMenu = false }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
@@ -83,9 +87,14 @@ export class Game {
     this.contents = new Contents({
       chapters: chapters ?? [{ name: 'Levels', levels }],
       progress: this.progress,
-      onPick: (i) => this.turnTo(i),
+      onPick: (i) => (this.menu?.isOpen ? this.menu.start(i) : this.turnTo(i)),
       getLessons: () => this.unlocks.had,
-      onLesson: (lesson) => this.unlocks.again(lesson, () => this.turnTo(this.index)),
+      onLesson: (lesson) => {
+        const show = () => this.unlocks.again(lesson, () => this.turnTo(this.index));
+        if (this.menu?.isOpen) this.menu.leaveFor(show);
+        else show();
+      },
+      onMenu: hasMenu && (() => this.openMenu()),
     });
     this.bar = new Toolbar({
       levels,
@@ -101,6 +110,7 @@ export class Game {
     this.sound = new Sound(this);
     /** Shows scenes in the place of the game, which holds still meanwhile. */
     this.theater = new Theater({ view, getSound: () => this.sound });
+    this.menu = hasMenu ? new StartMenu(this) : null;
     on('ground', ({ solids }) => solids === this.level?.solids && this.#onGround());
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -109,6 +119,7 @@ export class Game {
       }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyR') this.restart();
+      if (e.code === 'Escape' && !this.watching && !this.drawing.drawing && !document.querySelector('dialog[open]')) this.openMenu();
       if (e.code === 'Enter' && this.report.isOpen) {
         e.preventDefault(); // or it would also press a focused button
         this.next();
@@ -209,6 +220,13 @@ export class Game {
 
   next() {
     if (this.index + 1 < this.levels.length) this.turnTo(this.index + 1);
+  }
+
+  /** Go to the start menu. The level waits there as it is, with its clock, until the player comes back to it. */
+  openMenu() {
+    if (!this.menu || this.menu.isOpen) return;
+    if (this.watching) this.load(this.index);
+    this.menu.open({ hasRun: true });
   }
 
   /**

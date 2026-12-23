@@ -7,15 +7,22 @@ export class Contents {
    * @param onPick called with the index of a level
    * @param getLessons gives what was explained so far (see src/unlocks/lessons.js)
    * @param onLesson called with one of those, to see it again
+   * @param onMenu goes to the start menu, if there is one
    */
-  constructor({ chapters, progress, onPick, getLessons = () => [], onLesson = () => {} }) {
+  constructor({ chapters, progress, onPick, getLessons = () => [], onLesson = () => {}, onMenu = null }) {
     this.getLessons = getLessons;
     this.onLesson = onLesson;
     this.progress = progress;
     this.root = document.createElement('dialog');
     this.root.className = 'contents';
     this.root.setAttribute('aria-label', 'Contents');
-    this.root.innerHTML = '<header><h2>Contents</h2><button type="button" class="close" aria-label="Close">×</button></header>';
+    this.root.innerHTML = '<header><h2>Contents</h2><button type="button" class="menu">Start menu</button><button type="button" class="close" aria-label="Close">×</button></header>';
+    this.menu = this.root.querySelector('.menu');
+    this.menu.hidden = !onMenu;
+    this.menu.addEventListener('click', () => {
+      this.root.close();
+      onMenu();
+    });
     this.rows = [];
     for (const { name, levels } of chapters) {
       const title = document.createElement('h3');

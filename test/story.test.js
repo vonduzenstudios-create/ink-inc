@@ -24,3 +24,12 @@ test('a cut jumps, and calm scenes only cut', () => {
 test('between is 0 before, 1 after and even in the middle', () => {
   assert.deepEqual([0, 1, 1.5, 2, 3].map((t) => between(t, 1, 2)), [0, 0, 0.5, 1, 1]);
 });
+
+test('every sound of the opening exists', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SOUNDS } = await import('../src/sound/sounds.js');
+  const text = ['opening', 'menu', 'theater'].map((name) => readFileSync(new URL(`../src/story/${name}.js`, import.meta.url), 'utf8')).join('');
+  const names = [...text.matchAll(/(?:sound|name): '(\w+)'/g)].map(([, name]) => name);
+  assert.ok(names.length > 8);
+  for (const name of names) assert.ok(name in SOUNDS, name);
+});

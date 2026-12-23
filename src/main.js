@@ -28,10 +28,11 @@ if (asked.has('make') || asked.has('play')) {
   const { openOwnPages } = await import('./maker/index.js');
   game = await openOwnPages({ view, loop, isVisit: asked.has('play') });
 } else {
-  game = new Game({ view, loop, ...(extra ? { levels: [extra] } : { levels, chapters }) });
+  game = new Game({ view, loop, ...(extra ? { levels: [extra] } : { levels, chapters, hasMenu: true }) });
   const wanted = location.hash.slice(1);
   const index = game.levels.findIndex(({ id }, i) => id === wanted || String(i + 1) === wanted);
   game.load(Math.max(index, 0));
+  if (index < 0) game.menu?.open(); // an address with a level goes straight there
 }
 view.renderer.setAnimationLoop((now) => loop.frame(now));
 

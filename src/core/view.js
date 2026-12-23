@@ -190,8 +190,11 @@ export class View {
   }
 
   render() {
-    if (this.show) this.renderer.render(this.show.root, this.show.camera);
-    else if (this.painter) this.painter(this);
+    if (this.show) {
+      this.renderer.render(this.show.root, this.show.camera);
+      return; // a page that is still turning waits, like the rest of the game
+    }
+    if (this.painter) this.painter(this);
     else this.renderer.render(this.scene, this.camera);
     this.overlay?.();
   }
