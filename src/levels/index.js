@@ -8,6 +8,8 @@ import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
+import { divingBoard } from './divingBoard.js';
+import { downhill } from './downhill.js';
 import { duckPond } from './duckPond.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
@@ -15,7 +17,9 @@ import { finalExam } from './finalExam.js';
 import { fireDrill } from './fireDrill.js';
 import { firstStroke } from './firstStroke.js';
 import { garageDoor } from './garageDoor.js';
+import { groceryRun } from './groceryRun.js';
 import { gymClass } from './gymClass.js';
+import { halfwayHouse } from './halfwayHouse.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { jungleGym } from './jungleGym.js';
@@ -25,6 +29,7 @@ import { lunchBreak } from './lunchBreak.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
 import { monkeyBars } from './monkeyBars.js';
+import { movingDay } from './movingDay.js';
 import { paintWater } from './paintWater.js';
 import { pinball } from './pinball.js';
 import { pullThePlug } from './pullThePlug.js';
@@ -36,8 +41,10 @@ import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
 import { stepUp } from './stepUp.js';
+import { strike } from './strike.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
+import { threadTheNeedle } from './threadTheNeedle.js';
 import { timber } from './timber.js';
 import { trickShot } from './trickShot.js';
 import { windowSeat } from './windowSeat.js';
@@ -52,7 +59,7 @@ import { wishingWell } from './wishingWell.js';
  */
 export const chapters = [
   { name: 'Pencil and pen', levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, rollOut, balancingAct, gymClass, duckPond, rainyDay, rollingStone] },
-  { name: 'Marker', levels: [boldStrokes, longDivision, windowSeat] },
+  { name: 'Marker', levels: [boldStrokes, downhill, longDivision, threadTheNeedle, movingDay, halfwayHouse, windowSeat, divingBoard, strike, groceryRun] },
   { name: 'Glue', levels: [craftTime, coffeeBreak, marbleRun] },
   {
     name: 'Fine tip',
