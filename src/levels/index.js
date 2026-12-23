@@ -1,9 +1,11 @@
+import { appleCart } from './appleCart.js';
 import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
 import { bellRope } from './bellRope.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
+import { breakwater } from './breakwater.js';
 import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
@@ -18,14 +20,17 @@ import { fallInLine } from './fallInLine.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
+import { fireDoor } from './fireDoor.js';
 import { fireDrill } from './fireDrill.js';
 import { firstStroke } from './firstStroke.js';
+import { fuseBox } from './fuseBox.js';
 import { garageDoor } from './garageDoor.js';
 import { groceryRun } from './groceryRun.js';
 import { gymClass } from './gymClass.js';
 import { halfwayHouse } from './halfwayHouse.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
+import { hotFeet } from './hotFeet.js';
 import { jungleGym } from './jungleGym.js';
 import { leaningTower } from './leaningTower.js';
 import { longDivision } from './longDivision.js';
@@ -41,11 +46,14 @@ import { pullThePlug } from './pullThePlug.js';
 import { rainyDay } from './rainyDay.js';
 import { recess } from './recess.js';
 import { roadTrip } from './roadTrip.js';
+import { roadWorks } from './roadWorks.js';
 import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
+import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { springboard } from './springboard.js';
+import { sprinkler } from './sprinkler.js';
 import { stepUp } from './stepUp.js';
 import { strike } from './strike.js';
 import { swingSet } from './swingSet.js';
@@ -85,7 +93,10 @@ export const chapters = [
   },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
-  { name: 'Everything at once', levels: [fieldDay, finalExam] },
+  {
+    name: 'Everything at once',
+    levels: [fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam],
+  },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);
