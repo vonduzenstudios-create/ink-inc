@@ -21,10 +21,10 @@ export const fireworks = {
   par: 20,
   brushes: ['fineTip', 'pen', 'marker'],
   time: 75,
-  bounds: { left: -2, right: 52, bottom: -2, top: 20 },
+  bounds: { left: -2, right: 63, bottom: -2, top: 20 },
   fires: [{ x: 6, y: 0, w: 1.6 }],
   solids: [
-    { color: GRASS, points: land([[-1, 0], [STEP, 0], [STEP, HIGH], [51, HIGH]], { sky: 30, bottom: -9 }) },
+    { color: GRASS, points: land([[-1, 0], [STEP, 0], [STEP, HIGH], [62, HIGH]], { sky: 30, bottom: -9 }) },
     { color: STONE, superglue: true, points: box(WALLS[0] - 0.4, ROOF, WALLS[2] - WALLS[0] + 2.8, 0.6) },
   ],
   blocks: [

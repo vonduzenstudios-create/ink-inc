@@ -24,7 +24,7 @@ export const grandFinale = {
   par: 24,
   brushes: ['fineTip', 'pen'],
   time: 150,
-  bounds: { left: -2, right: 96, bottom: FLOOR - 1, top: 19 },
+  bounds: { left: -2, right: 104, bottom: FLOOR - 1, top: 19 },
   bookmarks: [{ x: 37, y: 0 }, { x: 62, y: HIGH }],
   fires: [{ x: 5.5, y: 0, w: 1.5 }, { x: 65.5, y: HIGH, w: 1.5 }],
   solids: [
@@ -32,7 +32,7 @@ export const grandFinale = {
       color: GRASS,
       points: land([
         [-1, 0], [GAP.left - 0.3, 0], [GAP.left - 0.3, 0.4], [GAP.left, 0.4], [GAP.left, FLOOR], [GAP.right, FLOOR], [GAP.right, 0],
-        [44, 0], [PIT.left, -1], [PIT.left, PIT.floor], [PIT.right, PIT.floor], [PIT.right, HIGH], [95, HIGH],
+        [44, 0], [PIT.left, -1], [PIT.left, PIT.floor], [PIT.right, PIT.floor], [PIT.right, HIGH], [103, HIGH],
       ], { sky: 28, bottom: -12 }),
     },
     { color: STONE, superglue: true, points: box(9.2, 0.9, 1.7, 0.4) },
