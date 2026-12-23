@@ -16,8 +16,9 @@ test('every tool keeps its number in every level', () => {
   assert.deepEqual(all.map(keyOf), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
   for (const { ink, brushes } of levels) {
     const tools = toolsOf(ink, brushes);
-    for (const id of ['bucket', 'pencil', 'eraser']) assert.ok(tools.includes(id));
-    assert.ok(tools.some(isPen), 'something to draw with');
+    assert.ok(tools.length, 'something to do it with');
+    // Without a pen there is nothing to sketch, fill or rub out either.
+    for (const id of ['bucket', 'pencil', 'eraser']) assert.equal(tools.includes(id), tools.some(isPen));
   }
 });
 

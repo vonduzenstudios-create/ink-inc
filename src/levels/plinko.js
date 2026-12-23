@@ -20,7 +20,7 @@ export const plinko = {
   hint: ['One drop of ink won’t get you over that pit. But look at all those balls up there.', 'Hold E until the balls have rattled down into the pit. Then let go and walk over them.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: PIT.right + 6, y: 0 },
-  ink: { black: 1 },
+  ink: { black: 2 },
   par: 1,
   brushes: ['pen'],
   tilt: true,

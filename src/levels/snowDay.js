@@ -16,7 +16,7 @@ export const snowDay = {
   hint: ['You have nothing to draw with today, only correction fluid. What is holding all that snow back?', 'Erase the purple wall at the end of the roof, near its foot. Then let the snow do the work.'],
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: PIT.right + 7, y: 0 },
-  ink: { whiteout: 12 },
+  ink: { whiteout: 20 },
   par: 10,
   brushes: [],
   time: 60,
