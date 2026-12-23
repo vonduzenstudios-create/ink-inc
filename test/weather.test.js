@@ -317,3 +317,11 @@ test('ponds at different heights keep their own water', () => {
   assert.ok(Math.abs(pool.depthAt(5, -2) - 3) < 0.05, `low one ${pool.depthAt(5, -2)}`);
   assert.ok(Math.abs(pool.depthAt(25, 3) - 2) < 0.05, `high one ${pool.depthAt(25, 3)}`);
 });
+
+test('water that fell to the bottom of a deep shaft fills the shaft, not the end of the gallery', () => {
+  // A lake to the right of a shaft of 10 m, with a gallery at its foot that has only one way in.
+  const rock = [[-8, -14], [-8, 9], [-1, 9], [-1, 0], [8, 0], [8, -8], [2, -8], [2, -10], [10, -10], [10, 0], [30, 0], [30, 9], [38, 9], [38, -14]];
+  const pool = new Pool([{ x: 10, y: 3, w: 20 }], [{ points: rock.reverse().map(([x, y]) => ({ x, y })) }], 20, { left: -2, right: 32, bottom: -12 });
+  for (let i = 0; i < 1800; i++) pool.update(1 / 60);
+  assert.ok(pool.depthAt(9, -9) > 9, `the shaft holds ${pool.depthAt(9, -9)} m`);
+});
