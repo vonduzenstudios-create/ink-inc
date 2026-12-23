@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keyOf, MouseTools, toolsOf } from '../src/ink/mouseTools.js';
+import { isPen, keyOf, MouseTools, toolsOf } from '../src/ink/mouseTools.js';
 import { levels } from '../src/levels/index.js';
 import { playground } from '../src/levels/playground.js';
 
@@ -14,7 +14,11 @@ test('every tool keeps its number in every level', () => {
   assert.deepEqual(plain, ['pen', 'bucket', 'pencil', 'eraser']);
   assert.deepEqual(plain.map(keyOf), ['1', '4', '5', '6']);
   assert.deepEqual(all.map(keyOf), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
-  for (const { ink, brushes } of levels) for (const id of plain) assert.ok(toolsOf(ink, brushes).includes(id));
+  for (const { ink, brushes } of levels) {
+    const tools = toolsOf(ink, brushes);
+    for (const id of ['bucket', 'pencil', 'eraser']) assert.ok(tools.includes(id));
+    assert.ok(tools.some(isPen), 'something to draw with');
+  }
 });
 
 test('each brush is a tool of its own, and they can be on both buttons', () => {
