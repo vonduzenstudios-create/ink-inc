@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import * as THREE from 'three';
-import { sizeOf } from '../src/core/clip.js';
+import { sizeOf, unite } from '../src/core/clip.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { signedArea } from '../src/ink/geometry.js';
@@ -100,9 +100,17 @@ test('a closed cave is hollow, and its edge is drawn without the seam that leads
 
 test('ground in mid-air is glued to the page, and ground that stands is not', () => {
   const page = blank();
-  page.ground = add(add(page.ground, 'stone', box(5, 4, 8, 5)), 'steel', box(12, 0, 13, 3));
+  page.ground = add(page.ground, 'stone', unite(box(5, 4, 8, 5), box(12, 0, 13, 3)));
   const { solids } = levelOf(page);
   assert.deepEqual(solids.map(({ superglue = false }) => superglue), [false, true, false]);
+});
+
+test('an old page with steel ground and magnet ink has stone there and no magnets', () => {
+  const { ground, ...page } = blank();
+  const rings = add(ground, 'stone', box(5, 4, 8, 5));
+  const read = readPage({ ...page, ground: { grass: rings.grass, stone: rings.stone, steel: [[1200, 0, 1300, 0, 1300, 300, 1200, 300]] }, ink: { black: 80, magnet: 30 } });
+  near(sizeOf(toArea(read.ground.stone)), 6);
+  assert.deepEqual(read.ink, { black: 80 });
 });
 
 test('a player can not get out at the sides, and falls where the floor is open', () => {

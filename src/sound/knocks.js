@@ -77,11 +77,7 @@ export class LiveKnocks {
       if (!before) continue;
       now.last = before.last * Math.exp(-dt / SETTLES);
       const [dx, dy] = [vx - before.vx - gravity.x * dt, vy - before.vy - gravity.y * dt];
-      // A magnet speeds things up by a lot without a knock, and doesn't move what it already holds.
-      const pull = body.userForce();
-      const pace = dt / body.mass();
-      const lost = Math.min(Math.hypot(dx, dy), Math.hypot(dx - pull.x * pace, dy - pull.y * pace));
-      const speed = lost + Math.abs(now.spin - before.spin) * size * 0.4;
+      const speed = Math.hypot(dx, dy) + Math.abs(now.spin - before.spin) * size * 0.4;
       const afloat = isAfloat(body);
       const { x, y } = body.translation();
       if (speed > Math.max(LEAST + fall, now.last) && !(afloat && speed < 3)) {

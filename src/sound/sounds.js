@@ -46,7 +46,6 @@ const bubble = (from, to, seconds) => shape(glide(seconds, (t) => from + (to - f
 export const SOUNDS = {
   // Pens and other tools, while they work.
   pen: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(3600, 0.9, 0.55, 1), 1], [scratch(1300, 1.2, 0.6, 2), 0.5]) },
-  magnet: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(3300, 0.9, 0.55, 3), 1], [scratch(230, 26, 0.3, 4), 0.7]) },
   fineTip: { loop: true, bus: 'desk', peak: 0.22, make: () => scratch(6200, 1.4, 0.45, 5) },
   marker: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(1700, 0.8, 0.25, 7), 1], [scratch(2500, 14, 0.8, 8), 0.5]) },
   pencil: { loop: true, bus: 'desk', peak: 0.3, make: () => blend([scratch(2300, 0.7, 0.85, 9), 1], [scratch(850, 1.5, 0.9, 10), 0.6]) },
@@ -195,7 +194,6 @@ export const SOUNDS = {
 export const TOOL_SOUNDS = {
   pen: { name: 'pen' },
   marker: { name: 'marker' },
-  magnet: { name: 'magnet' },
   fineTip: { name: 'fineTip' },
   pencil: { name: 'pencil' },
   eraser: { name: 'eraser' },

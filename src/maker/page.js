@@ -1,4 +1,4 @@
-import { STEEL, STONE, GRASS } from '../art/palette.js';
+import { STONE, GRASS } from '../art/palette.js';
 import { Terrain } from '../core/terrain.js';
 import { BRUSHES, INKS } from '../ink/inks.js';
 import { checkLevel } from '../replay/format.js';
@@ -30,7 +30,7 @@ export const LARGEST = { width: 120, height: 32 };
 const WALL = 1; // metres of wall that show at each side
 const DEEP = 8; // metres that ground goes on past the edge of the page
 const SKY = 36; // and that walls go on over it, because a drawn seesaw throws far
-const COLORS = { grass: GRASS, stone: STONE, steel: STEEL };
+const COLORS = { grass: GRASS, stone: STONE };
 
 /** What a level can hand out besides black ink: [usual, least, most, step]. */
 export const SUPPLIES = {
@@ -39,7 +39,6 @@ export const SUPPLIES = {
   glue: [12, 2, 100, 2],
   watercolor: [12, 2, 60, 2],
   whiteout: [10, 2, 100, 2],
-  magnet: [30, 5, 200, 5],
 };
 
 const box = (left, bottom, right, top) => areaFrom(boxPoints({ left, right, bottom, top }));
@@ -94,7 +93,7 @@ export function levelOf(page) {
     id: 'own-page', name: name || 'My page', hint: hint || 'Get to the door.',
     ink: { ...ink }, brushes: [...brushes],
     bounds: { left: size.left - WALL, right: size.right + WALL, bottom: size.bottom, top: size.top },
-    solids: KINDS.flatMap((kind) => solidsOf(byKind[kind], kind === 'steel' ? { color: COLORS[kind], steel: true } : { color: COLORS[kind] })),
+    solids: KINDS.flatMap((kind) => solidsOf(byKind[kind], { color: COLORS[kind] })),
   };
   const { left, right, bottom, top } = level.bounds;
   if (tilt) level.tilt = true;
@@ -157,7 +156,8 @@ export function readPage(raw) {
   let ground = emptyLand();
   let corners = 0;
   for (const kind of KINDS) {
-    const rings = Array.isArray(raw.ground[kind]) ? raw.ground[kind] : [];
+    // Ground could be steel once. That is stone now, so old pages keep their shape.
+    const rings = [kind, ...(kind === 'stone' ? ['steel'] : [])].flatMap((k) => (Array.isArray(raw.ground[k]) ? raw.ground[k] : []));
     for (const ring of rings) {
       if (!Array.isArray(ring) || ring.length % 2 || ring.length < 6) throw new Error('This page has broken ground.');
       corners += ring.length / 2;

@@ -13,7 +13,7 @@ const all = toolsOf(playground.ink, playground.brushes);
 test('every tool keeps its number in every level', () => {
   assert.deepEqual(plain, ['pen', 'bucket', 'pencil', 'eraser']);
   assert.deepEqual(plain.map(keyOf), ['1', '4', '5', '6']);
-  assert.deepEqual(all.map(keyOf), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'M']);
+  assert.deepEqual(all.map(keyOf), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
   for (const { ink, brushes } of levels) for (const id of plain) assert.ok(toolsOf(ink, brushes).includes(id));
 });
 
