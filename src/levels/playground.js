@@ -1,4 +1,4 @@
-import { APPLE, CLOUD, DOOR, GRASS, STEEL, STONE, WOOD } from '../art/palette.js';
+import { APPLE, CLOUD, DOOR, GRASS, STONE, WOOD } from '../art/palette.js';
 
 const box = (x, y, w, h) => [
   { x, y },
@@ -46,33 +46,26 @@ const tower = (x, floors) =>
  * between two walls with a beach ball in it, a tower of bricks and a wrecking ball, a swing, dominoes, a seesaw with
  * a rock over it, a basket and apples, planks, cans to bowl over, and balls. The start is to the right of
  * those, with a wall-jump shaft, open floor,
- * 30° slope, wide gap with a pillar, a seesaw, a long hill with a boulder on it, a windy pond, and a shore with
- * steel things for magnets: a ruler over a pit, a box on a shelf, and a wall that is too high to jump.
+ * 30° slope, wide gap with a pillar, a seesaw, a long hill with a boulder on it, and a windy pond with a shore.
  */
 export const playground = {
   id: 'playground',
   name: 'Playground',
   hint: 'A place to try things out.',
   spawn: { x: 2, y: 1 },
-  ink: { black: Infinity, helium: Infinity, glue: Infinity, whiteout: Infinity, watercolor: Infinity, magnet: Infinity },
+  ink: { black: Infinity, helium: Infinity, glue: Infinity, whiteout: Infinity, watercolor: Infinity },
   brushes: ['fineTip', 'pen', 'marker'],
   tilt: { optional: true }, // off until the switch in the corner turns it on
-  bounds: { left: -131, right: 146, bottom: -8, top: 16 },
+  bounds: { left: -131, right: 110, bottom: -8, top: 16 },
   solids: [
     {
       color: GRASS,
       points: [
         { x: -135, y: -12 },
-        { x: 150, y: -12 },
-        { x: 150, y: 20 },
-        { x: 145, y: 20 },
-        { x: 145, y: 3.6 },
-        { x: 137, y: 3.6 },
-        { x: 137, y: -2 },
-        { x: 122, y: -2 },
-        { x: 122, y: -9 },
-        { x: 110, y: -9 },
-        { x: 110, y: -2 },
+        { x: 114, y: -12 },
+        { x: 114, y: 20 },
+        { x: 109, y: 20 },
+        { x: 109, y: -2 },
         { x: 97, y: -2 },
         { x: 93, y: -6 },
         { x: 64, y: -6.5 },
@@ -98,10 +91,6 @@ export const playground = {
     { color: STONE, superglue: true, points: box(-2.4, 2.4, 0.8, 6) },
     { color: STONE, points: box(18.4, -5, 1.2, 7.5) },
     { color: STONE, points: box(34.9, 0.9, 0.7, 1.7) },
-    // A metal ruler over a pit, and one that stands against the wall at the end.
-    { color: STEEL, steel: true, superglue: true, points: box(107.5, 1.4, 17, 1.1) },
-    { color: STEEL, steel: true, points: box(136.2, -2, 0.8, 5.6) },
-    { color: STONE, superglue: true, points: box(127.4, 1.8, 3.4, 0.6) },
     // Two walls with a draught between them, open at the bottom.
     { color: STONE, superglue: true, points: box(-76, 2.4, 0.7, 6.4) },
     { color: STONE, superglue: true, points: box(-71.8, 2.4, 0.7, 6.4) },
@@ -150,8 +139,6 @@ export const playground = {
     { x: 4.4, y: 1.5, size: 1, color: WOOD },
     { x: SEESAW + 2.2, y: 0.8, size: 0.8, color: WOOD },
     { x: 28.7, y: 4.1, size: 1.2, color: WOOD },
-    { x: 102, y: -1.5, size: 1, color: STEEL, steel: true },
-    { x: 129.3, y: 2.9, size: 1, color: STEEL, steel: true },
   ],
   // Whatever is drawn into the fire burns, and can carry it over to the crates and the sheet of paper.
   fires: [{ x: -91.5, y: 0, w: 1.3 }],
@@ -182,7 +169,5 @@ export const playground = {
     { x: 68, y: 10, scale: 1.3 },
     { x: 84, y: 11.5, scale: 1.1 },
     { x: 101, y: 9, scale: 1.4 },
-    { x: 117, y: 11, scale: 1.1 },
-    { x: 133, y: 9.5, scale: 1.3 },
   ].map((c) => ({ ...c, color: CLOUD })),
 };

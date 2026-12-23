@@ -4,7 +4,6 @@ import { inset, lineGeometry, lineMaterial, outlinedShape, subdivide } from '../
 import { INK } from '../art/palette.js';
 import { hatch } from '../ink/geometry.js';
 import { areaFrom, grow, holdsPoint, piecesOf, ringsOf, seamed } from './clip.js';
-import { rulerMarks } from './steelArt.js';
 
 const LINE = 0.16;
 const INNER = 0.055;
@@ -18,7 +17,7 @@ export class GroundArt {
   #tufts;
 
   /** @param rings its outline, and then any holes, which run the other way round */
-  constructor(rings, color, thorns, steel = false) {
+  constructor(rings, color, thorns) {
     const [points, ...holes] = rings;
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
@@ -30,7 +29,7 @@ export class GroundArt {
       for (const geometry of solid) geometry.dispose();
       for (const hole of holes) this.#shape.children[0].material.userData.soakFrom(hole, { asDrawn: true });
     }
-    this.#tufts = steel ? rulerMarks(points) : grassTufts(rings, color, thorns);
+    this.#tufts = grassTufts(rings, color, thorns);
     this.group.add(this.#shape, this.#tufts);
   }
 

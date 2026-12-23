@@ -1,7 +1,7 @@
 import './hud.css';
 import { emit } from '../core/events.js';
-import { BRUSHES, BUCKET, ERASER, INKS, PENCIL, penInk, SKETCHED_FOR } from './inks.js';
-import { drawsLines, isPen, isPlanner, keyOf } from './mouseTools.js';
+import { BRUSHES, BUCKET, ERASER, INKS, PENCIL, SKETCHED_FOR } from './inks.js';
+import { isPen, isPlanner, keyOf } from './mouseTools.js';
 
 // Outlines of what each reserve looks like. The inside empties from top to bottom.
 const ICONS = {
@@ -12,7 +12,6 @@ const ICONS = {
   balloon: { outline: 'M21 50C12 43 5 35 5 26a19 19 0 0 1 38 0c0 9-7 17-16 24', cap: 'M24 50l-5 7h10z' },
   brush: { outline: 'M24 57C12 53 9 44 13 35 16 28 21 25 24 16 27 25 32 28 35 35 39 44 36 53 24 57', cap: 'M19 14V3h10v11z' },
   glue: { outline: 'M19 17l-3 6h-5q-3 0-3 3v26q0 4 4 4h24q4 0 4-4V26q0-3-3-3h-5l-3-6', cap: 'M21 17l1.5-13h3L27 17z', capColor: '#f08a3c' },
-  magnet: { outline: 'M6 56V29a18 18 0 0 1 36 0v27H30V29a6 6 0 0 0-12 0v27', cap: 'M6 46h12v10H6zM30 46h12v10H30z', capColor: '#dfe4ec' },
   whiteout: { outline: 'M13 26v-4h22v4q6 2 6 9v16q0 4-4 4H11q-4 0-4-4V35q0-7 6-9', level: '#dfe4ec', cap: 'M16 22l2-17h12l2 17z' },
   fold: { outline: 'M4 18l13-8v34l-13 8zM17 10l14 8v34l-14-8zM31 18l13-8v34l-13 8', level: '#ff9db0' },
   pencil: { outline: 'M14 14v28l10 14 10-14V14', level: '#f0b93a' },
@@ -94,7 +93,7 @@ export class InkHud {
     this.inkAllCost = this.inkAll.querySelector('span');
 
     // With only one pen there is nothing to choose.
-    const leads = tools.filter(drawsLines);
+    const leads = tools.filter(isPen);
     this.leads = leads.length < 2 ? [] : leads.map((id) => {
       const label = `Sketch for the ${SKETCHED_FOR[id].label} (${LEAD_KEY} for the next one). Each sketch keeps its own pen. Click a sketch with the pencil to change it.`;
       const el = this.#button(label, drawLead(id), 'ink-lead');
@@ -230,7 +229,7 @@ export function toolPicture(id) {
 
 /** A bit of a sketch for a pen, a little less wide than next to the pen itself. */
 function drawLead(id) {
-  const width = penInk(id).width * 30 + 1.5;
+  const width = BRUSHES[id].width * 30 + 1.5;
   const path = 'M7 10C14 5 24 13 31 7';
   return `
     <svg viewBox="0 0 38 17" aria-hidden="true">

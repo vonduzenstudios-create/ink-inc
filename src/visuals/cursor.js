@@ -15,7 +15,6 @@ const TOOLS = {
   glue: { body: '#e3edf1', cone: '#f08a3c' },
   whiteout: { body: '#ffffff', cone: '#dfe4ec' },
   fold: { draw: hand },
-  magnet: { body: '#e0322b', cone: '#2f74e0' },
   pencil: { body: '#f0b93a', cone: '#f3dcb8' },
   eraser: { draw: eraser },
   bucket: { draw: bucket },

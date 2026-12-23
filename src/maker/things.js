@@ -65,7 +65,7 @@ export const THINGS = {
   },
 
   crate: crate('Crate', 'A wooden crate to push and climb on. It burns, and it floats', { color: WOOD }),
-  steelBox: crate('Steel box', 'Heavy, and magnets stick to it', { color: STEEL, steel: true }),
+  steelBox: crate('Steel box', 'Heavier than a crate. It sinks, and it doesn’t burn', { color: STEEL, steel: true }),
   plank: {
     name: 'Plank', tip: 'A loose wooden plank', group: 'Things', sits: 'loose', size: { w: [3, 1, 8] }, ...wide,
     box: ({ w }) => centred(w, 0.3),
