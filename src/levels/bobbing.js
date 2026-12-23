@@ -3,7 +3,7 @@ import { land } from './land.js';
 
 const HOLE = { left: 9, right: 12, y: -5.2, rim: -0.9 };
 const BASKET = { x: 16.6, y: -3.6 };
-const DRAIN = { left: 18, right: 19.2, y: -5.6 };
+const DRAIN = { left: 18, right: 19.2, roof: -5.8, y: -8, end: 27 }; // holds what runs over, or the apple floats out of its basket
 
 /** An apple floats at the bottom of a deep hole. Apples float, and the wind takes it along once it is up. */
 export const bobbing = {
@@ -16,11 +16,11 @@ export const bobbing = {
   par: 24,
   brushes: ['pen'],
   time: 75,
-  bounds: { left: -2, right: 29, bottom: -7, top: 10 },
+  bounds: { left: -2, right: 29, bottom: -9, top: 10 },
   solids: [
     {
       color: GRASS,
-      points: land([[-1, 0], [HOLE.left, 0], [HOLE.left, HOLE.y], [HOLE.right, HOLE.y], [HOLE.right, HOLE.rim - 1], [HOLE.right + 2.6, HOLE.rim], [15.4, -1.7], [15.4, BASKET.y], [DRAIN.left, BASKET.y], [DRAIN.left, DRAIN.y], [DRAIN.right, DRAIN.y], [DRAIN.right, 0], [28, 0]], { sky: 17, bottom: -14 }),
+      points: land([[-1, 0], [HOLE.left, 0], [HOLE.left, HOLE.y], [HOLE.right, HOLE.y], [HOLE.right, HOLE.rim - 1], [HOLE.right + 2.6, HOLE.rim], [15.4, -1.7], [15.4, BASKET.y], [DRAIN.left, BASKET.y], [DRAIN.left, DRAIN.y], [DRAIN.end, DRAIN.y], [DRAIN.end, DRAIN.roof], [DRAIN.right, DRAIN.roof], [DRAIN.right, 0], [28, 0]], { sky: 17, bottom: -16 }),
     },
   ],
   winds: [{ x: 6, y: HOLE.rim - 0.8, w: 14, h: 5, vx: 45 }],
