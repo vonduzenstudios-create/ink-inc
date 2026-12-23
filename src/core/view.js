@@ -12,6 +12,7 @@ const MIN_VIEW_WIDTH = 16; // narrow windows zoom out to keep at least this much
 
 const NEAREST = 0.5; // share of the usual height that shows when zoomed all the way in
 const FARTHEST = 1.6; // and all the way out
+const ROAMING = 4.5; // the same while a page is being made
 const PAST_EDGE = 4; // metres past the level's bounds that zooming out may show
 const SCROLL = Math.LN2 / 500; // five notches of a mouse wheel, 100 each, zoom in twice as close
 const PINCH = 6; // a pinch on a trackpad scrolls much less than a wheel
@@ -33,6 +34,8 @@ export class View {
   overlay = null;
   /** Draws the scene in another way than all at once, such as folded (see fold/foldArt.js). */
   painter = null;
+  /** True while a page is being made: then the view goes wherever it is put, and much farther out. */
+  roams = false;
   #zoom = 1; // share of the usual height that shows now
   #zoomGoal = 1;
   #pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -143,6 +146,22 @@ export class View {
     this.camera.position.y = goal.y;
   }
 
+  /** Where the view is now: { x, y, zoom }, with a zoom of 1 for the usual one and more for farther out. */
+  get place() {
+    return { x: this.camera.position.x, y: this.camera.position.y, zoom: this.#zoom };
+  }
+
+  /** Put the view somewhere. It goes on from there to the zoom `toward`. */
+  look({ x, y, zoom = this.#zoom }, toward = zoom) {
+    this.camera.position.x = x;
+    this.camera.position.y = y;
+    this.#zoom = zoom;
+    this.#zoomGoal = toward;
+    this.#aside = { x: 0, y: 0 };
+    this.#target = null;
+    this.#frame();
+  }
+
   /** Window pixels to world metres. */
   screenToWorld(clientX, clientY) {
     const { left, top, width, height } = this.#box;
@@ -186,7 +205,7 @@ export class View {
     const after = before * Math.exp(Math.min(150, Math.max(-150, pixels)) * SCROLL);
     // Stop at the usual zoom on the way past, so it is easy to get back to.
     const passed = (before - 1) * (after - 1) < 0;
-    this.#zoomGoal = passed ? 1 : Math.min(FARTHEST, Math.max(NEAREST, after));
+    this.#zoomGoal = passed ? 1 : Math.min(this.roams ? ROAMING : FARTHEST, Math.max(NEAREST, after));
   }
 
   /** Bring the zoom closer to where scrolling has put it, around the mouse. */
@@ -209,6 +228,7 @@ export class View {
 
   /** How far out a level can be zoomed. Its artwork ends a little past its bounds. */
   #farthest(b) {
+    if (this.roams) return ROAMING;
     const high = b.top - b.bottom + 2 * PAST_EDGE;
     const wide = ((b.right - b.left + 2 * PAST_EDGE) * this.#box.height) / this.#box.width;
     return Math.max(1, Math.min(FARTHEST, high / this.usualHeight, wide / this.usualHeight));
