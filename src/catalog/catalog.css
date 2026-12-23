@@ -187,6 +187,7 @@
 
 .catalog .for-ink { --sheet: #fdf3d3; --band: #ffd23f; }
 .catalog .for-hat { --sheet: #dff1fb; --band: #ff8a5c; }
+.catalog .for-face { --sheet: #fdf3d3; --band: #ff9fc4; }
 .catalog .for-back { --sheet: #e6f5d9; --band: #7fc8f5; }
 .catalog .for-trail { --sheet: #fde4ec; --band: #ffd23f; }
 .catalog .for-splat { --sheet: #e9e2fa; --band: #8fd66f; }
@@ -385,6 +386,21 @@
 .catalog .boast {
   font: 700 31px/1 Caveat, cursive;
   transform: rotate(-2deg);
+}
+
+.catalog .inside {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 0 14px;
+}
+
+.catalog .inside .goto {
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.catalog .inside .goto:hover {
+  text-decoration: underline;
 }
 
 .catalog .goto {

@@ -1,56 +1,51 @@
-import { CLOUD, STONE } from '../art/palette.js';
-import { box, glued, thornsOn, yard } from './shapes.js';
+import { GRASS, STONE, WOOD } from '../art/palette.js';
+import { box, clouds, thornsBetween } from './parts.js';
 
-const GAP = { left: 11, right: 18, floor: -4.5 };
-const TUNNEL = { left: 23, right: 31, y: 2.2 };
-const POND = { left: 37, right: 51, floor: -2.6 };
-const CAVE = { left: 40, right: 48, floor: -8 };
-const HILL = { left: 57, top: 3, from: 65, right: 69 };
-const DROP = { right: 77, floor: -4.5 };
-const LOW = 1; // the far side is lower than the hill
-const DIP = { left: 79, right: 83.6, floor: -0.4 };
-const SKY = 22;
+const NEAR = 9;
+const FAR = 14;
+const FLOOR = -5;
+const WALL = 26;
+const TOP = 6;
+const CRATE = 2.1;
+const SLOT = { w: 1.4, deep: 0.3 }; // the ground is lower along the gap, so that a line lies flush there
 
-/**
- * One apple and one basket, with a whole page between them: a gap, a burning tunnel, a pond over a
- * dry cave, and a hill with thorns behind it. Every one of them has to let both the player and the apple pass.
- */
+/** Coffee keeps every drawing away from the wall, so the step has to be the crate. It only gets there over a bridge that bears its weight and the player's. */
 export const movingDay = {
   id: 'moving-day',
   name: 'Moving Day',
-  hint: ['One apple, one basket, and a whole page between them. Bring the apple along.', 'Bridge the gap, water the fire, and look below the pond: under the purple floor is a dry cave. A line glued from the hill to the far side is a slide for the apple.'],
+  hint: ['Nothing drawn lasts in front of that wall. The crate doesn’t mind coffee.', 'The crate is heavy, so bridge the gap with the marker. Push the crate over it, up to the wall, and climb on top.'],
   spawn: { x: 1.5, y: 0.85 },
-  exit: { x: 88, y: LOW },
-  ink: { black: 240, glue: 36, helium: 36, watercolor: 24, whiteout: 9 },
-  par: 90,
-  brushes: ['fineTip', 'pen', 'marker'],
-  time: 300,
-  bounds: { left: -2, right: 93, bottom: CAVE.floor - 1, top: 14 },
-  water: [{ x: POND.left, y: -0.5, w: POND.right - POND.left }],
-  fires: [25.4, 27.2, 29].map((x) => ({ x, y: 0, w: 1.8 })),
+  exit: { x: WALL + 4, y: TOP },
+  ink: { black: 90 },
+  par: 30,
+  brushes: ['pen', 'marker'],
+  time: 75,
+  bounds: { left: -2, right: WALL + 9, bottom: FLOOR - 1, top: 13 },
   solids: [
-    yard(
-      [
-        [-1, 0], [GAP.left, 0], [GAP.left, GAP.floor], [GAP.right, GAP.floor], [GAP.right, 0],
-        [POND.left, 0], [CAVE.left, POND.floor], [CAVE.left, CAVE.floor], [CAVE.right, CAVE.floor], [CAVE.right, POND.floor], [POND.right, 0],
-        [HILL.left, 0], [HILL.from, HILL.top], [HILL.right, HILL.top], [HILL.right, DROP.floor], [DROP.right, DROP.floor], [DROP.right, LOW],
-        [DIP.left, LOW], [DIP.left, DIP.floor], [DIP.right, DIP.floor], [DIP.right, LOW], [92, LOW],
+    {
+      color: GRASS,
+      points: [
+        { x: -8, y: -12 },
+        { x: WALL, y: -12 },
+        { x: WALL, y: 0 },
+        { x: FAR + SLOT.w, y: 0 },
+        { x: FAR + SLOT.w, y: -SLOT.deep },
+        { x: FAR, y: -SLOT.deep },
+        { x: FAR, y: FLOOR },
+        { x: NEAR, y: FLOOR },
+        { x: NEAR, y: -SLOT.deep },
+        { x: NEAR - SLOT.w, y: -SLOT.deep },
+        { x: NEAR - SLOT.w, y: 0 },
+        { x: -1, y: 0 },
+        { x: -1, y: 20 },
+        { x: -8, y: 20 },
       ],
-      SKY,
-    ),
-    { color: STONE, superglue: true, points: box(TUNNEL.left, TUNNEL.y, TUNNEL.right, SKY) },
-    glued(CAVE.left - 0.4, POND.floor - 0.8, CAVE.right + 0.4, POND.floor),
+    },
+    { color: STONE, points: box(WALL, -12, WALL + 8, TOP) },
+    { color: STONE, points: box(WALL + 8, -12, WALL + 16, 20) },
   ],
-  thorns: [thornsOn(GAP.left, GAP.right, GAP.floor), thornsOn(HILL.right, DROP.right, DROP.floor)],
-  apples: [{ x: 5, y: 0.6, r: 0.6 }],
-  basket: { x: (DIP.left + DIP.right) / 2, y: DIP.floor, w: 3.8, h: LOW - DIP.floor },
-  bookmarks: [{ x: 20.5, y: 0 }, { x: 34, y: 0 }, { x: 54, y: 0 }, { x: 67, y: HILL.top }],
-  clouds: [
-    { x: 4, y: 8, scale: 1.2 },
-    { x: 15, y: 9.5, scale: 1.3 },
-    { x: 44, y: 8.4, scale: 1.4 },
-    { x: 57, y: 10, scale: 1.1 },
-    { x: 70, y: 11, scale: 1.2 },
-    { x: 87, y: 8.6, scale: 1.3 },
-  ].map((c) => ({ ...c, color: CLOUD })),
+  crates: [{ x: 4.6, y: CRATE / 2, size: CRATE, density: 14, color: WOOD }],
+  stains: [{ x: WALL - 6.5, y: -0.4, w: 9, h: 11 }],
+  thorns: [thornsBetween(NEAR, FAR, FLOOR)],
+  clouds: clouds([4, 7.6, 1.2], [13, 9, 1.3]),
 };
