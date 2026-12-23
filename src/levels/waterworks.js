@@ -6,7 +6,7 @@ const WELL = { left: 13, right: 15.4, floor: -6, rim: -0.6 };
 const DIP = { left: 19, right: 23.4, floor: -2.8 };
 const DRAIN = { left: 21, right: 21.6 }; // in the floor of the basket, narrower than an apple
 const SUMP = { left: 17, right: 27, floor: -14, top: -7 };
-const VAT = { left: 10.4, right: 21.4, floor: 5.6, top: 10 };
+const VAT = { left: 4, right: 14.6, floor: 5.6, top: 10 };
 const PIT = { left: 29, right: 36, floor: -5.5, rim: -0.6 };
 const DAM = { left: 37.4, right: 38.2, top: 5 };
 const LAKE = { right: 52, floor: 0.3, water: 4.4 };
@@ -33,7 +33,6 @@ export const waterworks = {
     { x: VAT.left + 0.5, y: VAT.top - 0.4, w: VAT.right - VAT.left - 1 },
     { x: DAM.right, y: LAKE.water, w: LAKE.right - DAM.right },
   ],
-  winds: [{ x: 9, y: -1.4, w: 11, h: 3, vx: 55 }],
   solids: [
     yard(
       [
@@ -57,7 +56,7 @@ export const waterworks = {
   ],
   basket: { x: (DIP.left + DIP.right) / 2, y: DIP.floor, w: 3.8, h: 1.5 },
   clouds: [
-    { x: 4, y: 11, scale: 1.2 },
+    { x: 21, y: 6, scale: 1.2 },
     { x: 26, y: 9.6, scale: 1.4 },
     { x: 43, y: 8.6, scale: 1.2 },
     { x: 58, y: 11.4, scale: 1.2 },

@@ -1,8 +1,8 @@
 import { CLOUD } from '../art/palette.js';
 import { glued, yard } from './shapes.js';
 
-const HILL = 3;
-const HOLE = { left: 6, right: 8.2, floor: 0.4 };
+const HILL = 2;
+const HOLE = { left: 6, right: 8.2, floor: 0 };
 const SHORE = 13;
 const SEA = { water: -0.6, floor: -5 };
 const GATE = { left: 30, right: 31.2, top: 6 };
