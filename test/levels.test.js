@@ -10,7 +10,7 @@ import { Progress } from '../src/game/progress.js';
 import { signedArea } from '../src/ink/geometry.js';
 import { BRUSHES } from '../src/ink/inks.js';
 import { Pen } from '../src/ink/pen.js';
-import { levels } from '../src/levels/index.js';
+import { chapters, levels } from '../src/levels/index.js';
 
 before(loadPhysics);
 
@@ -44,6 +44,24 @@ test('every level gives time', () => {
 
 test('every level has its own id', () => {
   assert.equal(new Set(levels.map(({ id }) => id)).size, levels.length);
+});
+
+test('each chapter after the first brings one new thing, in its first level, and nothing comes earlier', () => {
+  const thingsIn = ({ ink, brushes, tilt, fires, paper }) => [
+    ...Object.keys(ink).filter((id) => id !== 'black'),
+    ...brushes,
+    ...(tilt ? ['tilt'] : []),
+    ...(fires || paper ? ['fire'] : []),
+  ];
+  const known = new Set(['pen']);
+  chapters.forEach((chapter, i) => {
+    chapter.levels.forEach((level, k) => {
+      const fresh = thingsIn(level).filter((thing) => !known.has(thing));
+      const isNew = k === 0 && i > 0 && i < chapters.length - 1;
+      assert.equal(fresh.length, isNew ? 1 : 0, `${level.name}: ${fresh}`);
+      for (const thing of fresh) known.add(thing);
+    });
+  });
 });
 
 for (const data of levels) {
