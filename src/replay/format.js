@@ -214,7 +214,7 @@ function readRun(run) {
 
   return {
     v: VERSION,
-    level: readLevel(run.level),
+    level: checkLevel(run.level),
     share: run.share,
     frames,
     ticks: whole(run.ticks, frames, 1e9),
@@ -324,8 +324,8 @@ function checkTilt(tilt) {
   return tilt;
 }
 
-/** Levels can gain new kinds of things, so this only checks that the values are sane. */
-function readLevel(level) {
+/** Throws if a level, without its name and hint, is no good. Levels can gain new kinds of things, so this only checks that the values are sane. */
+export function checkLevel(level) {
   check(isObject(level), 'level');
   let left = 5000;
   const visit = (value, depth) => {

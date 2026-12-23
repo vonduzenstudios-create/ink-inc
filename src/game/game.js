@@ -51,17 +51,21 @@ export class Game {
   watching = null;
   /** The ghost that the player races against, if any. It stays until they pick another level or send it away. */
   race = null;
+  /** While a page is being made (see src/maker), what is called for every drawn frame: update(realDt). The game stands still then. */
+  maker = null;
 
-  constructor({ view, loop, levels, chapters = [{ name: 'Levels', levels }] }) {
+  /** @param isOwn whether the level is a page that a player made. Those have no board, pay no points and keep no best run */
+  constructor({ view, loop, levels, chapters = [{ name: 'Levels', levels }], isOwn = false }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
+    this.isOwn = isOwn;
     this.visuals = new Visuals({ view, loop, getPlayer: () => this.watching?.ghost ?? this.player });
     this.recorder = new Recorder(this);
     this.crush = new Crush();
-    this.progress = new Progress();
+    this.progress = isOwn ? new Progress(null) : new Progress();
     // Boards only take runs with a replay.
-    this.scores = levels.some(({ ink }) => ink.fold) ? null : createScores({
+    this.scores = isOwn || levels.some(({ ink }) => ink.fold) ? null : createScores({
       levels,
       onWatch: (level, { name, replay }, reopen) => this.watch(replay, { name, onClose: reopen }),
       onRace: async (level, { name, replay }) => this.startRace(await decode(replay), name),
@@ -187,6 +191,11 @@ export class Game {
     return !this.watching && this.drawing.canUndo;
   }
 
+  /** Go to the page where players make their own levels. It is one of its own, because it has its own list of levels. */
+  openMaker() {
+    location.assign(`${location.pathname}?make`);
+  }
+
   next() {
     if (this.index + 1 < this.levels.length) this.turnTo(this.index + 1);
   }
@@ -264,7 +273,7 @@ export class Game {
    * plan, so looking at the level is free.
    */
   beginFrame(realDt) {
-    if (this.watching || this.theater.isOn) return;
+    if (this.watching || this.maker || this.theater.isOn) return;
     const { isPlanning, reserves } = this.drawing;
     if (isPlanning) this.input.read(); // or a jump would wait until time goes on
     if (this.state !== 'play' && this.state !== 'hurt') return;
@@ -276,7 +285,7 @@ export class Game {
 
   /** Just before each physics step. */
   fixedUpdate(dt) {
-    if (this.watching || this.theater.isOn) return;
+    if (this.watching || this.maker || this.theater.isOn) return;
     if (this.tilt) {
       this.tilt.update(dt, this.state === 'hurt' ? 0 : this.lean);
       this.weather?.lean(this.tilt.angle);
@@ -355,7 +364,9 @@ export class Game {
     exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.
-    this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing || this.fold?.isBusy });
+    if (this.maker) this.view.follow(this.view.place, this.level.bounds, realDt, { still: true });
+    else this.view.follow(this.player.position, this.level.bounds, realDt, { still: this.drawing.drawing || this.fold?.isBusy });
+    this.maker?.update(realDt);
     // Once the player is through the door, their clock stands still, but the ghost runs on.
     const isRunning = this.state === 'play' || this.state === 'hurt';
     this.race?.render(isRunning ? this.clock : this.race.time + realDt, realDt);
@@ -523,7 +534,7 @@ export class Game {
     const used = run ? inkUsed(run) : Math.round((1 - this.share) * capacityOf(level) * 1000);
     const result = { used, seconds: this.clock };
     const score = scoreOf(result, level);
-    emit('finish');
+    emit('finish', { ...result });
     const isRecord = this.progress.record(id, score.total);
     this.bar.show(this.index);
     this.report.show({
@@ -537,7 +548,7 @@ export class Game {
       hasNext: this.index + 1 < this.levels.length,
       hasReplay: !this.fold,
     });
-    if (!this.fold) this.catalog.finish(this.report.part('earned'), level); // a page to try things out pays nothing
+    if (!this.fold && !this.isOwn) this.catalog.finish(this.report.part('earned'), level); // a page to try things out pays nothing
     this.scores?.finish(this.report.part('scores'), {
       level,
       ...result,

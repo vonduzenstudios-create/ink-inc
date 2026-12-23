@@ -81,6 +81,18 @@ Fire burns drawings, ropes, crates, glue and the page itself, and jumps from one
 
 `src/fire/paperFire.js` works out how paper burns, `kindling.js` how things that can move do, and `fire.js` brings them together with water, glue and the player. The flames are a small fluid simulation on the graphics card, in `flamesArt.js`. It only draws: nothing in the game depends on it.
 
+## Making levels
+
+Players make their own levels at `?make`. Whatever is on the page while it is made is a real level that stands still, so it looks exactly as it will in play, and Play starts it at once. Esc goes back to making it.
+
+- **Ground** is drawn by hand: go around the shape, and it turns straight and snaps to a grid. Cutting works the same way. Ground that hangs in the air is glued to the page by itself, and walls stand past both sides of the page.
+- **Things** are picked in the tray and put down with a click. They land on the ground or on each other. Water fills the hollow it is put in, and thorns follow the ground.
+- **Pens and rules** has the pens and supplies that players get, tilting, rain, a burning page and a hint.
+- **Grades** come from the maker's own best run since the last change. Such a run leaves three quarters of the `par` and two thirds of the `time`.
+- **Sharing** needs no server: the whole page is in the link, `?play#...`. Pages are kept in the browser. They have no board and pay no good boy points.
+
+The code is in `src/maker/`. `page.js` turns a page into level data like that in `src/levels/`, and checks pages that come from links. To add something new to the tray, give it an entry in `things.js` and a picture in `icons.js`. `land.js` is the ground, and `maker.js` the editor.
+
 ## Folding the page
 
 This is a prototype, on a page of its own: add `?fold` to the address. With the fold tool (C), take hold of a far place and drag it over to a near one. The page between them is tucked away with everything on it, and the two places meet. It folds sideways as well as up and down. A paper clip holds the fold, and a click opens the page again.

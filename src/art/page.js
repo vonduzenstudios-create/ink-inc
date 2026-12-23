@@ -237,8 +237,9 @@ function distanceTexture(points) {
     texture,
     origin,
     size,
-    addEdges(ring) {
-      first ??= data.slice();
+    /** @param asDrawn whether the edge is there from the start, such as that of a hole in the shape */
+    addEdges(ring, { asDrawn = false } = {}) {
+      if (!asDrawn) first ??= data.slice();
       measure(data, ring, { w, h, origin, size });
       texture.needsUpdate = true;
     },

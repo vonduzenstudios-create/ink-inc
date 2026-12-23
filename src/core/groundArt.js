@@ -17,11 +17,20 @@ export class GroundArt {
   #shape;
   #tufts;
 
-  constructor(points, color, thorns, steel = false) {
+  /** @param rings its outline, and then any holes, which run the other way round */
+  constructor(rings, color, thorns, steel = false) {
+    const [points, ...holes] = rings;
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
     this.#whole = this.#shape.children.map(({ geometry }) => geometry);
-    this.#tufts = steel ? rulerMarks(points) : grassTufts(points, color, thorns);
+    if (holes.length) {
+      const solid = this.#whole;
+      this.#whole = this.#geometriesOf([rings.flatMap(areaFrom)]);
+      this.#swap(this.#whole);
+      for (const geometry of solid) geometry.dispose();
+      for (const hole of holes) this.#shape.children[0].material.userData.soakFrom(hole, { asDrawn: true });
+    }
+    this.#tufts = steel ? rulerMarks(points) : grassTufts(rings, color, thorns);
     this.group.add(this.#shape, this.#tufts);
   }
 
@@ -29,17 +38,22 @@ export class GroundArt {
   cut(pieces, erased) {
     const [paper] = this.#shape.children;
     for (const ring of ringsOf(erased)) paper.material.userData.soakFrom(ring);
-    // Pulled in like the whole shape was, so that the lines end where the ground does.
-    const outlines = pieces.map((piece) => grow(piece, -LINE / 2)).filter((area) => area.length);
-    this.#swap([
-      merged(outlines.map((area) => new THREE.ShapeGeometry(shapesOf(area)))),
-      merged(pieces.flatMap((piece) => linesOf(grow(piece, -LINE / 2 - GAP), INNER))),
-      merged(outlines.flatMap((area) => linesOf(area, LINE))),
-    ]);
+    this.#swap(this.#geometriesOf(pieces));
     for (const blade of this.#tufts.children) {
       const { x, y } = blade.position;
       if (holdsPoint(erased, { x, y: y - 0.02 })) blade.scale.setScalar(0);
     }
+  }
+
+  /** The paper, the thin line and the bold one around some pieces. */
+  #geometriesOf(pieces) {
+    // Pulled in like the whole shape was, so that the lines end where the ground does.
+    const outlines = pieces.map((piece) => grow(piece, -LINE / 2)).filter((area) => area.length);
+    return [
+      merged(outlines.map((area) => new THREE.ShapeGeometry(shapesOf(area)))),
+      merged(pieces.flatMap((piece) => linesOf(grow(piece, -LINE / 2 - GAP), INNER))),
+      merged(outlines.flatMap((area) => linesOf(area, LINE))),
+    ];
   }
 
   /** Back to how it was drawn at first. */
@@ -98,12 +112,12 @@ function shapesOf(area) {
 }
 
 /** Short blades along every edge that is flat enough to walk on. */
-export function grassTufts(points, color, thorns = []) {
+export function grassTufts(rings, color, thorns = []) {
   const overgrown = (x) => thorns.some((bed) => x > bed.points[0].x && x < bed.points.at(-1).x);
   const group = new THREE.Group();
   const material = lineMaterial(INK);
   const accent = lineMaterial(color);
-  points.forEach((b, i) => {
+  for (const points of rings) points.forEach((b, i) => {
     // Outlines run counter-clockwise, so walkable edges run right to left.
     const a = points[(i + 1) % points.length];
     const length = Math.hypot(b.x - a.x, b.y - a.y);
