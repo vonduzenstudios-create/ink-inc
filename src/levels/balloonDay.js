@@ -11,7 +11,7 @@ const SKY = 32;
 export const balloonDay = {
   id: 'balloon-day',
   name: 'Balloon Day',
-  hint: 'A gift from the art teacher: helium. Hold it inside a big closed shape until it floats, and hang on. Nobody can breathe in there for long.',
+  hint: 'The exit is a long way up. A big balloon can carry you there. You can ride inside as well, but nobody can breathe helium for long.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: WALL + 5, y: TOP },
   ink: { black: 54, helium: 36 },

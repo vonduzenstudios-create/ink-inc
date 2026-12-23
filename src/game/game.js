@@ -26,6 +26,8 @@ import { createScores } from '../scores/index.js';
 import { capacityOf, inkUsed, scoreOf } from '../scores/rules.js';
 import { Sound } from '../sound/index.js';
 import { Theater } from '../story/theater.js';
+import { Unlocks } from '../unlocks/index.js';
+import { LessonCard } from '../unlocks/lessonCard.js';
 import { Visuals } from '../visuals/index.js';
 import { Watercolor } from '../ink/watercolor.js';
 import { drawnThing, levelThing } from '../weather/things.js';
@@ -55,7 +57,7 @@ export class Game {
   maker = null;
 
   /** @param isOwn whether the level is a page that a player made. Those have no board, pay no points and keep no best run */
-  constructor({ view, loop, levels, chapters = [{ name: 'Levels', levels }], isOwn = false }) {
+  constructor({ view, loop, levels, chapters = null, isOwn = false }) {
     this.view = view;
     this.loop = loop;
     this.levels = levels;
@@ -76,7 +78,15 @@ export class Game {
       isShown: () => !this.watching,
       onBests: () => this.bar.show(this.index),
     });
-    this.contents = new Contents({ chapters, progress: this.progress, onPick: (i) => this.turnTo(i) });
+    /** Explains each new tool before the first level that has it. */
+    this.unlocks = new Unlocks(this, chapters);
+    this.contents = new Contents({
+      chapters: chapters ?? [{ name: 'Levels', levels }],
+      progress: this.progress,
+      onPick: (i) => this.turnTo(i),
+      getLessons: () => this.unlocks.had,
+      onLesson: (lesson) => this.unlocks.again(lesson, () => this.turnTo(this.index)),
+    });
     this.bar = new Toolbar({
       levels,
       progress: this.progress,
@@ -154,6 +164,7 @@ export class Game {
       : null;
     this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.#start();
+    this.unlocks.point(this.bar.tools);
     this.visuals.openPage(this.level, this.physics);
     this.fold?.start();
   }
@@ -200,8 +211,17 @@ export class Game {
     if (this.index + 1 < this.levels.length) this.turnTo(this.index + 1);
   }
 
-  /** Turn the page to another level. It can be played while the old page is still turning. */
+  /**
+   * Turn the page to another level. It can be played while the old page is still turning. If the level
+   * is the first one with a new tool, that is explained before.
+   */
   turnTo(index) {
+    const lesson = this.race ? null : this.unlocks.due(this.levels[index]);
+    if (lesson) {
+      this.unlocks.teach(lesson, () => this.turnTo(index));
+      this.index = index;
+      return;
+    }
     this.visuals.turnPage(() => this.load(index));
   }
 
@@ -211,17 +231,35 @@ export class Game {
    */
   async watch(bytes, { name = 'Replay', isOwn = false, onClose = () => {} } = {}) {
     const run = await decode(bytes);
+    const index = this.levels.findIndex(({ id }) => id === run.level.id);
+    const onRace = index >= 0 && (() => this.startRace(run, isOwn ? null : name));
+    this.#play(run, (playback) => new Controls(playback, { name, onRace, onClose: () => this.stopWatching() }), () => {
+      if (index >= 0) this.index = index;
+      this.onStopWatching = onClose;
+    });
+  }
+
+  /** Show on a new page how a tool works (see src/unlocks). onClose is called when the player has seen enough. */
+  demonstrate(run, lesson, onClose) {
+    let isOver = false;
+    const close = () => {
+      if (!isOver) onClose();
+      isOver = true;
+    };
+    this.#play(run, (playback) => new LessonCard(playback, { lesson, stage: this.view.stage, isReady: () => !this.visuals.sketch.running, onClose: close }));
+  }
+
+  /** Turn the page to a decoded run, with something to control it with. onOpen is called once the old page is gone. */
+  #play(run, makeControls, onOpen = () => {}) {
     const playback = new Playback({ run, view: this.view, loop: this.loop, visuals: this.visuals });
     this.visuals.turnPage(() => {
       this.#unload();
-      const index = this.levels.findIndex(({ id }) => id === run.level.id);
-      if (index >= 0) this.index = index;
+      this.onStopWatching = () => {};
+      onOpen();
       this.watching = playback;
-      const onRace = index >= 0 && (() => this.startRace(run, isOwn ? null : name));
-      this.controls = new Controls(playback, { name, onRace, onClose: () => this.stopWatching() });
+      this.controls = makeControls(playback);
       this.race?.hide();
       this.raceSign.show(null);
-      this.onStopWatching = onClose;
       this.report.hide();
       this.bar.show(this.index);
       this.bar.showTime(null);
@@ -233,6 +271,10 @@ export class Game {
   /** Close the replay and go to its level, ready to play. */
   stopWatching() {
     if (!this.watching) return;
+    if (this.controls.close) {
+      this.controls.close(); // a lesson knows where to go on
+      return;
+    }
     const { onStopWatching } = this;
     this.turnTo(this.index);
     onStopWatching();

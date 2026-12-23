@@ -11,7 +11,7 @@ const FLOOR = -8;
 export const craftTime = {
   id: 'craft-time',
   name: 'Craft Time',
-  hint: 'A gift from the art teacher: glue. Dab some in the air, then draw a line across it with the pen. It sticks there, but a small dab doesn’t hold you for long.',
+  hint: 'There is nothing out there to stand on. Dab some glue in the air and draw a line across it, but don’t stand on a small dab for long.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
   ink: { black: 42, glue: 24 },

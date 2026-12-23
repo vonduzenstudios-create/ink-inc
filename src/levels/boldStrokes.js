@@ -8,7 +8,7 @@ const FLOOR = -6;
 export const boldStrokes = {
   id: 'bold-strokes',
   name: 'Bold Strokes',
-  hint: 'A gift from the art teacher: the marker. It draws one strong, stiff line where the pen needs several.',
+  hint: 'The pen needs several lines on top of each other for a gap like this. The marker needs one.',
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: FAR + 5.5, y: 0 },
   ink: { black: 132 },
