@@ -1,3 +1,4 @@
+import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bellRope } from './bellRope.js';
 import { boldStrokes } from './boldStrokes.js';
@@ -7,6 +8,7 @@ import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
 import { coffeeBreak } from './coffeeBreak.js';
 import { craftTime } from './craftTime.js';
+import { duckPond } from './duckPond.js';
 import { fieldDay } from './fieldDay.js';
 import { fieldTrip } from './fieldTrip.js';
 import { finalExam } from './finalExam.js';
@@ -19,6 +21,7 @@ import { highTide } from './highTide.js';
 import { jungleGym } from './jungleGym.js';
 import { longDivision } from './longDivision.js';
 import { looseLeaf } from './looseLeaf.js';
+import { lunchBreak } from './lunchBreak.js';
 import { marbleRun } from './marbleRun.js';
 import { marbleTray } from './marbleTray.js';
 import { monkeyBars } from './monkeyBars.js';
@@ -28,9 +31,11 @@ import { pullThePlug } from './pullThePlug.js';
 import { rainyDay } from './rainyDay.js';
 import { recess } from './recess.js';
 import { roadTrip } from './roadTrip.js';
+import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
 import { secondDraft } from './secondDraft.js';
 import { slowFuse } from './slowFuse.js';
+import { stepUp } from './stepUp.js';
 import { swingSet } from './swingSet.js';
 import { teachersApple } from './teachersApple.js';
 import { timber } from './timber.js';
@@ -46,7 +51,7 @@ import { wishingWell } from './wishingWell.js';
  * so levels can be moved around freely.
  */
 export const chapters = [
-  { name: 'Pencil and pen', levels: [firstStroke, heavyThoughts, rollOut, gymClass, rainyDay] },
+  { name: 'Pencil and pen', levels: [firstStroke, stepUp, heavyThoughts, lunchBreak, rollOut, balancingAct, gymClass, duckPond, rainyDay, rollingStone] },
   { name: 'Marker', levels: [boldStrokes, longDivision, windowSeat] },
   { name: 'Glue', levels: [craftTime, coffeeBreak, marbleRun] },
   {
