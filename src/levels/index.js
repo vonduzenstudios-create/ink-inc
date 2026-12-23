@@ -1,5 +1,6 @@
 import { airDrop } from './airDrop.js';
 import { airMail } from './airMail.js';
+import { antFarm } from './antFarm.js';
 import { appleCart } from './appleCart.js';
 import { applePicking } from './applePicking.js';
 import { atticAndCellar } from './atticAndCellar.js';
@@ -53,6 +54,7 @@ import { gymClass } from './gymClass.js';
 import { heavyThoughts } from './heavyThoughts.js';
 import { highTide } from './highTide.js';
 import { hotFeet } from './hotFeet.js';
+import { houseWarming } from './houseWarming.js';
 import { jungleGym } from './jungleGym.js';
 import { kindling } from './kindling.js';
 import { leakyWell } from './leakyWell.js';
@@ -149,12 +151,12 @@ export const chapters = [
     name: 'White-out',
     levels: [secondDraft, looseLeaf, leaningTower, snowDay, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
   },
-  { name: 'Fire', levels: [kindling, slowFuse, fireworks, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, burningPage] },
+  { name: 'Fire', levels: [kindling, slowFuse, fireworks, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, houseWarming, burningPage] },
   { name: 'Tipping the page', levels: [marbleTray, cleanSweep, wreckingCrew, roadTrip, plinko, swingShift, bottomsUp, pinball, airDrop, cargoHold] },
   {
     name: 'Everything at once',
     mixed: true,
-    levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam, grandFinale],
+    levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
 ];
