@@ -80,9 +80,10 @@ export const chapters = [
   },
   { name: 'Fire', levels: [burningPage, fireDrill, slowFuse] },
   { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
-  { name: 'Everything at once', levels: [
-    fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam,
-  ] },
+  {
+    name: 'Everything at once',
+    levels: [fieldDay, skylight, sprinkler, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, finalExam],
+  },
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);
