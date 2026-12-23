@@ -1,3 +1,4 @@
+import { airDrop } from './airDrop.js';
 import { airMail } from './airMail.js';
 import { appleCart } from './appleCart.js';
 import { applePicking } from './applePicking.js';
@@ -11,11 +12,14 @@ import { bigSplash } from './bigSplash.js';
 import { bobbing } from './bobbing.js';
 import { boldStrokes } from './boldStrokes.js';
 import { bookFort } from './bookFort.js';
+import { bottomsUp } from './bottomsUp.js';
 import { breakwater } from './breakwater.js';
 import { bridgeToBurn } from './bridgeToBurn.js';
 import { bunkBeds } from './bunkBeds.js';
 import { buriedTreasure } from './buriedTreasure.js';
 import { burningPage } from './burningPage.js';
+import { cargoHold } from './cargoHold.js';
+import { cleanSweep } from './cleanSweep.js';
 import { cliffhanger } from './cliffhanger.js';
 import { cloudNine } from './cloudNine.js';
 import { coffeeBreak } from './coffeeBreak.js';
@@ -83,6 +87,7 @@ import { stepUp } from './stepUp.js';
 import { storageRoom } from './storageRoom.js';
 import { strike } from './strike.js';
 import { swingSet } from './swingSet.js';
+import { swingShift } from './swingShift.js';
 import { teachersApple } from './teachersApple.js';
 import { threadTheNeedle } from './threadTheNeedle.js';
 import { timber } from './timber.js';
@@ -91,6 +96,7 @@ import { trickShot } from './trickShot.js';
 import { washDay } from './washDay.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
+import { wreckingCrew } from './wreckingCrew.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
@@ -129,7 +135,7 @@ export const chapters = [
     levels: [secondDraft, looseLeaf, leaningTower, fallInLine, buriedTreasure, crawlSpace, springboard, pullThePlug, bathTime, escapeHatch],
   },
   { name: 'Fire', levels: [kindling, slowFuse, bakedApple, fireDrill, goingDown, bridgeToBurn, springCleaning, countdown, burningPage] },
-  { name: 'Tipping the page', levels: [marbleTray, roadTrip, pinball] },
+  { name: 'Tipping the page', levels: [marbleTray, cleanSweep, wreckingCrew, roadTrip, swingShift, bottomsUp, pinball, airDrop, cargoHold] },
   {
     name: 'Everything at once',
     mixed: true,
