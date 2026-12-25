@@ -129,10 +129,10 @@ export class Train {
     return this.cars[0];
   }
 
-  /** Whether the player is close enough to wind it up. */
+  /** Whether the player is close enough to wind it up, which they are in the first wagon too. */
   isNear(at) {
     const { x, y } = this.head.body.translation();
-    return Math.abs(at.x - x) < 3 && Math.abs(at.y - y) < 3.2;
+    return Math.abs(at.x - x) < 4.6 && Math.abs(at.y - y) < 3.2;
   }
 
   /** Whether it is seen to have left, in a replay as well. */
