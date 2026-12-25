@@ -1,25 +1,17 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial, subdivide } from '../art/lines.js';
+import { ring, star } from './doodleShapes.js';
 
 const REACH = 2.2; // metres at which a doodle notices the player
 const SPACING = 8.5;
 const PEN_BLUE = 0x7f97d6;
 
-const ring = (x, y, r, turns = 1, n = 22) =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const t = (i / n) * Math.PI * 2 * turns + 0.4;
-    return [x + Math.cos(t) * r, y + Math.sin(t) * r];
-  });
 const spiral = Array.from({ length: 46 }, (_, i) => {
   const t = i * 0.36;
   return [Math.cos(t) * t * 0.032, Math.sin(t) * t * 0.032];
 });
-const star = Array.from({ length: 6 }, (_, i) => {
-  const t = Math.PI / 2 + (i * Math.PI * 4) / 5;
-  return [Math.cos(t) * 0.52, Math.sin(t) * 0.52];
-});
-
-// Lines around a middle point. eyes are drawn as dots that look at the player.
+// Lines around a middle point, about 0.7 m to each side. eyes are drawn as dots that look at the player. move is what it does
+// when they come near: hop, spin, sway or fly. color is that of the pen, blue without one.
 const KINDS = [
   { move: 'hop', lines: [ring(0, 0, 0.48), [[-0.22, -0.14], [-0.1, -0.25], [0.1, -0.25], [0.22, -0.14]]], eyes: [[-0.16, 0.1], [0.16, 0.1]] },
   { move: 'spin', lines: [star] },
@@ -46,61 +38,14 @@ const KINDS = [
   { move: 'fly', lines: [[[-0.6, 0.1], [0.65, 0.35], [-0.2, -0.45], [-0.12, -0.08], [-0.6, 0.1]], [[-0.12, -0.08], [0.65, 0.35]]] },
 ];
 
-const snowflake = [0, 1, 2].map((i) => (i * Math.PI) / 3).flatMap((t) => {
-  const at = (far, side) => [Math.cos(t) * far - Math.sin(t) * side, Math.sin(t) * far + Math.cos(t) * side];
-  return [[at(-0.6, 0), at(0.6, 0)], [at(0.52, 0.16), at(0.34, 0), at(0.52, -0.16)], [at(-0.52, 0.16), at(-0.34, 0), at(-0.52, -0.16)]];
-});
-
-const PEN_RED = 0xdc7f88;
-const PEN_GREEN = 0x74b48c;
-
-// The same for the pages of a holiday.
-const FESTIVE = [
-  {
-    move: 'hop',
-    lines: [
-      ring(0, -0.42, 0.42), ring(0, 0.24, 0.28), [[-0.3, 0.45], [0.3, 0.45]], [[-0.19, 0.46], [-0.17, 0.78], [0.17, 0.78], [0.19, 0.46]],
-      [[0, 0.22], [0.2, 0.17], [0.01, 0.15]], [[-0.38, -0.25], [-0.72, 0]], [[0.38, -0.25], [0.72, 0]], ring(0, -0.3, 0.03, 1, 5), ring(0, -0.5, 0.03, 1, 5),
-    ],
-    eyes: [[-0.1, 0.32], [0.1, 0.32]],
-  },
-  { move: 'spin', lines: snowflake },
-  {
-    move: 'sway',
-    color: PEN_GREEN,
-    lines: [
-      [[-0.09, -0.75], [-0.09, -0.52], [-0.52, -0.52], [-0.22, -0.14], [-0.38, -0.14], [-0.13, 0.22], [-0.24, 0.22], [0, 0.6], [0.24, 0.22], [0.13, 0.22], [0.38, -0.14], [0.22, -0.14], [0.52, -0.52], [0.09, -0.52], [0.09, -0.75], [-0.09, -0.75]],
-      ring(-0.14, -0.35, 0.06, 1, 8), ring(0.14, -0.2, 0.06, 1, 8), ring(-0.02, 0.1, 0.06, 1, 8),
-    ],
-  },
-  {
-    move: 'sway',
-    color: PEN_RED,
-    lines: [
-      [[0.12, -0.7], [0.12, 0.3], [0.05, 0.5], [-0.12, 0.58], [-0.3, 0.5], [-0.37, 0.3], [-0.37, 0.18], [-0.19, 0.18], [-0.19, 0.3], [-0.12, 0.4], [-0.06, 0.3], [-0.06, -0.7], [0.12, -0.7]],
-      ...[-0.5, -0.25, 0, 0.22].map((y) => [[-0.06, y], [0.12, y + 0.14]]), [[-0.32, 0.44], [-0.17, 0.36]],
-    ],
-  },
-  {
-    move: 'hop',
-    color: PEN_RED,
-    lines: [
-      [[-0.48, -0.5], [0.48, -0.5], [0.48, 0.14], [-0.48, 0.14], [-0.48, -0.5]], [[-0.55, 0.14], [0.55, 0.14], [0.55, 0.32], [-0.55, 0.32], [-0.55, 0.14]],
-      [[-0.08, -0.5], [-0.08, 0.32]], [[0.08, -0.5], [0.08, 0.32]], [[0, 0.32], [-0.32, 0.6], [-0.38, 0.38], [0, 0.32], [0.32, 0.6], [0.38, 0.38], [0, 0.32]],
-    ],
-  },
-  { move: 'spin', lines: [star] },
-];
-
 /** Idle scribbles in the background that react when the player comes near. */
 export class Doodles {
   #items = [];
   root = new THREE.Group();
 
-  /** Scatter doodles over the open parts of a level, a little above the ground. */
-  place({ RAPIER, world }, bounds, { festive = false } = {}) {
+  /** Scatter doodles over the open parts of a level, a little above the ground. The kinds are like KINDS. */
+  place({ RAPIER, world }, bounds, kinds = KINDS) {
     this.clear();
-    const kinds = festive ? FESTIVE : KINDS;
     let kind = Math.abs(Math.round(bounds.right)) % kinds.length;
     for (let x = bounds.left + 5.5; x < bounds.right - 2; x += SPACING) {
       const ray = new RAPIER.Ray({ x, y: bounds.top - 1 }, { x: 0, y: -1 });

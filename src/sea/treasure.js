@@ -1,4 +1,4 @@
-import { DOOR, INK } from '../art/palette.js';
+import { INK } from '../art/palette.js';
 import { brush, ring } from './parts.js';
 
 /** What makes something round a gold coin: a rim and a star. r is its radius inside its outline. */
@@ -18,5 +18,3 @@ export function gemArt(art, r) {
   for (let k = 0; k < 6; k++) line([at(0.52, k), at(0.98, k)], 0.05, INK, 0.03);
   line([at(0.34, 2.2), at(0.34, 3)], 0.07, 0xffffff, 0.04);
 }
-
-export const GOLD = DOOR;

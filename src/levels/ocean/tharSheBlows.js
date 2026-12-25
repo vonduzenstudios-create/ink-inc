@@ -1,7 +1,7 @@
 import { clouds } from '../shapes.js';
 import { coast, reef } from './shore.js';
 
-const SEA = -1;
+const SEA = -3.4; // the whales make it 1.8 m higher
 const DOCK = 8;
 const CLIFF = { x: 34, y: 7.4 };
 const NEST = { left: 6.6, right: 10.6, y: 6.2 };
@@ -18,14 +18,14 @@ export const tharSheBlows = {
   par: 5,
   brushes: [],
   time: 100,
-  bounds: { left: -2, right: 48, bottom: -9, top: 17 },
+  bounds: { left: -2, right: 48, bottom: -10, top: 17 },
   water: [{ x: DOCK - 1, y: SEA, w: CLIFF.x - DOCK + 2 }],
   whales: [
-    { x: 13, y: 0, w: 9, deep: 5, up: 5, down: 2, spout: 25, phase: 0 },
-    { x: 26.8, y: 0, w: 9.6, deep: 5, up: 5, down: 2, spout: 28, phase: 5 },
+    { x: 13, y: -0.7, w: 9, deep: 5, up: 5, down: 2, spout: 25, phase: 0 },
+    { x: 26.8, y: -0.7, w: 9.6, deep: 5, up: 5, down: 2, spout: 28, phase: 5 },
   ],
   solids: [
-    coast([[-1, 0], [DOCK, 0], [DOCK, -8.4], [CLIFF.x, -8.4], [CLIFF.x, CLIFF.y], [47, CLIFF.y]], 28),
+    coast([[-1, 0], [DOCK, 0], [DOCK, -9.4], [CLIFF.x, -9.4], [CLIFF.x, CLIFF.y], [47, CLIFF.y]], 28),
     reef(NEST.left, NEST.y - 0.7, NEST.right, NEST.y),
     reef(NEST.left, NEST.y, NEST.left + 0.6, NEST.y + 2.6),
     reef(NEST.left + 1.9, NEST.y, NEST.left + 2.5, NEST.y + 2.6),

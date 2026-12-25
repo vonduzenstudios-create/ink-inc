@@ -21,10 +21,10 @@ export const deepBreath = {
   helmets: [{ x: 5.5, y: 1.2 }],
   water: [{ x: 9, y: SEA, w: 33 }],
   solids: [
-    coast([[-1, 0], [10, 0], [10, -4.8], [14, -5.4], [PIT.left, -7], [PIT.left, PIT.y], [PIT.right, PIT.y], [PIT.right, -7], [DIP.left, -6.5], [DIP.left, DIP.y], [DIP.right, DIP.y], [DIP.right, -6.2], [38, -4.8], [41, -4.2], [41, 0], [50, 0]], 20),
+    coast([[-1, 0], [10, 0], [10, -4.8], [14, -5.4], [PIT.left, -7], [PIT.left, PIT.y], [PIT.right, PIT.y], [PIT.right, -7], [DIP.left, -6.5], [DIP.left, DIP.y], [DIP.right, DIP.y], [DIP.right, -6.2], [35, -5.2], [39, -5.2], [41, -4.2], [41, 0], [50, 0]], 20),
     reef(SHELF.left, SHELF.y - 0.7, SHELF.right, SHELF.y),
   ],
-  apples: [gem(15.2, SHELF.y, 0), gem(DIP.left + 1.7, DIP.y, 1), gem(36.5, -5.15, 2)],
+  apples: [gem(15.2, SHELF.y, 0), gem(DIP.left + 1.7, DIP.y, 1), gem(37, -5.2, 2)],
   basket: { x: (PIT.left + PIT.right) / 2, y: PIT.y, w: 3.6, h: 1.4, chest: true },
   clouds: clouds([[3, 4.6, 1], [18, 4.4, 1.2], [33, 5, 1.1], [46, 4.8, 1]]),
 };

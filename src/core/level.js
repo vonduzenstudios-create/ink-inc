@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { HolidayArt } from '../art/holiday.js';
 import { outlinedShape } from '../art/lines.js';
+import { lookOf } from '../art/themes/index.js';
 import { makeApple } from './apple.js';
 import { makeBall } from './ball.js';
 import { Basket } from './basket.js';
@@ -39,18 +39,19 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
   const movers = [];
-  const ground = new Ground(data, { RAPIER, world, physics, root, movers });
-
-  const holiday = data.holiday ? new HolidayArt(data.holiday) : null;
-  if (holiday) root.add(holiday.group);
+  const look = lookOf(data);
+  if (look) root.add(look.group);
+  const ground = new Ground(data, { RAPIER, world, physics, root, movers, tuft: look?.tuft });
 
   const movable = [];
-  const addMovable = (thing) => {
+  const addMovable = (thing, spec) => {
+    look?.dress(thing, spec);
     root.add(thing.art);
     movable.push(thing);
   };
-  for (const spec of data.blocks ?? []) addMovable((MADE_BY.find(([key]) => spec[key])?.[1] ?? makeBlock)(spec, { RAPIER, world, physics }));
-  for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
+  for (const spec of data.blocks ?? []) addMovable((MADE_BY.find(([key]) => spec[key])?.[1] ?? makeBlock)(spec, { RAPIER, world, physics }), spec);
+  for (const spec of data.crates ?? []) {
+    const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } = spec;
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
     world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(density).setFriction(0.6), body);
@@ -59,17 +60,16 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     const art = outlinedShape(corners, color, { movable: true, line: 0.14, inner: 0.05, gap: 0.15 });
     if (steel) art.add(rivets(size));
     art.position.z = 1;
-    root.add(art);
-    physics.track(body, art);
     const outline = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([px, py]) => ({ x: px, y: py }));
-    movable.push({ body, outline, art, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel });
+    physics.track(body, art);
+    addMovable({ body, outline, art, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel }, spec);
   }
 
-  for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }));
+  for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }), spec);
 
   // goal.js knows that these come last.
   const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }));
-  apples.forEach(addMovable);
+  apples.forEach((apple, i) => addMovable(apple, data.apples[i]));
   const baskets = basketsOf(data);
   const isSorted = apples.some(({ to }) => to !== undefined);
   baskets.forEach((spec, i) => root.add(new Basket(spec, { RAPIER, world }, isSorted ? i : null).group));
@@ -92,7 +92,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     ...(data.swings ?? []).map((spec) => new Swing(spec, { RAPIER, world, physics })),
     ...(data.pinwheels ?? []).map((spec) => new Pinwheel(spec, { RAPIER, world, physics })),
   ];
-  for (const { art } of balls) root.add(art);
+  balls.forEach((ball, i) => {
+    if (!ball.snow) look?.dress(ball, data.balls[i]);
+    root.add(ball.art);
+  });
   for (const { art, nail } of hanging) root.add(art, nail);
 
   const wheels = (data.wheels ?? []).map((spec) => new FerrisWheel(spec, { RAPIER, world, physics }));
@@ -103,7 +106,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday), snowy: !data.holiday?.indoors }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, look }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -150,9 +153,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** Take a crate that burned out of the world. It keeps its place in the list of movers, which replays go by. */
     burnUp,
     rain: data.rain ?? 0,
-    /** Snow and lights, or null. The night is how dark its sky is, from 0 to 1. */
-    holiday,
-    night: Number(data.holiday?.night ?? 0),
+    /** How its theme dresses it, or null (see art/themes). */
+    look,
     /**
      * The exit of a level with baskets is locked until every apple is in one, and again if one
      * comes out (goal.js). whereIs gives the place of something that can move.
