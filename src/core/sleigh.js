@@ -15,7 +15,7 @@ const LINE = 0.13;
  * A sleigh to ride in: a block with `sleigh: true`, { x, y, w, h, density, color, angle, flip, steady }. (x, y) is the middle
  * of the box around it. Its runners slide on everything, and its high back and its front keep in who stands in it
  * and what lies in it. It looks to the right, and with `flip: true` to the left.
- * `steady` is how hard it is to turn over in the air, 0 or up to about 4.
+ * `steady` is how hard it is to turn over in the air, 0 or up to about 5.
  */
 export function makeSleigh({ x, y, w, h, density = DENSITY, color = APPLE, angle = 0, flip = false, steady = 0 }, { RAPIER, world, physics }) {
   const [a, b] = [w / 2, h / 2];

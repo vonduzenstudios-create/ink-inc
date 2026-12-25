@@ -19,7 +19,7 @@ export const crookedChimney = {
   spawn: { x: 7.2, y: 0.85 },
   exit: { x: 19.6, y: BACK },
   ink: { black: 15 },
-  par: 9,
+  par: 7,
   brushes: ['pen'],
   tilt: true,
   time: 80,
