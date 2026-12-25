@@ -92,6 +92,7 @@ import { skyIslands } from './skyIslands.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { snowDay } from './snowDay.js';
+import { snowyDays } from './snowyDays.js';
 import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
 import { springCleaning } from './springCleaning.js';
@@ -164,6 +165,7 @@ export const chapters = [
   ...extraCredit,
   trimmings,
   workshop,
+  snowyDays,
   bigNight,
 ];
 

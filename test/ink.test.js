@@ -250,6 +250,7 @@ test('each ink drains only its own reserve, by the cost of the brush', () => {
   assert.equal(reserves.left.black, 10);
   assert.equal(reserves.left.test, 8);
   assert.equal(reserves.share, 0.9);
+  assert.equal(new Reserves({}).share, 1, 'nothing is used where there is nothing');
   reserves.spend(dip('test', 'fineTip'), 3.4);
   assert.equal(reserves.left.test, 6);
   reserves.spend(dip('test', 'marker'), 1.7);

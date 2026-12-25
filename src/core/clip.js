@@ -63,8 +63,17 @@ export function shifted(area, { x, y }) {
 
 const THIN = 0.14; // metres; what is left of a cut area has to be thicker than this somewhere
 
+const HAIR = 0.02; // metres; what hangs by less than twice this has come off
+
 /** What is left of an area once another was cut out of it, in pieces. Slivers are dropped. */
-export const piecesLeft = (area, erased) => piecesOf(tidy(subtract(area, erased))).filter((piece) => grow(piece, -THIN / 2).length);
+export const piecesLeft = (area, erased) => piecesOf(tidy(subtract(area, erased))).flatMap(apart).filter((piece) => grow(piece, -THIN / 2).length);
+
+/** The parts of a piece that only hold together by a hair, which a brush along the very edge can leave. */
+function apart(piece) {
+  const cores = piecesOf(grow(piece, -HAIR));
+  if (cores.length < 2) return [piece];
+  return cores.flatMap((core) => piecesOf(intersect(piece, grow(core, HAIR))));
+}
 
 /** Drop points that make no difference to how a cut looks. */
 export const tidy = (area) => Clipper.CleanPolygons(area, TINY).filter((ring) => ring.length > 2);

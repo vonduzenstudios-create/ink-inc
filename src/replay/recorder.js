@@ -42,7 +42,7 @@ export class Recorder {
       exit: 0,
       player: emptyTracks([...PLAYER_TRACKS, 'breath']),
       tilt: [],
-      movers: this.#game.level.movers.map(() => emptyTracks(BODY_TRACKS)),
+      movers: this.#game.level.movers.map(({ snow }) => emptyTracks(snow ? [...BODY_TRACKS, 'r'] : BODY_TRACKS)),
       bodies: [],
       lines: [],
       pours: [],
@@ -126,9 +126,10 @@ export class Recorder {
     news = this.#watchFire() || news;
     this.#readPlayer(row);
     row.push([run.tilt, Math.round((this.#game.tilt?.angle ?? 0) / TILT)]);
-    this.#game.level.movers.forEach(({ body }, i) => {
+    this.#game.level.movers.forEach(({ body, snow, r }, i) => {
       run.movers[i] ??= restingTracks(body, run.frames);
       readBody(run.movers[i], body, row);
+      if (snow) row.push([run.movers[i].r, cm(r)]);
     });
     for (const event of this.#game.player.motor.events) {
       if (this.heard.has(event)) continue;
