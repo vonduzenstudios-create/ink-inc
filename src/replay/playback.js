@@ -165,7 +165,7 @@ export class Playback {
     if (jumped) this.fireArt?.reset();
     this.fire?.show(frame, jumped);
     this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
-    this.level.holiday?.render(gameDt);
+    this.level.look?.render(gameDt, this.ghost.position);
     this.level.render(gameDt);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);

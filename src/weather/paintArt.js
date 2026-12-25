@@ -107,7 +107,9 @@ export class PaintArt {
         ${WASH_GLSL}
 
         // Three pigments that sit next to each other in the paint box.
+        uniform float dyed;
         vec3 pigment(float tint) {
+          if (dyed > 0.0) return color * color * (0.82 + 0.36 * tint);
           vec3 blue = vec3(0.16, 0.50, 0.86);
           vec3 teal = vec3(0.10, 0.66, 0.74);
           vec3 violet = vec3(0.38, 0.40, 0.84);
@@ -139,7 +141,7 @@ export class PaintArt {
           // Damp paper around and behind it.
           float damp = texture2D(stains, (at - area.xy) / area.zw).r * (0.75 + 0.9 * fibres);
           float stain = smoothstep(0.10, 0.22, damp) * (0.10 + 0.05 * grain) + (1.0 - smoothstep(0.0, 0.09, abs(damp - 0.18))) * 0.07;
-          c *= mix(vec3(1.0), vec3(0.42, 0.68, 0.93), stain * (1.0 - inside));
+          c *= mix(vec3(1.0), dyed > 0.0 ? color : vec3(0.42, 0.68, 0.93), stain * (1.0 - inside));
 
           c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), drain);
           gl_FragColor = vec4(c, 1.0);

@@ -144,6 +144,7 @@ export class Sound {
   render(realDt) {
     if (!this.#engine || this.#isSilent) return;
     const { watching, loop } = this.#game;
+    const { level } = watching ?? this.#game;
     if (watching) this.#hearReplay(watching);
     const isPlanning = !watching && this.#game.drawing.isPlanning;
     if (isPlanning !== this.#wasPlanning) this.#play(isPlanning ? 'freeze' : 'unfreeze');
@@ -152,7 +153,7 @@ export class Sound {
     this.#hearTool(watching ?? this.#game.drawing, realDt);
     this.#hearPlayer(watching?.ghost ?? this.#game.player);
     this.#hearWorld(watching ?? this.#game, (watching ?? this.#game.drawing.glue).strain);
-    if (this.#settings.music) this.#music.update();
+    if (this.#settings.music) this.#music.update(level?.look?.music ?? undefined);
     this.#engine.update({ timeScale: isPaused ? 0 : loop.timeScale, focus: isPlanning || isPaused ? 1 : this.#hand ? 0.35 : 0 });
   }
 
