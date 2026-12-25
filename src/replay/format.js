@@ -341,7 +341,8 @@ export function checkLevel(level) {
   visit(level, 0);
   const place = (p) => check(isObject(p) && Math.abs(p.x) <= 1000 && Math.abs(p.y) <= 1000, 'level');
   const { bounds } = level;
-  check(isObject(level.ink) && Object.values(level.ink).some((units) => units > 0), 'level');
+  // A level that is only tipped has nothing to draw with.
+  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt), 'level');
   place(level.spawn);
   place(level.exit);
   check(isObject(bounds) && bounds.left < bounds.right && bounds.bottom < bounds.top, 'level');

@@ -30,11 +30,11 @@ export const silentNight = {
       color: STONE, superglue: true, permanent: true,
       points: [[CHURCH.left, CHURCH.door], [CHURCH.right, CHURCH.door], [CHURCH.right, 5], [6.4, 6.6], [6.4, 7.6], [4.7, 11.4], [3, 7.6], [3, 6.4], [CHURCH.left, 5.6]].map(([x, y]) => ({ x, y })),
     },
-    // The attic, open on the right.
+    // The attic, open on both sides, so that nobody gets locked in by their own slope.
     glued(HOUSE.left, HOUSE.floor - HOUSE.thick, HOUSE.right, HOUSE.floor),
     {
       color: STONE, superglue: true,
-      points: [[HOUSE.left - 0.8, HOUSE.floor], [HOUSE.left, HOUSE.floor], [HOUSE.left, 8.2], [23, 10], [HOUSE.right, 8.2], [HOUSE.right + 0.6, 8.5], [23, 10.9], [HOUSE.left - 0.8, 8.6]].map(([x, y]) => ({ x, y })),
+      points: [[HOUSE.left - 0.8, 7.9], [HOUSE.left, 7.9], [HOUSE.left, 8.2], [23, 10], [HOUSE.right, 8.2], [HOUSE.right + 0.6, 8.5], [23, 10.9], [HOUSE.left - 0.8, 8.6]].map(([x, y]) => ({ x, y })),
     },
     // The shed.
     { color: STONE, permanent: true, points: box(SHED.right - SHED.wall, 0, SHED.right, SHED.roof - SHED.wall) },
@@ -45,7 +45,7 @@ export const silentNight = {
   blocks: [{ x: SHED.left + 0.7, y: 1.12, w: 1.1, h: 2.2, density: 150, color: WOOD, burns: true }],
   gates: [[8.9, 'red'], [7.5, 'blue'], [6.1, 'green']].map(([x, lock]) => ({ x, y: 0, h: CHURCH.door, lock })),
   keys: [
-    { x: HOUSE.left + 1.2, y: HOUSE.floor + 1, lock: 'red' },
+    { x: HOUSE.left + 2.6, y: HOUSE.floor + 1, lock: 'red' },
     { x: SHED.right - 1.5, y: 1, lock: 'blue' },
     { x: (WELL.left + WELL.right) / 2, y: WELL.floor + 1, lock: 'green' },
   ],

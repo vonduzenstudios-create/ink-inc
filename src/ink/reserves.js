@@ -53,6 +53,6 @@ export class Reserves {
   get share() {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
     const capacity = sum(this.capacity);
-    return capacity === Infinity ? 1 : sum(this.left) / capacity;
+    return capacity === Infinity || !capacity ? 1 : sum(this.left) / capacity;
   }
 }

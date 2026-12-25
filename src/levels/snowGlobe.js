@@ -4,8 +4,8 @@ import { heap } from './toys.js';
 
 const R = 9;
 const MIDDLE = { x: 9, y: R };
-const LEFT = { y: 8.4, far: -5.4 };
-const RIGHT = { y: 7.6, far: 22.4 };
+const LEFT = { y: 7, far: -5.4 };
+const RIGHT = { y: 7, far: 21.6, rise: 1.5 };
 const TOP = 18.5;
 const SNOW = [0xffffff, 0xeaf3fb, 0xd9eaf7];
 
@@ -21,19 +21,19 @@ export const snowGlobe = {
   name: 'Snow Globe',
   hint: ['You are in a snow globe, the glass is steep, and there is nothing to draw with. What does one do with a snow globe?', 'Hold E until the snow lies on the right, keep holding, and climb up on it to the key. Then do the same with Q on the left.'],
   spawn: { x: MIDDLE.x, y: 0.9 },
-  exit: { x: LEFT.far + 1.4, y: LEFT.y },
+  exit: { x: LEFT.far + 1.4, y: LEFT.y + 1 },
   ink: {},
   par: 1,
   brushes: [],
-  tilt: { max: 35 },
+  tilt: { max: 40 },
   time: 90,
   bounds: { left: LEFT.far - 1, right: RIGHT.far + 1, bottom: -1.2, top: TOP + 0.5 },
   solids: [
-    yard([[LEFT.far, LEFT.y], ...bowl, [RIGHT.far, RIGHT.y]], 26),
+    yard([[LEFT.far, LEFT.y + 1], [LEFT.far + 4, LEFT.y + 1], ...bowl, [RIGHT.far, RIGHT.y + RIGHT.rise]], 26),
     { color: STONE, superglue: true, points: [[LEFT.far, TOP], [RIGHT.far, TOP], [RIGHT.far, 26], [LEFT.far, 26]].map(([x, y]) => ({ x, y })) },
-    glued(LEFT.far, LEFT.y + 2.8, LEFT.far + 4, TOP),
+    glued(LEFT.far, LEFT.y + 3.8, LEFT.far + 4, TOP),
   ],
-  gates: [{ x: LEFT.far + 3.4, y: LEFT.y, h: 2.8, lock: 'red' }],
-  keys: [{ x: RIGHT.far - 1.6, y: RIGHT.y + 1, lock: 'red' }],
-  balls: heap(3.6, 5.5, 11, 6, 0.48, SNOW).map((ball) => ({ ...ball, density: 8 })),
+  gates: [{ x: LEFT.far + 3.4, y: LEFT.y + 1, h: 2.8, lock: 'red' }],
+  keys: [{ x: RIGHT.far - 1.6, y: RIGHT.y + 2.2, lock: 'red' }],
+  balls: heap(3.6, 5.5, 11, 3, 0.48, SNOW).map((ball) => ({ ...ball, density: 8 })),
 };

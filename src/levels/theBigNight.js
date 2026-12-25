@@ -3,9 +3,9 @@ import { box, clouds, glued, yard } from './shapes.js';
 import { bricks, cracker, heap, rocket } from './toys.js';
 
 const ROOF = { left: 5, right: 14, high: 9.6, low: 7.4, thick: 0.6, top: 13 };
-const DISH = { x: 18, half: 2, floor: -2 };
-const GATE = 24;
-const WALL = { left: 36, right: 38, y: 6.4 };
+const DISH = { x: 18.6, half: 3.3, floor: -2.3 };
+const GATE = 25;
+const WALL = { left: 37, right: 39, y: 5.2 };
 const FIRE = 44;
 const TREE = { x: 58, foot: 3, step: 2.1, tiers: [5, 4, 3, 2] };
 const END = 71; // the brick wall
@@ -34,19 +34,19 @@ export const theBigNight = {
   brushes: ['fineTip', 'pen', 'marker'],
   time: 180,
   bounds: { left: -2, right: RIGHT + 1, bottom: DISH.floor - 1.5, top: 21 },
-  bookmarks: [{ x: 27, y: 0 }, { x: 40.5, y: 0 }],
+  bookmarks: [{ x: 28, y: 0 }, { x: 40.5, y: 0 }],
   fires: [{ x: FIRE, y: 0, w: 1.5 }],
   solids: [
     yard([[-1, 0], [DISH.x - DISH.half - 1.2, 0], [DISH.x - DISH.half, DISH.floor], [DISH.x + DISH.half, DISH.floor], [DISH.x + DISH.half, 0], [WALL.left, 0], [WALL.left, WALL.y], [WALL.right, WALL.y], [WALL.right, 0], [RIGHT, 0]], 30),
     { color: STONE, superglue: true, permanent: true, points: poly([ROOF.left, ROOF.high - ROOF.thick], [ROOF.right, ROOF.low - ROOF.thick], [ROOF.right, ROOF.low], [ROOF.left + 0.6, ROOF.high], [ROOF.left + 0.6, ROOF.top + 1], [ROOF.left, ROOF.top + 1]) },
     glued(ROOF.right, ROOF.low - ROOF.thick, ROOF.right + 0.45, ROOF.top),
     { color: STONE, superglue: true, permanent: true, points: box(GATE - 0.8, 2.8, GATE + 0.8, 30) },
-    glued(29.6, 1.8, 30, 2.2),
-    glued(33.8, 1.8, 34.2, 2.2),
+    glued(30.2, 1.8, 30.6, 2.2),
+    glued(35, 1.8, 35.4, 2.2),
     ...TREE.tiers.map(tier),
     { color: STONE, superglue: true, permanent: true, points: box(END - 0.2, 4.2, END + 2.2, 30) },
   ],
-  scales: [{ x: DISH.x, y: DISH.floor, w: 3, needs: 75, lock: 'red', wire: [[DISH.x + 1.7, DISH.floor - 0.4], [GATE, DISH.floor - 0.4], [GATE, -0.2]] }],
+  scales: [{ x: DISH.x, y: DISH.floor, w: 5.4, needs: 110, lock: 'red', wire: [[DISH.x + 3, DISH.floor - 0.4], [GATE, DISH.floor - 0.4], [GATE, -0.2]] }],
   gates: [{ x: GATE, y: 0, h: 2.8, lock: 'red' }],
   blocks: [
     ...[0, 1, 2, 3, 4, 5].map((i) => cracker(53.5 + i * 1.8, 0, { h: 0.9, density: i ? 14 : 150, bang: 1.2, color: COLORS[i % 5] })),
@@ -56,6 +56,6 @@ export const theBigNight = {
     ...[0, 1, 2, 3].map((i) => rocket(64.9 + i * 1.7, 0.85, { h: 1.4, bang: 1.5, color: COLORS[i], angle: 0.1 * (1.5 - i) })),
     ...bricks(END, 0, 2, 6, { w: 1, h: 0.68, density: 85 }),
   ],
-  balls: heap(ROOF.left + 0.7, ROOF.high + 0.05, 8, 5, 0.48, SNOW),
+  balls: heap(ROOF.left + 0.7, ROOF.high + 0.05, 8, 3, 0.48, SNOW),
   clouds: clouds([[2, 11, 1], [21, 11.5, 1.2], [32, 10.5, 1.3], [45, 12, 1.3], [80, 11, 1.4]]),
 };

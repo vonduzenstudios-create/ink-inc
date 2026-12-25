@@ -37,6 +37,24 @@ export function yard(profile, sky) {
   };
 }
 
+/** A curve through [x, y] points, for slopes on which things shouldn't lose their speed on corners. */
+export function smooth(points, step = 0.8) {
+  const slopes = points.map((_, i) => {
+    const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]];
+    return (b[1] - a[1]) / (b[0] - a[0]);
+  });
+  return points.slice(1).flatMap(([x1, y1], i) => {
+    const [x0, y0] = points[i];
+    const w = x1 - x0;
+    const n = Math.max(1, Math.round(w / step));
+    return Array.from({ length: n }, (_, k) => {
+      const t = (k + 1) / n;
+      const y = (1 + 2 * t) * (1 - t) ** 2 * y0 + t * (1 - t) ** 2 * w * slopes[i] + t * t * (3 - 2 * t) * y1 + t * t * (t - 1) * w * slopes[i + 1];
+      return [x0 + w * t, y];
+    });
+  });
+}
+
 /** Clouds from [x, y, scale]. */
 export const clouds = (list) => list.map(([x, y, scale]) => ({ x, y, scale, color: CLOUD }));
 
