@@ -8,8 +8,12 @@ export const page = {
   time: { value: 0 },
   /** 0 is full colour, 1 is pencil gray. */
   drain: { value: 0 },
-  /** How dark the sky of the page is painted, from 0 to 1. */
-  night: { value: 0 },
+  /** Colours that are washed over the paper, from the bottom of the page to the top, and stars in them if it is starry. */
+  sky: {
+    amount: { value: 0 }, low: { value: new THREE.Color() }, high: { value: new THREE.Color() }, stars: { value: new THREE.Color() }, starry: { value: 0 },
+  },
+  /** The colour of water: of its lines, the same as a plain screen colour for washes, and whether it is another than usual. */
+  water: { line: { value: new THREE.Color(CLOUD) }, screen: { value: new THREE.Vector3() }, dyed: { value: 0 } },
   /** Which way things fall. It turns when the page is tipped (see core/tilt.js). */
   down: { value: new THREE.Vector2(0, -1) },
   /** Left edge of the page, and the top, in world metres. */
@@ -21,6 +25,16 @@ export const page = {
   /** Recent knocks that make the colour spread: x, y, strength now. */
   impacts: { value: Array.from({ length: MAX_IMPACTS }, () => new THREE.Vector3()) },
 };
+
+/** Give all water another colour, or with null its own again. */
+export function dyeWater(color) {
+  const { line, screen, dyed } = page.water;
+  const hex = color ?? CLOUD;
+  line.value.set(hex);
+  screen.value.set((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
+  dyed.value = color === null ? 0 : 1;
+}
+dyeWater(null);
 
 /** A colour as it is written in a shader. */
 export const rgb = (hex) => {
@@ -127,7 +141,7 @@ export function createPaper() {
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       depthWrite: false,
-      uniforms: { ...paperUniforms(), night: page.night, time: page.time },
+      uniforms: { ...paperUniforms(), sky: page.sky.amount, skyLow: page.sky.low, skyHigh: page.sky.high, stars: page.sky.stars, starry: page.sky.starry, time: page.time },
       vertexShader: /* glsl */ `
         varying vec2 world;
         void main() {
@@ -139,25 +153,30 @@ export function createPaper() {
         varying vec2 world;
         ${NOISE_GLSL}
         ${DRAIN_GLSL}
-        uniform float night;
+        uniform float sky;
+        uniform vec3 skyLow;
+        uniform vec3 skyHigh;
+        uniform vec3 stars;
+        uniform float starry;
         uniform float time;
         ${PAPER_GLSL}
 
-        // An evening sky in watercolour, light enough to read ink on, with stars that twinkle.
-        vec3 nightAt(vec2 p, vec3 c) {
+        // A sky in watercolour, with stars that twinkle.
+        vec3 skyAt(vec2 p, vec3 c) {
           float high = smoothstep(-16.0, -1.0, p.y - corner.y);
-          float wash = night * (0.55 + 0.45 * high) * (0.86 + 0.28 * cloudy(p * 0.22 + 3.0));
-          c *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.94), vec3(0.2, 0.27, 0.62), high), min(1.0, wash));
+          float wash = sky * (0.55 + 0.45 * high) * (0.86 + 0.28 * cloudy(p * 0.22 + 3.0));
+          c *= mix(vec3(1.0), mix(skyLow, skyHigh, high), min(1.0, wash));
+          if (starry == 0.0) return c;
           vec2 cell = floor(p / 1.7);
           vec2 at = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 9.1))) * 1.7;
           float lit = step(0.5, hash(cell + 4.7)) * (0.65 + 0.35 * sin(time * 1.6 + hash(cell + 2.3) * 40.0));
           vec2 d = abs(p - at) / (0.09 + 0.1 * hash(cell + 6.5));
           float star = 1.0 - smoothstep(0.75, 1.0, sqrt(d.x) + sqrt(d.y));
-          return mix(c, vec3(1.0, 0.96, 0.78), star * lit * night);
+          return mix(c, stars, star * lit * sky);
         }
         void main() {
           vec3 c = paperAt(world);
-          if (night > 0.0) c = nightAt(world, c);
+          if (sky > 0.0) c = skyAt(world, c);
           gl_FragColor = vec4(drained(c), 1.0);
           #include <colorspace_fragment>
         }`,

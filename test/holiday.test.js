@@ -41,7 +41,7 @@ test('a holiday is only for looks', () => {
     const physics = createPhysics();
     const { RAPIER, world } = physics;
     const level = buildLevel(data, { RAPIER, world, physics, scene: new THREE.Scene() });
-    level.holiday?.render(1 / 60);
+    level.look?.render(1 / 60, data.spawn);
     const count = [world.bodies.len(), world.colliders.len()];
     level.dispose();
     physics.dispose();

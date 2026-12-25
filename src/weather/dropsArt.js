@@ -25,6 +25,7 @@ export class DropsArt {
       return mesh;
     };
     this.meshes = [make(1, INK, DEPTH), make(0.62, CLOUD, DEPTH + 0.01)];
+    this.meshes[1].material.color = page.water.line.value;
   }
 
   /** Something hit the water here. */
