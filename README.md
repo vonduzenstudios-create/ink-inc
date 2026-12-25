@@ -206,6 +206,7 @@ A level with `holiday: {}` is dressed for winter, which is only for looks and ne
 
 - `snow: 0.5` is how hard it snows, from 0 to 1. Leave it at 0 for a page that is indoors.
 - `lights: [[[x, y], [x, y], ...], ...]` are strings of coloured lights in the background, each hung between its nails.
+- `snowmen: [{ x, y, h }]` are snowmen in the background that stand on the ground at (x, y). `way: -1` turns one to the left, and `scarf` is a color.
 - `night: true`, or how dark from 0 to 1, paints an evening sky with stars, and `moon: { x, y, r }` hangs a moon in it.
 
 `SNOW`, `ICE` and `PINE` in `src/art/palette.js` are colors for the ground, ice and trees. The art is in `src/art/holiday.js` and `src/core/snowCover.js`.

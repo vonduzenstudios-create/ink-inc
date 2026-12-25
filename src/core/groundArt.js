@@ -21,8 +21,9 @@ export class GroundArt {
   /**
    * @param rings its outline, and then any holes, which run the other way round
    * @param isOpen in a level with snow, tells whether nothing is above a place
+   * @param ice whether it is slippery, which shows by the light on it
    */
-  constructor(rings, color, thorns, isOpen = null) {
+  constructor(rings, color, thorns, { isOpen = null, ice = false } = {}) {
     const [points, ...holes] = rings;
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
@@ -34,9 +35,10 @@ export class GroundArt {
       for (const geometry of solid) geometry.dispose();
       for (const hole of holes) this.#shape.children[0].material.userData.soakFrom(hole, { asDrawn: true });
     }
-    this.#snow = isOpen && new SnowCover(rings, thorns, isOpen);
-    this.#tufts = isOpen ? new THREE.Group() : grassTufts(rings, color, thorns);
-    this.group.add(this.#shape, this.#snow?.group ?? this.#tufts);
+    this.#snow = isOpen && !ice ? new SnowCover(rings, thorns, isOpen) : null;
+    this.#tufts = ice ? glints(rings) : isOpen ? new THREE.Group() : grassTufts(rings, color, thorns);
+    this.group.add(this.#shape, this.#tufts);
+    if (this.#snow) this.group.add(this.#snow.group);
   }
 
   /** Draw what is left, given as pieces, after `erased` was taken away. Both are areas, see clip.js. */
@@ -81,6 +83,24 @@ export class GroundArt {
       mesh.geometry = geometries[i];
     });
   }
+}
+
+/** Light on ice: slanted strokes under its upper edges, each placed where it is, so that it goes with the ice. */
+function glints(rings) {
+  const group = new THREE.Group();
+  const material = lineMaterial(0xffffff);
+  for (const points of rings) points.forEach((b, i) => {
+    const a = points[(i + 1) % points.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if ((b.x - a.x) / length < 0.6) return;
+    for (let d = 0.6; d < length - 0.2; d += 1.1 + 0.9 * Math.abs(Math.sin(d * 7.7 + i))) {
+      const long = 0.24 + 0.2 * Math.abs(Math.sin(d * 3.3));
+      const mesh = new THREE.Mesh(lineGeometry([{ x: 0, y: -0.24 }, { x: -long, y: -0.24 - long }], 0.07), material);
+      mesh.position.set(a.x + ((b.x - a.x) * d) / length, a.y + ((b.y - a.y) * d) / length, 0.012);
+      group.add(mesh);
+    }
+  });
+  return group;
 }
 
 /** A piece that was cut loose, drawn around its middle. */

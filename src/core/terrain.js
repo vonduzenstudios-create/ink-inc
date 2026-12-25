@@ -26,16 +26,16 @@ const MARGIN = 100; // metres around the page
  * thorns stand on.
  */
 export class Terrain {
-  /** One for each of the level's solids: { points, color, permanent, superglue, whole, box, pieces }. */
+  /** One for each of the level's solids: { points, color, ice, permanent, superglue, whole, box, pieces }. */
   parts;
   /** The ground that has to be marked as permanent: [{ area, color }]. */
   permanent = [];
   #kept = null; // the area that can't be erased, or null if nothing can be
 
   constructor(level) {
-    this.parts = level.solids.map(({ points, rings = null, color, permanent = false, superglue = false }) => {
+    this.parts = level.solids.map(({ points, rings = null, color, permanent = false, superglue = false, ice = false }) => {
       const whole = areaFrom(points);
-      return { points, rings, color, permanent, superglue, whole, box: boundsOf(whole), pieces: [whole] };
+      return { points, rings, color, ice, permanent, superglue, whole, box: boundsOf(whole), pieces: [whole] };
     });
     if (!level.ink.whiteout) return;
     const marked = [...(level.permanent ?? []), ...neededBoxes(level)].reduce((area, box) => unite(area, boxArea(box)), []);

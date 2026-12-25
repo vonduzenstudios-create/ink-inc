@@ -392,6 +392,7 @@ export class Game {
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
     this.level.ground.settle();
+    for (const ball of this.level.snowballs) ball.roll(dt);
     if (this.weather?.paint) this.#flow(dt);
     const { stains } = this.level;
     if (stains.length) {

@@ -91,6 +91,7 @@ import { skyIslands } from './skyIslands.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { snowDay } from './snowDay.js';
+import { snowyDays } from './snowyDays.js';
 import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
 import { springCleaning } from './springCleaning.js';
@@ -159,6 +160,7 @@ export const chapters = [
     levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
+  snowyDays,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

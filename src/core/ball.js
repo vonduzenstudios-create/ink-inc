@@ -1,6 +1,7 @@
 import { Mesh } from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
+import { makeSnowball } from './snowball.js';
 
 const SIDES = 48;
 const LINE = 0.13;
@@ -16,8 +17,11 @@ const KINDS = {
 const turn = (r, t) => ({ x: Math.cos(t) * r, y: Math.sin(t) * r });
 const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => turn(r, from + ((to - from) * i) / n));
 
-/** A ball to play with: { x, y, r, kind, color }, where the kind is one of KINDS, which says the color if there is none. */
-export function makeBall({ x, y, r, kind = 'rubber', color = KINDS[kind].color }, { RAPIER, world, physics }) {
+/** A ball to play with: { x, y, r, kind, color }, where the kind is one of KINDS, which says the color if there is none, or `snow` (see snowball.js). */
+export function makeBall(spec, tools) {
+  if (spec.kind === 'snow') return makeSnowball(spec, tools);
+  const { x, y, r, kind = 'rubber', color = KINDS[kind].color } = spec;
+  const { RAPIER, world, physics } = tools;
   const { density, bounce, friction, slick = false, material, draw } = KINDS[kind];
   const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));

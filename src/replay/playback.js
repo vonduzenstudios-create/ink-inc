@@ -156,7 +156,7 @@ export class Playback {
     if (jumped) this.ghost.jumpTo(frame);
     else this.ghost.advance(frame, gameDt);
     this.#erase();
-    this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i]?.art, tracks, frame));
+    this.run.movers.forEach((tracks, i) => showMover(this.level.movers[i], tracks, frame));
     this.ink.show(this.time, frame, { stop, dt, jumped });
     this.#showPen(stop, progress);
     this.bits.update(gameDt);
@@ -331,12 +331,14 @@ function placeBody(body, { x, y, angle }, frame) {
   body.setRotation(angle[frame] * ANGLE, false);
 }
 
-function showMover(art, { x, y, angle }, frame) {
-  if (!art) return;
+function showMover(mover, { x, y, angle, r }, frame) {
+  if (!mover) return;
+  const { art } = mover;
   const i = Math.floor(frame);
   const next = Math.min(i + 1, x.length - 1);
   const mix = (track) => track[i] + (track[next] - track[i]) * (frame - i);
   art.position.x = mix(x) / 100;
   art.position.y = mix(y) / 100;
   art.rotation.z = mix(angle) * ANGLE;
+  if (r) mover.show?.(mix(r) / 100);
 }

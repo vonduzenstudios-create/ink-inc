@@ -1,5 +1,6 @@
 import { BONES } from './poses.js';
 import { BODY, MOVE, PUSH } from './tuning.js';
+import { ICY } from '../core/slippery.js';
 import { Senses } from './senses.js';
 
 const approach = (value, target, amount) =>
@@ -99,6 +100,7 @@ export class Motor {
     this.skidding = false;
     this.surfaceSpeed = 0; // along the ground, relative to it
     this.jumping = false; // rising from a jump that can still be cut short
+    this.gliding = false; // on ice, or in the air since then
     this.sinceGround = Infinity;
     this.sinceJumpPress = Infinity;
     this.sinceWall = Infinity;
@@ -246,6 +248,7 @@ export class Motor {
 
     if (grounded) {
       this.ground = { ...hit, velocity: under };
+      this.gliding = Boolean(hit.body?.isFixed()) && hit.collider.friction() <= ICY;
       this.sinceGround = 0;
       this.jumping = false;
       this.lastWallJump = null;
@@ -283,6 +286,7 @@ export class Motor {
       rate = MOVE.groundTurn;
       if (Math.abs(before) > 4 && !this.skidding) this.emit('skid');
     }
+    if (this.gliding) rate = this.crouching || !input.x || Math.abs(before) > MOVE.runSpeed ? MOVE.iceBrake : before * input.x < 0 ? MOVE.iceTurn : MOVE.iceAccel;
     this.skidding = !this.crouching && input.x !== 0 && before * input.x < 0;
 
     if (input.x) {
@@ -314,7 +318,9 @@ export class Motor {
     if (body?.isDynamic() && input.x && this.senses.blocked(pos, input.x)) rate = Math.min(rate, MAX_KICK / dt);
 
     const start = before + carry.change;
-    this.standOn(dt, tangent, start, approach(start, target, rate * dt), carry, vel);
+    let speed = approach(start, target, rate * dt);
+    if (this.gliding) speed = clamp(speed + MOVE.iceGravity * dt * (this.down.x * tangent.x + this.down.y * tangent.y), -MOVE.iceTopSpeed, MOVE.iceTopSpeed);
+    this.standOn(dt, tangent, start, speed, carry, vel);
   }
 
   /** How fast a crouched player changes speed. One who was running slides on for a bit. */
@@ -500,6 +506,7 @@ export class Motor {
       if (!input.x) rate = MOVE.airBrake;
       else if (vel.x * input.x < 0) rate = MOVE.airTurn;
       else if (Math.abs(vel.x) > MOVE.runSpeed) rate = MOVE.airBrake; // keep extra speed for a while
+      if (this.gliding && vel.x * input.x >= 0 && (!input.x || Math.abs(vel.x) > MOVE.runSpeed)) rate = MOVE.glideBrake;
       // In the air they can't push anything loose harder than with their feet on the ground.
       if (input.x && this.senses.wall(pos, input.x)?.body?.isDynamic()) rate = Math.min(rate, MOVE.pushAccel);
       vel.x = approach(vel.x, target, rate * dt);
