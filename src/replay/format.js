@@ -2,7 +2,7 @@
  * The replay format. A run is saved as what could be seen, not as what was pressed, so it plays
  * back the same after the physics or a level is changed.
  *
- * This module has no imports and only uses what browsers, Node and Workers all have, so a
+ * This module imports nothing but plain rules and only uses what browsers, Node and Workers all have, so a
  * server can read replays too. Replays may come from strangers: decode() checks everything.
  *
  * A run is:
@@ -84,6 +84,8 @@
  * angles are in ANGLE steps, and `spent` is thousandths of a unit of ink. All the ink used in
  * a run is in lines, pours and paints: refused and cancelled ones are not there.
  */
+
+import { basketsOf } from '../core/goal.js';
 
 export const VERSION = 1;
 export const FRAME_RATE = 60;
@@ -352,10 +354,10 @@ export function checkLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'trees']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'baskets', 'windows', 'trees']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check(list(level.trees ?? [], 10).every(({ h, tiers = 3 }) => h >= 2 && h <= 60 && Number.isInteger(tiers) && tiers >= 1 && tiers <= 20), 'level');
-  check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
   check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'bowling'].includes(kind)), 'level');
@@ -389,10 +391,9 @@ export function checkLevel(level) {
     place({ x, y });
     check(w >= 1 && w <= 200, 'level');
   }
-  if (level.basket !== undefined) {
-    place(level.basket);
-    check(level.basket.w >= 0.2 && level.basket.w <= 100 && level.basket.h >= 0.2 && level.basket.h <= 100, 'level');
-  }
+  if (level.basket !== undefined) place(level.basket);
+  check(basketsOf(level).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
+  check((level.windows ?? []).every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);
@@ -405,6 +406,10 @@ export function checkLevel(level) {
     place(wind);
     check(wind.w > 0 && wind.h > 0 && Math.hypot(wind.vx ?? 0, wind.vy ?? 0) <= 60, 'level');
     check((wind.gust ?? 0) >= 0 && (wind.gust ?? 0) <= 1 && (wind.shelter ?? 0) >= 0 && (wind.shelter ?? 0) <= 1, 'level');
+  }
+  for (const draft of list(level.drafts ?? [], 20)) {
+    place(draft);
+    check(draft.w > 0 && draft.w <= 50 && draft.h > 0 && draft.h <= 100 && Math.abs(draft.speed) <= 60 && (draft.over ?? 4) > 0 && (draft.over ?? 4) <= 50, 'level');
   }
   if (winds.length) {
     const across = (key, size) => Math.max(...winds.map((w) => w[key] + w[size])) - Math.min(...winds.map((w) => w[key]));

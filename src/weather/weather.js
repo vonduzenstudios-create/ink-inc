@@ -1,5 +1,6 @@
 import { downOf } from '../core/tilt.js';
 import { AIR_DENSITY, airOf } from './air.js';
+import { Drafts, withDrafts } from './drafts.js';
 import { DROP, DROP_AREA, Paint } from './paint.js';
 import { FILM, Pool, WATER_DENSITY } from './pool.js';
 import { CELL, Silhouette } from './silhouette.js';
@@ -60,11 +61,13 @@ export class Weather {
   #isFresh = true; // until the first step after a start or a jump in a recording
   #shapes = new Map(); // key: { silhouette, object, sides }
 
-  constructor({ water = [], winds = [], solids = [], bounds, ink }, gravity = 20) {
+  constructor({ water = [], winds = [], drafts = [], solids = [], bounds, ink }, gravity = 20) {
     this.top = bounds?.top ?? Infinity;
     this.gravity = gravity;
     this.pools = water.length ? [new Pool(water, solids, gravity, bounds)] : [];
-    this.air = winds.length ? airOf(winds, solids, this.pools) : null;
+    /** The warm air over fires. It has to be told which of them burn (`isLit`). */
+    this.drafts = drafts.length ? new Drafts(drafts) : null;
+    this.air = withDrafts(winds.length ? airOf(winds, solids, this.pools) : null, this.drafts);
     /** Drops of water that the player paints. */
     this.paint = ink?.watercolor ? new Paint(solids, gravity, (bounds?.bottom ?? -Infinity) - 10) : null;
   }
@@ -258,6 +261,7 @@ export class Weather {
     if (body && this.paint && push.painted > WATER_HOLDS * body.mass() * this.gravity) this.#afloat.add(body.handle);
     if (!body) return;
     const loads = push.apply(dt);
+    this.drafts?.hold(body, dt);
     object.onLoad?.(loads);
   }
 
