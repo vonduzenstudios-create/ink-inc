@@ -2,6 +2,7 @@ import { Group, Mesh } from 'three';
 import { lineGeometry, lineMaterial, outlinedShape } from '../../art/lines.js';
 
 export const CHOCOLATE = 0x8a5a3c;
+const MILK = 0xc08a66; // the lighter brown inside its lines
 const DENSITY = 60;
 const MELTS = 3.2; // seconds in the heat until a piece is gone, however big it is
 const STEP = 0.06; // metres that melt at a time
@@ -25,7 +26,7 @@ export function makeChocolate({ x, y, w, h, bunny = false, density = DENSITY }, 
   art.add(inner);
   const [a, b] = [w / 2 - 0.07, h / 2 - 0.07];
   const outline = bunny ? BUNNY.map(([px, py]) => ({ x: px * a, y: py * b })) : corners(a, b);
-  inner.add(...outlinedShape(outline, CHOCOLATE, { movable: true, line: 0.14, inner: 0.05, gap: 0.13 }).children);
+  inner.add(...outlinedShape(outline, CHOCOLATE, { fill: MILK, movable: true, line: 0.14, inner: 0.05, gap: 0.13 }).children);
   const line = (points, width, color) => {
     const mesh = new Mesh(lineGeometry(points, width), lineMaterial(color));
     mesh.position.z = 0.015;

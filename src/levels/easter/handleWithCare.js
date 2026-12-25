@@ -1,6 +1,6 @@
 import { bed } from '../land.js';
 import { clouds } from '../parts.js';
-import { SPRING, egg, meadow } from './garden.js';
+import { egg, meadow, withTrees } from './garden.js';
 
 const START = { y: 5.4, right: 10 };
 const STEP = { y: 3, right: 20 };
@@ -20,7 +20,7 @@ export const handleWithCare = {
   brushes: ['pen', 'marker'],
   time: 100,
   bounds: { left: -2, right: 52, bottom: -3.6, top: 14 },
-  theme: SPRING,
+  theme: withTrees([0.8, START.y, 1.2], [30, GAP.y, 1.4], [50, 0, 1.3]),
   solids: [
     meadow([
       [-1, START.y], [START.right, START.y], [START.right, STEP.y], [STEP.right, STEP.y], [STEP.right, GAP.floor], [GAP.right, GAP.floor], [GAP.right, GAP.y], [LOW.left, GAP.y], [LOW.left, 0],

@@ -21,7 +21,7 @@ export const downTheRabbitHole = {
   brushes: [],
   time: 120,
   bounds: { left: -1.5, right: 39.5, bottom: B - 2.2, top: 9 },
-  theme: { ...SPRING, trees: [{ x: 13.5, y: 0, size: 1.3 }, { x: 24, y: 0, size: 1.5 }], burrows: [A, B].flatMap((y) => [L, M, R].map(([left, right]) => ({ x: left, y, w: right - left, h: -THICK - A }))) },
+  theme: { ...SPRING, trees: [{ x: 13.5, y: 0, size: 1.3 }, { x: 24, y: 0, size: 1.5 }], burrows: [[A, -THICK], [B, A - THICK]].flatMap(([y, top]) => [L, M, R].map(([left, right]) => ({ x: left, y, w: right - left, h: top - y }))) },
   solids: [
     layer(0, 38, 0, -THICK, [8, 29], 0x4fae4a),
     layer(0, 38, A, A - THICK, [3.5, 9.5, 19, 28.5, 35]),

@@ -1,5 +1,5 @@
 import { clouds } from '../parts.js';
-import { SPRING, egg, hollow, meadow, slot, sunk, vat } from './garden.js';
+import { egg, hollow, meadow, slot, sunk, vat, withTrees } from './garden.js';
 
 const BLUE = [14, 19];
 const YELLOW = [26, 31];
@@ -17,7 +17,7 @@ export const trueColors = {
   brushes: ['pen'],
   time: 130,
   bounds: { left: -2, right: 48.5, bottom: -2.6, top: 12.5 },
-  theme: SPRING,
+  theme: withTrees([12.4, 0, 1.3], [24.4, 0, 1.2], [41.4, 0, 1.6]),
   solids: [
     meadow([[-1, 6.1], [0.4, 5.2], [3.2, 5.2], [3.2, 3.4], [4.3, 2.6], [7, 2.6], [7, 0.8], [8.3, 0], ...hollow(...BLUE), ...slot(AT.blue), ...hollow(...YELLOW), ...slot(AT.green), ...slot(AT.yellow), [46.4, 0], [47.5, 0.9]], { sky: 22 }),
   ],

@@ -8,6 +8,8 @@ import { land } from '../land.js';
 
 export const EARTH = 0xb98a5a;
 export const SPRING = { name: 'easter' };
+/** The same with trees in the background, each as [x, y, size]. */
+export const withTrees = (...trees) => ({ ...SPRING, trees: trees.map(([x, y, size]) => ({ x, y, size })) });
 
 /** The ground of a page as one outline, as in land.js. */
 export const meadow = (line, { sky = 26, bottom = Math.min(...line.map(([, y]) => y)) - 8 } = {}) => ({ color: GRASS, points: land(line, { sky, bottom }) });

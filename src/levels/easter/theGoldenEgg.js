@@ -25,7 +25,7 @@ export const theGoldenEgg = {
   brushes: ['pen', 'marker', 'fineTip'],
   time: 180,
   bounds: { left: -2, right: 85, bottom: -3, top: 16 },
-  theme: { ...SPRING, trees: [{ x: 7.4, y: 0, size: 1.3 }, { x: 31.8, y: CLIFF.y, size: 1.2 }, { x: 46, y: CLIFF.y, size: 1.6 }, { x: 58.8, y: 0, size: 1.2 }, { x: 77, y: 0, size: 1.5 }], burrows: [{ x: CLIFF.left + CLIFF.wall, y: 0, w: CLIFF.right - CLIFF.left - 2 * CLIFF.wall, h: CLIFF.ceiling }] },
+  theme: { ...SPRING, trees: [{ x: 7.4, y: 0, size: 1.3 }, { x: 31.8, y: CLIFF.y, size: 1.2 }, { x: 46, y: CLIFF.y, size: 1.6 }, { x: 63.8, y: 0, size: 1.2 }, { x: 77, y: 0, size: 1.5 }], burrows: [{ x: CLIFF.left + CLIFF.wall, y: 0, w: CLIFF.right - CLIFF.left - 2 * CLIFF.wall, h: CLIFF.ceiling }] },
   solids: [
     meadow([[-1, 1], [0.6, 0], ...hollow(...YELLOW), ...hollow(...BLUE), ...slot(BASKET), ...pit(HOLES.in, 0), ...pit(HOLES.on, 0), ...pit(HOLES.out, 0), [83, 0], [84, 0.9]], { sky: 28 }),
     stuck(2.4, 4.6, 6.2, 5.2),

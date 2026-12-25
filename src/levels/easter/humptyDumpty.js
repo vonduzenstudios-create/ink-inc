@@ -1,7 +1,7 @@
 import { STONE } from '../../art/palette.js';
 import { bed } from '../land.js';
 import { clouds } from '../parts.js';
-import { SPRING, meadow, shape, stuck } from './garden.js';
+import { meadow, shape, stuck, withTrees } from './garden.js';
 
 const BRICK = 0xd0705c;
 const WALL = { left: 9, right: 11.4, top: 5 };
@@ -22,7 +22,7 @@ export const humptyDumpty = {
   brushes: [],
   time: 90,
   bounds: { left: -2, right: 51.5, bottom: -4, top: 15.5 },
-  theme: SPRING,
+  theme: withTrees([5.4, 0, 1.4], [14.6, 0, 1.6], [44, 0, 1.4]),
   permanent: [{ x: -2, y: -6, w: 56, h: 6 }],
   solids: [
     meadow([[-1, 0], [WELL.left - 1, 0], [WELL.left, -0.5], [WELL.left, WELL.floor], [WELL.right, WELL.floor], [WELL.right, -0.5], [WELL.right + 1, 0], [50.5, 0]], { sky: 26 }),

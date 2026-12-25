@@ -1,6 +1,6 @@
 import { STONE } from '../../art/palette.js';
 import { clouds } from '../parts.js';
-import { SPRING, meadow, pit, shape, stuck } from './garden.js';
+import { meadow, pit, shape, stuck, withTrees } from './garden.js';
 
 const [IN, OUT] = [7, 13]; // the first pair of holes
 const SHELF = { left: 15.3, right: 20, y: 8 };
@@ -21,7 +21,7 @@ export const leapsAndBounds = {
   brushes: ['pen', 'marker'],
   time: 120,
   bounds: { left: -2, right: 60, bottom: -3, top: 17 },
-  theme: SPRING,
+  theme: withTrees([3.6, 0, 1.2], [26.6, 0, 1.5], [32.2, CLIFF.y, 1.2], [54, 0, 1.4]),
   solids: [
     meadow([[-1, 0], ...pit(IN, 0), ...pit(OUT, 0), [CLIFF.left, 0], [CLIFF.left, CLIFF.y], [CLIFF.right, CLIFF.y], [CLIFF.right, 0], ...pit(LOW, 0), ...pit(HIGH, 0), [WALL.left, 0], [WALL.left, WALL.y], [WALL.right, WALL.y], [WALL.right, 0], [59, 0]], { sky: 28 }),
     shape([[SHELF.left, SHELF.y - 0.7], [SHELF.right + 0.7, SHELF.y - 0.7], [SHELF.right + 0.7, SHELF.y + 4.5], [SHELF.right, SHELF.y + 4.5], [SHELF.right, SHELF.y], [SHELF.left, SHELF.y]]),

@@ -1,5 +1,5 @@
 import { clouds } from '../parts.js';
-import { SPRING, meadow, shape, stuck } from './garden.js';
+import { meadow, shape, stuck, withTrees } from './garden.js';
 
 const A = { left: 8.7, right: 19, y: 6 };
 const BASIN = { left: 22, right: 26.5, y: 2 };
@@ -18,7 +18,7 @@ export const aprilShowers = {
   brushes: [],
   time: 120,
   bounds: { left: -2, right: 52, bottom: -2, top: 20 },
-  theme: SPRING,
+  theme: withTrees([4.8, 0, 1.2], [31.4, B.y, 1.5], [44, 4.4, 1.4]),
   solids: [
     meadow([[-1, 0], [A.left, 0], [A.left, A.y], [A.right, A.y], [BASIN.left, BASIN.y], [BASIN.right, BASIN.y], [BASIN.right, B.y], [B.right, B.y], [B.right, 4.4], [51, 4.4]], { sky: 32 }),
     stuck(11, A.y + 3, 17, A.y + 4),

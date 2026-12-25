@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial } from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../lines.js';
-import { DOOR, GRASS, INK, WOOD } from '../palette.js';
+import { DOOR, GRASS, INK } from '../palette.js';
 import { eggArt, eggOutline, EGG_COLORS } from '../../core/easter/eggArt.js';
 
 /*
@@ -13,7 +13,8 @@ import { eggArt, eggOutline, EGG_COLORS } from '../../core/easter/eggArt.js';
 
 const [HILLS, WALLS, PIPES, TREES, PETALS] = [-7.6, -7, -6.4, -5, 4.6];
 const PINK = 0xff8fc0;
-const BLOSSOM = [0xffb3d3, 0xffc9df, 0xff9cc6];
+const BLOSSOM = [0xffcbe0, 0xffd9e8, 0xffbdd8];
+const FAR = { trunk: 0xd9bfa3, bark: 0xb39474, edge: 0xdc8fb2 }; // paler than what stands on the page, so that nobody tries to climb the trees
 const TULIPS = [0xe5484d, PINK, DOOR, 0xb06fd8, 0xf0843a];
 const COCOA = 0x8a5a3c;
 const EDGE = 12; // metres that the hills go on past the page
@@ -47,7 +48,8 @@ function hills({ left, right }, horizon) {
     const from = left - EDGE;
     const n = Math.ceil((right - left + 2 * EDGE) / 0.8);
     const top = Array.from({ length: n + 1 }, (_, k) => from + k * 0.8).map((x) => [x, horizon + high + wave * (Math.sin(x * long + shift) * 0.7 + Math.sin(x * long * 2.3 + shift * 2) * 0.3)]);
-    fill(group, [[from, horizon], [top.at(-1)[0], horizon], ...[...top].reverse()], color, i * 0.05, opacity);
+    const foot = horizon - (i === rows.length - 1 ? 6 : 0); // so that it also shows in pits
+    fill(group, [[from, foot], [top.at(-1)[0], foot], ...[...top].reverse()], color, i * 0.05, opacity);
     line(group, top, 0.05, color, i * 0.05 + 0.02);
   });
   group.position.z = HILLS;
@@ -58,19 +60,19 @@ function hills({ left, right }, horizon) {
 function tree({ x, y, size = 1 }, k) {
   const group = new Group();
   const trunk = [[-0.24, 0], [0.24, 0], [0.16, 0.9], [0.14, 1.9], [-0.12, 1.9], [-0.14, 0.9]];
-  fill(group, trunk, WOOD, 0);
-  line(group, trunk, 0.09, INK, 0.01, true);
+  fill(group, trunk, FAR.trunk, 0);
+  line(group, trunk, 0.07, FAR.bark, 0.01, true);
   const crown = new Group();
   crown.position.y = 1.7;
   group.add(crown);
   const puffs = [[-0.95, 0.5, 0.78], [0.95, 0.55, 0.8], [0, 0.35, 0.85], [-0.55, 1.25, 0.8], [0.6, 1.3, 0.78], [0, 1.85, 0.72]];
-  for (const [px, py, r] of puffs) line(crown, circle(px, py, r), 0.17, INK, 0.02, true);
+  for (const [px, py, r] of puffs) line(crown, circle(px, py, r), 0.12, FAR.edge, 0.02, true);
   puffs.forEach(([px, py, r], i) => fill(crown, circle(px, py, r), BLOSSOM[(i + k) % BLOSSOM.length], 0.03 + i * 0.001));
   for (let i = 0; i < 16; i++) {
     const [px, py, r] = puffs[i % puffs.length];
     const t = chance(k * 13 + i) * 6.3;
     const far = r * 0.75 * Math.sqrt(chance(k * 7 + i + 0.5));
-    line(crown, [[px + Math.cos(t) * far, py + Math.sin(t) * far]], 0.1 + 0.06 * (i % 3), i % 4 ? 0xffffff : 0xe8619c, 0.05);
+    line(crown, [[px + Math.cos(t) * far, py + Math.sin(t) * far]], 0.1 + 0.06 * (i % 3), i % 4 ? 0xffffff : 0xf08db8, 0.05);
   }
   group.position.set(x, y, TREES);
   group.scale.setScalar(size);
@@ -138,7 +140,7 @@ function butterfly(home, color, k) {
 function burrowRoom(room, k) {
   const group = new Group();
   const { x, y, w, h } = room;
-  fill(group, box(room), 0x8f6747, 0, 0.3);
+  fill(group, box(room), 0xe3d3c4, 0, 0.92);
   for (let i = 0; i < w / 1.6; i++) {
     const at = x + 0.6 + i * 1.6 + 0.7 * chance(k * 5 + i);
     const long = 0.3 + 0.9 * chance(k * 3 + i);
@@ -210,7 +212,7 @@ function factory(room) {
     works.add(wheel.group);
     renders.push(wheel.render);
   }
-  const shelf = { x: x + w * 0.63, y: y + h * 0.42 };
+  const shelf = { x: x + w * 0.585, y: y + h * 0.42 };
   line(works, [[shelf.x - 0.4, shelf.y], [shelf.x + 4.4, shelf.y]], 0.16, INK, 0.1);
   for (let i = 0; i < 5; i++) {
     const egg = eggArt(0.32, { color: i % 2 ? COCOA : EGG_COLORS[i], kind: i, line: 0.07 });
@@ -230,18 +232,6 @@ function factory(room) {
     }
   });
   return { group, render: (dt) => renders.forEach((render) => render(dt)) };
-}
-
-/** Places on level ground where trees have room, for pages that don't say where they stand. */
-function placesFor([ground]) {
-  const places = [];
-  ground?.points.forEach((b, i, points) => {
-    const a = points[(i + 1) % points.length];
-    if (b.x - a.x < 6 || Math.abs(a.y - b.y) > 0.01) return;
-    const n = Math.max(1, Math.floor((b.x - a.x) / 13));
-    for (let k = 0; k < n; k++) places.push({ x: a.x + ((k + 0.32 + 0.36 * chance(a.x + k)) / n) * (b.x - a.x), y: a.y, size: 1.15 + 0.5 * chance(b.x + k * 3) });
-  });
-  return places;
 }
 
 /** Tulips, daisies and grass. What isn't a meadow only has a blade here and there. */
@@ -362,7 +352,7 @@ export const easter = {
     const bounds = data.bounds ?? { left: -10, right: 50 };
     if (settings.horizon !== null) group.add(hills(bounds, settings.horizon ?? 0));
     (settings.burrows ?? []).forEach((room, k) => group.add(burrowRoom(room, k)));
-    const trees = settings.trees ?? placesFor(data.solids);
+    const trees = settings.trees ?? [];
     trees.forEach((spec, k) => live(tree(spec, k)));
     trees.filter((_, k) => k % 2 === 0).forEach(({ x, y }, k) => live(butterfly({ x: x + 3, y: y + 1.9 }, TULIPS[(k * 2 + 1) % TULIPS.length], k)));
     live(petals());

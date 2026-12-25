@@ -32,7 +32,7 @@ export const chocolateFactory = {
     { x: LIFT.x, y: LIFT.h / 2, w: LIFT.w, h: LIFT.h, choco: true },
     { x: LIFT.x, y: LIFT.h + 0.2, w: 2.8, h: 0.4, density: 85, friction: 1, color: STONE },
   ],
-  bookmarks: [{ x: 21.6, y: 0 }],
+  bookmarks: [{ x: 20.8, y: 0 }],
   belts: [{ x: 24.5, y: 0.35, w: 6, speed: -5 }],
   apples: [egg(LIFT.x, LIFT.h + 0.4, { color: 0xf2b632 })],
   baskets: [sunk(NEST)],

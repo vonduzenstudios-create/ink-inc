@@ -26,7 +26,7 @@ export const eggRoll = {
   tilt: true,
   time: 130,
   bounds: { left: -2.5, right: 20.5, bottom: -2, top: 13 },
-  theme: { ...SPRING, bare: true },
+  theme: { ...SPRING, bare: true, trees: [{ x: 14, y: 0, size: 1.4 }] },
   solids: [
     meadow([[-1.4, 0], [19, 0]], { sky: 24 }),
     stuck(-0.6, 0, 0, TOP + 2),

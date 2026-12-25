@@ -1,6 +1,6 @@
 import { bed } from '../land.js';
 import { clouds } from '../parts.js';
-import { SPRING, meadow, stuck } from './garden.js';
+import { meadow, stuck, withTrees } from './garden.js';
 
 const TABLE = { left: 14.5, right: 20, y: 0.86, top: 3 }; // with a crawl space under it
 const BRANCH = { left: 24.6, right: 29, y: 7 };
@@ -19,7 +19,7 @@ export const theEggHunt = {
   brushes: ['pen', 'marker'],
   time: 110,
   bounds: { left: -2, right: 52, bottom: -4, top: 13 },
-  theme: SPRING,
+  theme: withTrees([11.6, 0, 1.4], [31.4, 0, 1.6], [49, 0, 1.2]),
   solids: [
     meadow([[-1, 0], [DITCH.left, 0], [DITCH.left, DITCH.floor], [DITCH.right, DITCH.floor], [DITCH.right, 0], [51, 0]], { sky: 24 }),
     stuck(-1.2, HIGH.y - 0.6, HIGH.right, HIGH.y),
