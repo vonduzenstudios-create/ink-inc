@@ -18,6 +18,7 @@ export const tharSheBlows = {
   par: 5,
   brushes: [],
   time: 100,
+  theme: { name: 'ocean', sun: { x: 21, y: 13 }, palms: [{ x: 1.4, y: 0, h: 4.8 }, { x: 46, y: CLIFF.y, h: 4.4, lean: -0.8 }], gulls: 4 },
   bounds: { left: -2, right: 48, bottom: -10, top: 17 },
   water: [{ x: DOCK - 1, y: SEA, w: CLIFF.x - DOCK + 2 }],
   whales: [

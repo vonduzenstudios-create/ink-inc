@@ -19,6 +19,7 @@ export const xMarksTheSpot = {
   par: 15,
   brushes: ['fineTip', 'pen'],
   time: 180,
+  theme: { name: 'ocean', sun: { x: 50, y: 16.6 }, gulls: 5, palms: [{ x: 11.6, y: 0, h: 5 }, { x: 41.6, y: HIGH, h: 5 }, { x: 79.6, y: HIGH, h: 5.2 }, { x: 93, y: HIGH, h: 5.6 }, { x: 104, y: HIGH, h: 4.8, lean: -0.8 }], cross: { x: (SPOT.left + SPOT.right) / 2, y: HIGH - 0.3 }, trail: [[2, 2.4], [14, 3], [24, 8.6], [44, 14], [60, 9], [66, 3], [74, 8.4], [83, 10], [88, 7.6]] },
   bounds: { left: -2, right: 109, bottom: -10, top: 19 },
   bookmarks: [{ x: 30.4, y: HIGH }, { x: 53, y: HIGH }, { x: 78, y: HIGH }],
   water: [{ x: 14, y: -2.6, w: 15 }, { x: 56, y: 4.8, w: 21 }],

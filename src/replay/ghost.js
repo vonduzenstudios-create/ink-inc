@@ -1,14 +1,18 @@
+import { inward, outward } from '../core/gravity.js';
 import { DEATHS } from '../deaths/index.js';
 import { cleanLook } from '../looks/items.js';
 import { Animator } from '../player/animator.js';
 import { Player } from '../player/player.js';
-import { EVENTS, FOOT_REACH, FRAME_RATE, unpackPose } from './format.js';
+import { ANGLE, EVENTS, FOOT_REACH, FRAME_RATE, unpackPose } from './format.js';
 
 const VELOCITY_SPAN = 2; // frames to each side, which evens out the rounding of saved places
 const FAR = 200; // centimetres in one frame: the player was moved, and didn't run there
 
 /** Stands in for the player's motor. It has what the animation looks at, and moves nothing. */
 class Puppet {
+  turn = 0;
+  toPage = (v) => outward(v, this.turn);
+  toOwn = (v) => inward(v, this.turn);
   body = { translation: () => this.position };
   world = { removeRigidBody() {} };
   position = { x: 0, y: 0 };
@@ -46,7 +50,9 @@ export class Ghost extends Player {
     const { motor } = this;
     Object.assign(motor, unpackPose(player.pose[i]));
     motor.position = { x: mix(player.x) / 100, y: mix(player.y) / 100 };
-    motor.ledge = { point: { x: motor.position.x + mix(player.ledgeX) / 100, y: motor.position.y + mix(player.ledgeY) / 100 } };
+    motor.turn = this.run.turn ? mix(this.run.turn) * ANGLE : 0;
+    const own = motor.toOwn(motor.position);
+    motor.ledge = { point: { x: own.x + mix(player.ledgeX) / 100, y: own.y + mix(player.ledgeY) / 100 } };
     motor.rope = ['rope', 'cross'].includes(motor.state)
       ? { point: motor.ledge.point, s: mix(player.climb) / 100, lean: mix(player.speed) / 100 }
       : null;
@@ -56,7 +62,7 @@ export class Ghost extends Player {
     motor.breath = (player.breath?.[i] ?? 100) / 100;
     motor.headroom = player.climb[i] / 100;
     motor.surfaceSpeed = motor.rope ? 0 : mix(player.speed) / 10;
-    motor.velocity = this.#velocityAt(i);
+    motor.velocity = motor.toOwn(this.#velocityAt(i));
     this.ground = [mix(player.left) / 100, mix(player.right) / 100];
     this.previous = motor.position;
   }

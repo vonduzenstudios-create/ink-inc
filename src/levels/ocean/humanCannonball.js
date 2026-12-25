@@ -20,6 +20,7 @@ export const humanCannonball = {
   par: 20,
   brushes: ['fineTip'],
   time: 110,
+  theme: { name: 'ocean', sun: { x: 50, y: 17.6 }, palms: [{ x: 13.6, y: 0, h: 4.6 }, { x: 41.8, y: 0, h: 4.8 }, { x: 53.6, y: 0, h: 5.2 }, { x: 87, y: 0, h: 5, lean: -0.8 }, { x: 111.4, y: 0, h: 5.2, lean: -0.8 }], boats: [{ x: 21, y: 0, w: 5 }, { x: 80, y: 0, w: 4 }], gulls: 6 },
   bounds: { left: -2, right: 114, bottom: -6, top: 21 },
   water: [{ x: 14, y: SEA, w: 72 }],
   bookmarks: [{ x: 30.6, y: 0 }, { x: 59.4, y: 0 }, { x: 101.6, y: 0 }],

@@ -1,5 +1,6 @@
 import { BONES } from './poses.js';
 import { BODY, MOVE, PUSH, SWIM } from './tuning.js';
+import { EARTH, inward, outward } from '../core/gravity.js';
 import { ICY } from '../core/slippery.js';
 import { Senses } from './senses.js';
 
@@ -7,6 +8,8 @@ const approach = (value, target, amount) =>
   value < target ? Math.min(value + amount, target) : Math.max(value - amount, target);
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const MAX_KICK = 0.6; // metres per second that one step can push back on loose ground
+const TURNS = 9; // radians per second that they can turn to where down is
+const SIDEWAYS = 0.3; // cosine of how far they are turned at which left and right swap for them
 const still = { x: 0, y: 0 };
 
 /** Velocity of a body at a world point. Fixed ground has none. */
@@ -45,13 +48,19 @@ function toWorld(body, local) {
  * States: ground, air, wall (sliding), hang, climb, rope (on one that hangs), cross (under one
  * that is tied at both ends). On the ground and in the air they can also be crouched. The body then
  * gets lower but keeps its feet and its position, which stays where the middle of a standing one is.
+ *
+ * Where things fall another way than down the page, the player turns, by `turn` radians. Everything in here is
+ * as they see it, so up is always up for them: places, speeds and directions are turned around the origin of the
+ * page. toPage() and toOwn() go from one to the other. The body itself is on the page.
  */
 export class Motor {
-  constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null, isUnderWater = () => false }) {
+  constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null, isUnderWater = () => false, gravity = null }) {
     this.findRope = findRope; // looks for a rope near the hands, see Cords.within
     this.isAfloat = isAfloat; // tells whether water holds up a body
     this.isUnderWater = isUnderWater;
     this.diver = false; // whether they wear a diving helmet. The game sets it
+    this.gravity = gravity; // of the level, see core/gravity.js. Without it things fall like the world says
+    this.turn = 0;
     this.world = world;
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
@@ -81,6 +90,9 @@ export class Motor {
   reset(spawn) {
     this.body.setTranslation(spawn, true);
     this.body.setLinvel(still, true);
+    this.turnTo(this.gravity?.isUneven ? this.#down(spawn) : 0);
+    this.mirrored = false; // left and right swap while they are upside down
+    this.askedX = 0;
     this.setCrouch(false);
     this.state = 'air';
     this.stateTime = 0;
@@ -95,6 +107,7 @@ export class Motor {
     this.ropeCooldown = 0;
     this.band = null; // which way elastic throws them, while it does
     this.sinceBand = Infinity;
+    this.heft = 1; // how much things weigh here, as a share of what they do on Earth
     this.jumpIsHeld = false;
     this.pushing = false;
     this.hold = null; // where their hands are on something loose, from the middle of the body
@@ -119,6 +132,71 @@ export class Motor {
     this.events = [];
   }
 
+  /** The way that they would stand at a place on the page, in radians. */
+  #down(at) {
+    const { x, y } = this.gravity.at(at);
+    return Math.atan2(x, -y);
+  }
+
+  turnTo(turn) {
+    this.turn = this.senses.turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.body.setRotation(this.turn, true);
+  }
+
+  /** A place, speed or direction of theirs, as it is on the page, */
+  toPage(v) {
+    return outward(v, this.turn);
+  }
+
+  /** and the other way round. */
+  toOwn(v) {
+    return inward(v, this.turn);
+  }
+
+  /** Turn their feet to where things fall. On something round, what they run at goes with them. */
+  #orient(dt) {
+    const goal = this.#down(this.body.translation());
+    const off = Math.atan2(Math.sin(goal - this.turn), Math.cos(goal - this.turn));
+    if (Math.abs(off) < 1e-6) return;
+    const before = this.toOwn(this.body.linvel());
+    this.turnTo(this.turn + clamp(off, -TURNS * dt, TURNS * dt));
+    if (this.state !== 'air' && this.state !== 'wall') this.body.setLinvel(this.toPage(before), true);
+  }
+
+  /**
+   * Right is right on the screen, also for someone who hangs upside down from a planet. While a key is held it
+   * goes on the same way round, so that nobody turns back halfway around. A zone turns them in one go, so there a key
+   * keeps its way on the screen, and up and down walk along the walls.
+   */
+  #steer(input) {
+    const up = Math.cos(this.turn);
+    const isUpright = Math.abs(up) > SIDEWAYS;
+    const inZone = Boolean(this.gravity?.zoneAt(this.body.translation()));
+    if (input.x !== this.askedX || inZone) {
+      if (isUpright) this.mirrored = up < 0;
+      this.askedX = input.x;
+    }
+    if (inZone && !isUpright && !input.x && input.up !== input.down && (this.state === 'ground' || this.state === 'air')) {
+      return { ...input, x: Math.sign(Math.sin(this.turn)) * (input.up ? 1 : -1), up: false, down: false };
+    }
+    return this.mirrored && input.x ? { ...input, x: -input.x } : input;
+  }
+
+  /** Velocity of a body at a place of theirs. */
+  speedAt(body, point) {
+    return this.toOwn(velocityAt(body, this.toPage(point)));
+  }
+
+  /** Push a body at a place of theirs. */
+  kick(body, impulse, point) {
+    body.applyImpulseAtPoint(this.toPage(impulse), this.toPage(point), true);
+  }
+
+  /** Move to a place of theirs. */
+  moveTo(place) {
+    this.body.setTranslation(this.toPage(place), true);
+  }
+
   setCrouch(crouched) {
     this.crouching = crouched;
     this.sliding = false; // on after crouching at a run
@@ -134,15 +212,25 @@ export class Motor {
 
   /** Where they breathe: the middle of the head. */
   get mouth() {
-    const { x, y, halfHeight } = this.box;
-    return { x, y: y + halfHeight - BONES.head };
+    const { x, y } = this.toOwn(this.body.translation());
+    return this.toPage({ x, y: y + this.senses.lower * 2 + BODY.halfHeight - BONES.head });
   }
 
-  /** The space that the body takes up now. */
+  /** Where their feet are on the page. */
+  get feet() {
+    const { x, y } = this.body.translation();
+    const down = this.toPage({ x: 0, y: -BODY.halfHeight });
+    return { x: x + down.x, y: y + down.y };
+  }
+
+  /** The space that the body takes up now, on the page. */
   get box() {
     const { x, y } = this.body.translation();
     const { lower } = this.senses;
-    return { x, y: y + lower, halfWidth: BODY.halfWidth, halfHeight: BODY.halfHeight + lower };
+    const up = this.toPage({ x: 0, y: lower });
+    const [cos, sin] = [Math.abs(Math.cos(this.turn)), Math.abs(Math.sin(this.turn))];
+    const [w, h] = [BODY.halfWidth, BODY.halfHeight + lower];
+    return { x: x + up.x, y: y + up.y, halfWidth: w * cos + h * sin, halfHeight: h * cos + w * sin };
   }
 
   /**
@@ -151,10 +239,10 @@ export class Motor {
    */
   stepOver(points, radius) {
     if (this.state === 'hang' || this.state === 'climb' || this.grip) return 0;
-    const pos = this.body.translation();
-    const { halfHeight } = this.box;
+    const pos = this.toOwn(this.body.translation());
     const { lower } = this.senses;
-    const near = points.filter((p) => Math.abs(p.x - pos.x) < BODY.halfWidth + radius);
+    const halfHeight = BODY.halfHeight + lower;
+    const near = points.map((p) => this.toOwn(p)).filter((p) => Math.abs(p.x - pos.x) < BODY.halfWidth + radius);
     const touches = (y) => near.some((p) =>
       Math.hypot(Math.max(0, Math.abs(p.x - pos.x) - BODY.halfWidth), Math.max(0, Math.abs(p.y - y - lower) - halfHeight)) < radius);
     if (!touches(pos.y)) return 0; // moved already, but the collider follows at the next step
@@ -163,8 +251,8 @@ export class Motor {
       if (touches(at.y)) continue;
       at.y += 0.03; // they fall a little before the line is solid
       if (touches(at.y) || !this.senses.isFree(at)) return 0;
-      this.body.setTranslation(at, true);
-      this.body.setLinvel({ x: this.body.linvel().x, y: 0 }, true);
+      this.moveTo(at);
+      this.body.setLinvel(this.toPage({ x: this.toOwn(this.body.linvel()).x, y: 0 }), true);
       return at.y - pos.y;
     }
     return 0;
@@ -180,8 +268,13 @@ export class Motor {
   }
 
   update(dt, input) {
-    const pos = this.body.translation();
-    const vel = { ...this.body.linvel() };
+    if (this.gravity?.isUneven) {
+      this.#orient(dt);
+      input = this.#steer(input);
+    }
+    this.heft = this.gravity ? this.weightSpeed(1) / EARTH : 1;
+    const pos = this.toOwn(this.body.translation());
+    const vel = this.toOwn(this.body.linvel());
     this.stateTime += dt;
     if (!this.balloon?.isValid()) this.balloon = null; // such as after something was drawn onto it
     this.sinceGround += dt;
@@ -211,7 +304,7 @@ export class Motor {
     else this.updateFree(dt, input, pos, vel);
 
     this.velocity = vel;
-    this.body.setLinvel(vel, true);
+    this.body.setLinvel(this.toPage(vel), true);
   }
 
   updateFree(dt, input, pos, vel) {
@@ -240,7 +333,7 @@ export class Motor {
     const { down } = this;
     const x = (before.x - vel.x + down.x * this.weightSpeed(dt)) * BODY.mass;
     const y = (before.y - vel.y + down.y * this.weightSpeed(dt)) * BODY.mass;
-    this.balloon?.applyImpulse({ x, y }, true);
+    this.balloon?.applyImpulse(this.toPage({ x, y }), true);
   }
 
   /** How much of a jump's speed is theirs. The rest goes to the balloon they are in. */
@@ -252,7 +345,7 @@ export class Motor {
   senseGround(pos, vel) {
     const wasGrounded = this.state === 'ground';
     const hit = this.senses.ground(pos, wasGrounded ? MOVE.stickDistance : 0);
-    const under = hit ? velocityAt(hit.body, hit.point) : still;
+    const under = hit ? this.speedAt(hit.body, hit.point) : still;
     // Speed away from the surface. Rising off it means a jump, not standing.
     const leaving = hit ? (vel.x - under.x) * hit.normal.x + (vel.y - under.y) * hit.normal.y : 0;
     // Something that threw the player up has stopped, such as a seesaw: fly, don't stick.
@@ -321,7 +414,7 @@ export class Motor {
       this.pushing = Boolean(obstacle || hold);
       const height = this.senses.step(pos, input.x, Math.abs(before) * dt + 0.03);
       if (height) {
-        this.body.setTranslation({ x: pos.x, y: pos.y + height + 0.005 }, true);
+        this.moveTo({ x: pos.x, y: pos.y + height + 0.005 });
         this.stepLift = height;
       }
     }
@@ -332,7 +425,7 @@ export class Motor {
 
     const start = before + carry.change;
     let speed = approach(start, target, rate * dt);
-    if (this.gliding) speed = clamp(speed + MOVE.iceGravity * dt * (this.down.x * tangent.x + this.down.y * tangent.y), -MOVE.iceTopSpeed, MOVE.iceTopSpeed);
+    if (this.gliding) speed = clamp(speed + MOVE.iceGravity * this.heft * dt * (this.down.x * tangent.x + this.down.y * tangent.y), -MOVE.iceTopSpeed, MOVE.iceTopSpeed);
     this.standOn(dt, tangent, start, speed, carry, vel);
   }
 
@@ -375,7 +468,7 @@ export class Motor {
    */
   push(dt, { body, point, normal, flat }, side, tangent) {
     const { velocity: under, body: floor, point: feet } = this.ground;
-    const v = velocityAt(body, point);
+    const v = this.speedAt(body, point);
     const speed = side * ((v.x - under.x) * tangent.x + (v.y - under.y) * tangent.y);
     this.stuckTime = Math.max(0, this.stuckTime + (speed < PUSH.stuckSpeed ? dt : -dt));
 
@@ -388,13 +481,13 @@ export class Motor {
     const angle = Math.min(straight, slope) + lift;
     const way = { x: Math.cos(angle) * side, y: Math.sin(angle) };
     const along = v.x * way.x + v.y * way.y;
-    const c = body.worldCom();
+    const c = this.toOwn(body.worldCom());
     const arm = (point.x - c.x) * way.y - (point.y - c.y) * way.x;
     const inverse = 1 / body.mass() + arm ** 2 / body.principalInertia();
     const most = PUSH.force * dt * clamp(1 - along / PUSH.topSpeed, 0, 1);
     const kick = clamp((MOVE.runSpeed - along) / inverse, 0, most);
-    body.applyImpulseAtPoint({ x: way.x * kick, y: way.y * kick }, point, true);
-    if (floor?.isDynamic()) floor.applyImpulseAtPoint({ x: -way.x * kick, y: -way.y * kick }, feet, true);
+    this.kick(body, { x: way.x * kick, y: way.y * kick }, point);
+    if (floor?.isDynamic()) this.kick(floor, { x: -way.x * kick, y: -way.y * kick }, feet);
     if (flat && rest && !this.heave) this.steady(dt, body, side, slope - straight);
     return speed;
   }
@@ -412,10 +505,10 @@ export class Motor {
     const lift = Math.min(PUSH.carry * dt, PUSH.carryShare * body.mass() * this.weightSpeed(dt));
     body.applyTorqueImpulse(turn, true);
     const { down } = this;
-    body.applyImpulse({ x: -down.x * lift, y: -down.y * lift }, true);
+    body.applyImpulse(this.toPage({ x: -down.x * lift, y: -down.y * lift }), true);
     if (!floor?.isDynamic()) return;
     floor.applyTorqueImpulse(-turn, true);
-    floor.applyImpulseAtPoint({ x: down.x * lift, y: down.y * lift }, feet, true);
+    this.kick(floor, { x: down.x * lift, y: down.y * lift }, feet);
   }
 
   /**
@@ -430,7 +523,7 @@ export class Motor {
     const change = known && body?.isDynamic() ? speed - this.carrier.speed : 0;
     this.carrier = { body, speed };
     if (!change) return { change: 0, taken: 0 };
-    const c = body.worldCom();
+    const c = this.toOwn(body.worldCom());
     const arm = (point.x - c.x) * tangent.y - (point.y - c.y) * tangent.x;
     const inverse = 1 / body.mass() + arm ** 2 / body.principalInertia();
     const taken = change / (1 + BODY.mass * inverse);
@@ -453,7 +546,7 @@ export class Motor {
       // also hold on, which hands over the rest of the weight. Without that part a rider would
       // press a car into the hill without ever pulling it down.
       const kick = (clamp(before - speed, -MAX_KICK, MAX_KICK) - carry.taken + weight * (down.x * tangent.x + down.y * tangent.y)) * BODY.mass;
-      body.applyImpulseAtPoint({ x: tangent.x * kick, y: tangent.y * kick }, point, true);
+      this.kick(body, { x: tangent.x * kick, y: tangent.y * kick }, point);
     }
 
     // The extra pull closes the small gap that opens where the ground bends away.
@@ -469,15 +562,20 @@ export class Motor {
       // In a balloon the blow of landing goes down into it too.
       const inside = this.balloon?.handle === body.handle;
       const drawn = Math.max(inside ? -Infinity : 0, away - press - (vel.x * normal.x + vel.y * normal.y)) * BODY.mass;
-      body.applyImpulseAtPoint({ x: normal.x * drawn, y: normal.y * drawn }, point, true);
+      this.kick(body, { x: normal.x * drawn, y: normal.y * drawn }, point);
     }
 
     if (this.sinceJumpPress <= MOVE.jumpBuffer) this.jump(vel, under);
   }
 
   weightSpeed(dt) {
-    const { x, y } = this.world.gravity;
+    const { x, y } = this.#pull;
     return Math.hypot(x, y) * dt;
+  }
+
+  /** How fast things fall where they are, as it is on the page. */
+  get #pull() {
+    return this.gravity?.isUneven ? this.gravity.at(this.body.translation()) : this.world.gravity;
   }
 
   /**
@@ -485,22 +583,22 @@ export class Motor {
    * straight down the page, though they themselves run and jump on it as always.
    */
   get down() {
-    const { x, y } = this.world.gravity;
+    const { x, y } = this.toOwn(this.#pull);
     const g = Math.hypot(x, y) || 1;
     return { x: x / g, y: y / g };
   }
 
   jump(vel, under = still) {
-    if (this.crouching && this.senses.cast(this.senses.clear, this.body.translation(), { x: 0, y: 1 }, MOVE.crouchHop)) return;
+    if (this.crouching && this.senses.cast(this.senses.clear, this.toOwn(this.body.translation()), { x: 0, y: 1 }, MOVE.crouchHop)) return;
     if (this.balloon) {
       // Nothing else is there to push off from, so they and it go apart by their weights.
       const before = vel.y;
       vel.y = Math.max(0, under.y) + MOVE.jumpSpeed * this.leapShare;
-      if (this.ground) this.balloon.applyImpulse({ x: 0, y: (before - vel.y) * BODY.mass }, true);
+      if (this.ground) this.balloon.applyImpulse(this.toPage({ x: 0, y: (before - vel.y) * BODY.mass }), true);
     } else vel.y = MOVE.jumpSpeed + Math.max(0, under.y);
     if (!this.balloon && this.ground?.body?.isDynamic()) {
       const kick = -MOVE.jumpSpeed * BODY.mass * 0.5;
-      this.ground.body.applyImpulseAtPoint({ x: 0, y: kick }, this.ground.point, true);
+      this.kick(this.ground.body, { x: 0, y: kick }, this.ground.point);
     }
     this.jumping = true;
     this.ground = null;
@@ -575,10 +673,15 @@ export class Motor {
       vel.y *= MOVE.jumpCut;
       this.jumping = false;
     }
-    let gravity = MOVE.gravity;
+    let gravity = MOVE.gravity * this.heft;
     if (Math.abs(vel.y) < MOVE.apexSpeed && input.jumpHeld) gravity *= MOVE.apexGravityScale;
     else if (vel.y < 0) gravity *= MOVE.fallGravityScale;
     vel.y = Math.max(vel.y - gravity * dt, -MOVE.maxFallSpeed);
+    if (this.gravity?.holes.length) {
+      const drawn = this.toOwn(this.gravity.drawAt(this.body.translation()));
+      vel.x += drawn.x * dt;
+      vel.y += drawn.y * dt;
+    }
 
     // A jump pressed just after running off an edge still counts.
     if (this.sinceJumpPress <= MOVE.jumpBuffer && this.sinceGround <= MOVE.coyoteTime) {
@@ -623,7 +726,7 @@ export class Motor {
       this.wall = { side, body: held.body };
       this.facing = side;
       const limit = input.down ? MOVE.wallSlideFastSpeed : MOVE.wallSlideSpeed;
-      const under = velocityAt(held.body, held.point).y;
+      const under = this.speedAt(held.body, held.point).y;
       if (vel.y < under - limit) vel.y = Math.min(vel.y + MOVE.wallSlideBrake * dt + MOVE.gravity * dt, under - limit);
       this.fallSpeed = Math.max(0, -vel.y);
     } else if (this.state === 'wall') {
@@ -657,7 +760,7 @@ export class Motor {
     if (!ledge) return false;
     // Too close to the floor to hang: just land.
     if (this.senses.ground(pos, 0.3)) return false;
-    this.ledge = { body: ledge.body, side, local: toLocal(ledge.body, ledge.point), point: ledge.point };
+    this.ledge = { body: ledge.body, side, local: toLocal(ledge.body, this.toPage(ledge.point)), point: ledge.point };
     this.facing = side;
     this.wall = null;
     this.jumping = false;
@@ -683,7 +786,7 @@ export class Motor {
 
   /** Grab a rope that is within reach. In the air that happens by itself, on the ground up does it. */
   tryRope(input, pos, vel) {
-    if (this.ropeCooldown || input.down || this.crouching) return false;
+    if (this.ropeCooldown || input.down || this.crouching || this.turn) return false;
     if (this.state === 'ground' ? !input.upPressed : vel.y > MOVE.ropeGrabSpeed && !input.up) return false;
     const { ropeReach, crossReach, ropeGrabX } = MOVE;
     const found = this.findRope({ x: pos.x, y: pos.y + ropeReach }, { x: ropeGrabX, up: crossReach - ropeReach, down: ropeReach });
@@ -789,7 +892,7 @@ export class Motor {
   /** Follow the ledge, which may be part of something that moves. */
   holdLedge(dt, pos, vel) {
     const { body, side, local } = this.ledge;
-    const point = toWorld(body, local);
+    const point = this.toOwn(toWorld(body, local));
     this.ledge.point = point;
     const goal = { x: point.x - side * (BODY.halfWidth + 0.01), y: point.y - MOVE.hangReach };
     this.pullTowards(goal, 8, dt, pos, vel);
@@ -810,7 +913,7 @@ export class Motor {
     if (body?.isDynamic()) {
       const weight = this.weightSpeed(dt) * BODY.mass;
       const { down } = this;
-      body.applyImpulseAtPoint({ x: down.x * weight, y: down.y * weight }, { x: pos.x, y: this.ledge.point.y }, true);
+      this.kick(body, { x: down.x * weight, y: down.y * weight }, { x: pos.x, y: this.ledge.point.y });
       this.slideAlong(body, dt, pos, to);
     }
     Object.assign(vel, to);
@@ -825,7 +928,7 @@ export class Motor {
       const hit = this.senses.cast(this.senses.full, pos, way, speed * dt, (c) => c.parent()?.handle === body.handle);
       if (!hit) return;
       const { normal, point, distance } = hit;
-      const under = velocityAt(body, point);
+      const under = this.speedAt(body, point);
       const into = (under.x - vel.x) * normal.x + (under.y - vel.y) * normal.y;
       const room = (-distance * (way.x * normal.x + way.y * normal.y)) / dt;
       if (into <= room + 1e-3) return;
@@ -879,7 +982,7 @@ export class Motor {
       this.letGo();
       return;
     }
-    const point = toWorld(body, local);
+    const point = this.toOwn(toWorld(body, local));
     this.ledge.point = point;
     const t = this.climbProgress;
     // Up first, then over, so the body clears the corner.
@@ -898,7 +1001,7 @@ export class Motor {
     if (Math.hypot(goal.x - pos.x, goal.y - pos.y) > 0.6) {
       this.letGo();
     } else if (t >= 1) {
-      const under = velocityAt(body, point);
+      const under = this.speedAt(body, point);
       vel.x = under.x;
       vel.y = under.y;
       this.ledge = null;

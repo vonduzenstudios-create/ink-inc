@@ -9,6 +9,7 @@ import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
 import { showTilt, Tilt } from '../core/tilt.js';
 import { Fire } from '../fire/fire.js';
+import { lightsFor } from '../fire/blast.js';
 import { FireArt } from '../fire/fireArt.js';
 import { Drawing } from '../ink/drawing.js';
 import { brushesOf } from '../ink/inks.js';
@@ -136,7 +137,7 @@ export class Game {
     this.index = index;
     const data = this.levels[index];
     if (this.race && !this.race.isOn(data)) this.stopRace();
-    this.physics = createPhysics();
+    this.physics = createPhysics(data);
     const { RAPIER, world } = this.physics;
     const { scene } = this.view;
     this.level = buildLevel(data, { RAPIER, world, physics: this.physics, scene });
@@ -149,7 +150,7 @@ export class Game {
     this.weatherArt = data.water || data.winds || data.drafts || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
     this.player = new Player({
-      RAPIER, world, scene, spawn, bottom: -Infinity,
+      RAPIER, world, scene, spawn, bottom: -Infinity, gravity: this.physics.gravity,
       findRope: (hands, reach) => this.drawing.cords.within(hands, reach),
       isAfloat: (body) => this.weather?.isAfloat(body) ?? false,
       getSolids: () => this.level.solids,
@@ -393,16 +394,20 @@ export class Game {
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.level.sea.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, () => [...this.level.movers.filter(({ gone }) => !gone), ...this.drawing.strokes].map(({ body }) => body));
     this.player.diver = this.level.sea.isDiver;
+    for (const { ship } of this.level.ships) ship.fly(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
     this.level.locks.settle();
     this.level.ground.settle();
     for (const ball of this.level.snowballs) ball.roll(dt);
     if (this.weather?.paint) this.#flow(dt);
-    const { stains } = this.level;
-    if (stains.length) {
-      this.drawing.dissolve(stains.map((stain) => stain.collider));
-      this.drawing.dissolveCords(stains.map((stain) => stain.collider));
+    const { stains, holes } = this.level;
+    if (stains.length + holes.length) {
+      const colliders = [...stains, ...holes].map(({ collider }) => collider);
+      this.drawing.dissolve(colliders);
+      this.drawing.dissolveCords(colliders);
     }
+    for (const hole of holes) hole.update(this.level.movers);
+    if (this.hasBegun) this.level.meteors?.update(dt, [...this.level.movers, ...this.drawing.strokes], (bang) => this.#impact(bang));
     this.fire?.update(dt, this.hasBegun, this.player.motor.box.y - this.player.motor.box.halfHeight);
     this.visuals.fixedUpdate();
     this.sound.fixedUpdate(dt);
@@ -416,6 +421,13 @@ export class Game {
     const under = this.player.body.isEnabled() && (state === 'ground' ? ground : ledge)?.body?.handle;
     const drawn = this.drawing.strokes.map((stroke) => ({ ...drawnThing(stroke), carries: stroke.body.handle === under }));
     return [...drawn, ...this.level.movers.filter(({ gone, body }) => !gone && body.isEnabled()).map(levelThing)];
+  }
+
+  /** A meteor came down. */
+  #impact({ x, y, bang, deadly }) {
+    this.fire?.kindling.ignite({ x, y }, lightsFor(bang));
+    const at = this.player.body.translation();
+    if (this.state === 'play' && Math.hypot(at.x - x, at.y - y) < deadly) this.#hurt('burn');
   }
 
   /** Painted water flows around where everything is after the physics step. */
@@ -453,6 +465,7 @@ export class Game {
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.fireArt?.render(this.view, realDt * this.loop.timeScale);
     this.level.look?.render(realDt * this.loop.timeScale, this.player.position);
+    this.level.render(realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit, bookmarks } = this.level;
     for (const bookmark of bookmarks) bookmark.update(realDt);
@@ -476,7 +489,7 @@ export class Game {
     this.drawing.cords.reshape(this.level.solids);
     const { motor } = this.player;
     const { ledge } = motor;
-    const inside = ledge && { x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 };
+    const inside = ledge && motor.toPage({ x: ledge.point.x + ledge.side * 0.05, y: ledge.point.y - 0.05 });
     const { ground } = this.level;
     if (ledge?.body?.isValid() && (ledge.body.isFixed() ? !ground.holds(inside) : ground.isGoneFrom(ledge.body, inside))) motor.letGo();
   }
@@ -495,8 +508,7 @@ export class Game {
   }
 
   get #feet() {
-    const { x, y } = this.player.body.translation();
-    return { x, y: y - BODY.halfHeight };
+    return this.player.motor.feet;
   }
 
   #start() {
@@ -554,6 +566,7 @@ export class Game {
     const burned = this.fire?.burnsPlayer(motor.box, dt);
     const crushed = this.crush.after(this.player.motor, dt);
     if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
+    else if (this.level.holes.some((hole) => hole.holds(this.player.body.translation()))) this.#hurt('burst');
     else if (burned) this.#hurt('burn');
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
@@ -582,10 +595,11 @@ export class Game {
 
   /** They are flattened against a wall, or else against whatever is under their feet. */
   #flatten({ kind, a, b, body: heavy }) {
-    const { body, senses } = this.player.motor;
-    const at = { ...body.translation() };
+    const { motor } = this.player;
+    const { body, senses } = motor;
+    const at = motor.toOwn(body.translation());
     const below = senses.ray({ x: at.x, y: at.y - BODY.halfHeight / 2 }, { x: 0, y: -1 }, BODY.halfHeight);
-    if (below) body.setTranslation({ x: at.x, y: below.point.y + BODY.halfHeight }, true);
+    if (below) motor.moveTo({ x: at.x, y: below.point.y + BODY.halfHeight });
     this.crush.carryOn(heavy);
     this.#hurt(kind, a, b);
   }

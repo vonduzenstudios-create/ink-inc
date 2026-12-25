@@ -16,7 +16,7 @@ const { basket } = teachersApple;
 before(loadPhysics);
 
 function build(data) {
-  const physics = createPhysics();
+  const physics = createPhysics(data);
   const { RAPIER, world } = physics;
   const level = buildLevel(data, { RAPIER, world, physics, scene: new THREE.Scene() });
   const step = (n) => {

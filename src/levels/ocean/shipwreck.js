@@ -21,6 +21,7 @@ export const shipwreck = {
   par: 5,
   brushes: [],
   time: 150,
+  theme: { name: 'ocean', sun: { x: 28, y: 4.2, r: 1.2 }, palms: [{ x: 7.4, y: 0, h: 4.2, lean: -0.7 }, { x: 55.4, y: 0, h: 4.6, lean: -0.8 }], wreck: { x: 14.6, y: BED, w: 26.8, h: 9.5 } },
   bounds: { left: -2, right: 58, bottom: BED - 2.5, top: 7 },
   helmets: [{ x: 5, y: 1.2 }],
   water: [{ x: 8, y: SEA, w: 41, full: true }],

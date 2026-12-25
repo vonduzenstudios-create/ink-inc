@@ -19,6 +19,7 @@ export const broadside = {
   par: 18,
   brushes: ['fineTip', 'pen'],
   time: 70,
+  theme: { name: 'ocean', sun: { x: 12, y: 11.6 }, palms: [{ x: 26.5, y: 0, h: 5.4 }, { x: 53, y: 0, h: 5 }, { x: 61.4, y: 0, h: 5.6, lean: -1 }], gulls: 4 },
   bounds: { left: -2, right: END + 1, bottom: -3, top: 16 },
   fires: [{ x: 5.2, y: 3, w: 1.2 }],
   cannons: GUNS.map(({ cannon }) => cannon),

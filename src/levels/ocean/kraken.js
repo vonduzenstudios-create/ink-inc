@@ -19,6 +19,7 @@ export const kraken = {
   par: 14,
   brushes: ['fineTip', 'pen'],
   time: 120,
+  theme: { name: 'ocean', gulls: 2, sky: { amount: 0.85, low: 0xb6c3d8, high: 0x5f7396 }, boats: [{ x: 40, y: 1.2, w: 5 }] },
   bounds: { left: -4, right: 53, bottom: -9, top: 15 },
   fires: [{ x: 8.6, y: 0, w: 1 }],
   cannons: [CANNON],

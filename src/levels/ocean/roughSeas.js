@@ -21,6 +21,7 @@ export const roughSeas = {
   brushes: ['pen'],
   tilt: { max: 14 },
   time: 75,
+  theme: { name: 'ocean', bare: true, gulls: 0, sky: { amount: 0.8, low: 0x9fb2c4, high: 0x51647f }, hold: { x: -1, y: 0, w: 41, h: 17 }, portholes: [8, 18, 28].flatMap((x) => [{ x, y: 6.6 }, { x: x + 5, y: 10.2 }]), lanterns: [{ x: 10.4, y: 4.3 }, { x: 24.6, y: 4.3 }, { x: 18, y: 16 }, { x: 36.8, y: 7 }] },
   bounds: { left: -2, right: 41, bottom: -4, top: 16 },
   solids: [
     { ...coast([[-1, 0], [HOLD.left, 0], [HOLD.left, HOLD.y], [HOLD.right, HOLD.y], [HOLD.right, 0], [40, 0]], 24), color: 0xb98a55 },

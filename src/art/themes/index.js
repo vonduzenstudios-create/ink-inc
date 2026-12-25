@@ -23,7 +23,8 @@ import { thanksgiving } from './thanksgiving.js';
  *             lower left corner of the door, and what stays on its frame, around the middle of the doorstep
  *   scene     (settings, data) => ({ group, render })  everything else, in world metres: behind the game with a z between -8 and
  *             -2, or in front of it with one above 4. render(dt, player) is called for each frame, also in replays. dt is
- *             game time, and player is { x, y }. Everything in the group is disposed with the level.
+ *             game time, and player is { x, y, turn, head }: the middle of their body, how far it is turned in radians,
+ *             and where the head is from there before turning, or null while they are dead. Everything in the group is disposed with the level.
  *             viewPlane.js makes sheets of mist, light or darkness.
  *   costumes  { pumpkin: (art, { r, w, h, color, spec }) => render }  what crates, blocks, balls, boulders and apples can be
  *             dressed as: a level says `costume: 'pumpkin'` on one of them. art is the shape with its outline,

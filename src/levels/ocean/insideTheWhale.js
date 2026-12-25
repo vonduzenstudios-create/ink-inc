@@ -18,6 +18,7 @@ export const insideTheWhale = {
   par: 20,
   brushes: ['fineTip'],
   time: 60,
+  theme: { name: 'ocean', bare: true, fish: false, gulls: 2, water: 0x9ccf3f, belly: { x: -1, y: 0, w: 45, h: TOP.under } },
   bounds: { left: -2, right: 52, bottom: -5, top: 25 },
   fires: [{ x: 12.6, y: 5.3, w: 1.2 }],
   water: [{ x: 9, y: ACID, w: 23 }],

@@ -17,6 +17,7 @@ export const deepBreath = {
   par: 12,
   brushes: ['pen'],
   time: 110,
+  theme: { name: 'ocean', sun: { x: 26, y: 4, r: 1.3 }, palms: [{ x: 8, y: 0, h: 4.4, lean: -0.7 }, { x: 48, y: 0, h: 4.8, lean: -0.8 }] },
   bounds: { left: -2, right: 51, bottom: -10, top: 7 },
   helmets: [{ x: 5.5, y: 1.2 }],
   water: [{ x: 9, y: SEA, w: 33 }],
