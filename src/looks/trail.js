@@ -21,6 +21,9 @@ const at = (points) => points.map(([x, y]) => ({ x, y }));
 const heart = at([[0, -1], [0.75, -0.2], [0.95, 0.3], [0.75, 0.75], [0.35, 0.8], [0, 0.4], [-0.35, 0.8], [-0.75, 0.75], [-0.95, 0.3], [-0.75, -0.2]]);
 const petals = Array.from({ length: 31 }, (_, i) => polar((i / 30) * Math.PI * 2, 0.78 + 0.27 * Math.cos((i / 30) * Math.PI * 10)));
 
+const oval = (x, y, rx, ry, count = 12) => loop(Array.from({ length: count }, (_, i) => ({ x: x + Math.cos((i / count) * Math.PI * 2) * rx, y: y + Math.sin((i / count) * Math.PI * 2) * ry })));
+const eye = (x, y) => ({ points: at([[x, y - 0.05], [x, y + 0.05]]), width: 0.17, bare: true, colors: [INK] });
+
 /**
  * What comes off the player as they run. `shapes` are filled one after the other, each with a thin
  * line around it, and `lines` are drawn on top. All are for a size of 1. With a `fall` below zero they
@@ -90,6 +93,84 @@ const KINDS = {
       { points: loop(at([[0, 0], [0.6, -0.05], [0.7, -0.6], [0.25, -0.75]]).map(({ x, y }) => ({ x: x * side, y }))), colors: [0xffd23f, 0xb79bf0, 0xfffefa, 0xff9a3c] },
     ]),
     lines: [{ points: at([[0, 0.45], [0, -0.45]]), width: 0, colors: [INK] }],
+  },
+  feathers: {
+    life: 1.3, size: [0.13, 0.18], fall: 0.6, spin: 2, up: 0.6,
+    shapes: [{ points: loop(at([[-0.9, 0], [-0.4, 0.36], [0.4, 0.4], [1.05, 0.1], [0.4, -0.3], [-0.4, -0.3]])), colors: [0xb87a45, 0xe5484d, 0xf08a3c, 0xffefc9] }],
+    lines: [{ points: at([[-1.4, -0.12], [-0.6, 0], [0.5, 0.06]]), width: 0.13, bare: true, colors: [INK] }],
+  },
+  candycorn: {
+    life: 0.95, size: [0.1, 0.13], fall: 2.4, spin: 4, up: 1.4,
+    shapes: [
+      { points: loop(at([[-0.8, -0.9], [0.8, -0.9], [0.62, -0.3], [-0.62, -0.3]])), colors: [0xffc928] },
+      { points: loop(at([[-0.62, -0.3], [0.62, -0.3], [0.38, 0.4], [-0.38, 0.4]])), colors: [0xff8a2e] },
+      { points: loop(at([[-0.38, 0.4], [0.38, 0.4], [0.12, 1], [-0.12, 1]])), colors: [0xfffefa] },
+    ],
+  },
+  cookies: {
+    life: 1.1, size: [0.13, 0.17], fall: 1.4, spin: 1.5, up: 1, upright: true,
+    shapes: [
+      { points: loop(at([[-0.28, 0.2], [-0.85, 0.35], [-0.9, 0.02], [-0.3, -0.15], [-0.6, -0.9], [-0.2, -1], [0, -0.55], [0.2, -1], [0.6, -0.9], [0.3, -0.15], [0.9, 0.02], [0.85, 0.35], [0.28, 0.2]])), colors: [0xc98a4f, 0xb87a45] },
+      { points: oval(0, 0.6, 0.42, 0.42), colors: [0xc98a4f, 0xb87a45] },
+    ],
+    lines: [{ points: at([[-0.25, 0.02], [0, -0.06], [0.25, 0.02]]), width: 0.14, bare: true, colors: [0xffffff] }, eye(-0.14, 0.66), eye(0.16, 0.66)],
+  },
+  chicks: {
+    life: 1.2, size: [0.11, 0.15], fall: 1.6, spin: 0.8, up: 1.3, upright: true,
+    shapes: [
+      { points: loop(at([[0.6, 0.55], [1.15, 0.35], [0.6, 0.15]])), colors: [0xff8a2e] },
+      { points: oval(-0.1, -0.35, 0.8, 0.6), colors: [0xffd94a] },
+      { points: oval(0.25, 0.4, 0.5, 0.5), colors: [0xffd94a] },
+    ],
+    lines: [eye(0.42, 0.5), { points: at([[-0.55, -0.2], [-0.25, -0.45], [0.05, -0.25]]), width: 0.15, bare: true, colors: [INK] }],
+  },
+  bats: {
+    life: 1.3, size: [0.15, 0.2], fall: -0.7, spin: 0.6, up: 0.6, upright: true, flaps: true,
+    shapes: [
+      ...[-1, 1].map((side) => ({ points: loop(at([[0, 0.3], [0.55, 0.65], [1.2, 0.35], [0.95, -0.25], [0.7, -0.02], [0.4, -0.3], [0, -0.2]]).map(({ x, y }) => ({ x: x * side, y }))), colors: [0x8d5be0, 0x6f5aa8] })),
+      { points: loop(at([[-0.25, 0.65], [-0.1, 0.42], [0.1, 0.42], [0.25, 0.65], [0.28, 0.1], [0, -0.5], [-0.28, 0.1]])), colors: [0x8d5be0, 0x6f5aa8] },
+    ],
+  },
+  ghosts: {
+    life: 1.4, size: [0.13, 0.18], fall: -0.8, spin: 0.7, up: 0.3, upright: true,
+    shapes: [{ points: loop(at([[-0.65, -0.85], [-0.33, -0.55], [0, -0.85], [0.33, -0.55], [0.65, -0.85], [0.65, 0.3], [0.42, 0.8], [0, 1], [-0.42, 0.8], [-0.65, 0.3]])), colors: [0xe4ecfb, 0xefe6fb] }],
+    lines: [eye(-0.18, 0.35), eye(0.26, 0.35)],
+  },
+  socks: {
+    life: 1, size: [0.12, 0.16], fall: 2.2, spin: 4, up: 1.5,
+    shapes: [
+      { points: loop(at([[-0.55, 0.6], [0.15, 0.6], [0.15, -0.1], [0.8, -0.4], [0.85, -0.8], [0.4, -0.95], [-0.35, -0.65], [-0.6, -0.2]])), colors: [0x4c9be8, 0xe5484d, 0x5cc93f, 0xffc928] },
+      { points: loop(at([[-0.6, 0.6], [0.2, 0.6], [0.2, 1], [-0.6, 1]])), colors: [0xfffefa] },
+    ],
+  },
+  popcorn: {
+    life: 0.9, size: [0.075, 0.11], fall: 4, spin: 5, up: 2.2,
+    shapes: [
+      { points: loop(Array.from({ length: 24 }, (_, i) => polar((i / 24) * Math.PI * 2, 0.85 + 0.2 * Math.cos((i / 24) * Math.PI * 8)))), colors: [0xfff3c4, 0xffe99a] },
+      { points: oval(0.15, -0.1, 0.3, 0.26, 8), colors: [0xffc04a] },
+    ],
+  },
+  bones: {
+    life: 0.95, size: [0.12, 0.16], fall: 2.6, spin: 5, up: 1.4,
+    shapes: [{ points: loop(at([[-0.6, 0.2], [0.6, 0.2], [0.72, 0.5], [1.02, 0.45], [1.08, 0.15], [0.92, 0], [1.08, -0.15], [1.02, -0.45], [0.72, -0.5], [0.6, -0.2], [-0.6, -0.2], [-0.72, -0.5], [-1.02, -0.45], [-1.08, -0.15], [-0.92, 0], [-1.08, 0.15], [-1.02, 0.45], [-0.72, 0.5]])), colors: [0xf3ead6] }],
+  },
+  fishes: {
+    life: 1.15, size: [0.13, 0.18], fall: 0.6, spin: 0, up: 0.7, glides: true,
+    shapes: [
+      { points: loop(at([[-0.5, 0], [-1.2, 0.55], [-1.05, 0], [-1.2, -0.55]])), colors: [0xff8a3c, 0x35b5e8, 0xffc928, 0xff7ac2] },
+      { points: oval(0.15, 0, 0.85, 0.52, 14), colors: [0xff8a3c, 0x35b5e8, 0xffc928, 0xff7ac2] },
+    ],
+    lines: [eye(0.6, 0.12), { points: at([[0.1, 0.36], [0.24, 0], [0.1, -0.36]]), width: 0.13, bare: true, colors: [INK] }],
+  },
+  jellyfish: {
+    life: 1.5, size: [0.13, 0.18], fall: -0.9, spin: 0.5, up: 0.3, upright: true,
+    lines: [-0.45, 0, 0.45].map((x) => ({ points: at([[x, 0], [x + 0.13, -0.45], [x - 0.08, -1]]), width: 0.17, bare: true, colors: [0xff9fc4, 0xb79bf0, 0x7fc8f5] })),
+    shapes: [{ points: loop(at([[-0.8, -0.05], [-0.4, 0.08], [0, -0.05], [0.4, 0.08], [0.8, -0.05], [0.7, 0.5], [0.38, 0.85], [0, 0.97], [-0.38, 0.85], [-0.7, 0.5]])), colors: [0xff9fc4, 0xb79bf0, 0x7fc8f5] }],
+  },
+  planets: {
+    life: 1.3, size: [0.11, 0.17], fall: 0, spin: 0.8, up: 0.5, upright: true,
+    shapes: [{ points: oval(0, 0, 0.68, 0.68, 16), colors: [0xffb05a, 0x7fc8f5, 0xf2748c, 0x8fd66a] }],
+    lines: [{ points: at([[-0.66, 0.02], [-1.15, -0.3], [-0.6, -0.42], [0.2, -0.2], [0.95, 0.2], [1.15, 0.45], [0.62, 0.32]]), width: 0.16, colors: [0xffefc9, 0xfffefa, 0xffd23f, 0xb79bf0] }],
   },
 };
 for (const { shapes = [], lines = [] } of Object.values(KINDS)) {

@@ -161,11 +161,11 @@ A run gets up to 1000 points for ink, less for every unit up to the level's `par
 Finishing pages earns good boy points, and the catalog (the open book in the bar, or the slip on the report) sells looks for them: ink colors, hats, faces, things to wear, trails and splats. There is no real money anywhere, and pens are not sold.
 
 - **Earning:** a page pays 50 for the first finish and 1 for every 10 points of the best score on it. A better run pays the difference, and any finished run pays at least 3. Best runs from before there were points are paid too. The numbers are at the top of `src/catalog/wallet.js`.
-- **Prices:** 66 things from 90 to 1,000 points, about 21,000 for everything. They are set for a game of about 100 pages, which pay 13,500 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
+- **Prices:** 120 things from 90 to 1,000 points, about 42,000 for everything. They are set for a game of about 225 pages, which pay 30,000 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
 - **Only for looks:** nothing worn touches anything. The player's outline is black in every ink, trails and splats lie under the lines of the level, and a low roof presses a hat flat.
 - **Saving:** everything is kept in the browser. After the first order the game asks the browser not to clear it. The last page of the catalog gives a copy as text, which also works in another browser. Bringing one back only ever adds things.
 - **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
-- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog starts another page after every six things in a slot. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
+- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog shows a slot's things in the order of the list, and starts another page after every six. The heads of the pages are at the top of `src/catalog/catalog.js`. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
 
 ## Racing a ghost
 

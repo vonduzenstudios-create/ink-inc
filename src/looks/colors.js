@@ -15,6 +15,12 @@ const MIXES = {
   bee: { hexes: [0xffc928, 0xffc928, 0x141416], repeat: 3, speed: 0, striped: true },
   candy: { hexes: [0xfffefa, 0xe5333f], repeat: 3, speed: 0, striped: true },
   melon: { hexes: [0xff5d73, 0xff5d73, 0xff5d73, 0xfffefa, 0x3fae4a, 0x3fae4a], repeat: 1, speed: 0, striped: true },
+  corn: { hexes: [0xffc928, 0xff8a2e, 0xfffefa], repeat: 2, speed: 0, striped: true },
+  egg: { hexes: [0xff9fc4, 0xfff3a0, 0x8fe3c0, 0x9fcdf8, 0xc9b0f5], repeat: 1.2, speed: 0, striped: true },
+  slime: { hexes: [0xb6f03c, 0x4fc23a, 0x2f9e4c, 0x4fc23a], repeat: 1.4, speed: 0.3 },
+  deep: { hexes: [0x2f6fe0, 0x25a8d8, 0x4fe0c8, 0x25a8d8], repeat: 0.9, speed: 0.18 },
+  lights: { hexes: [0xff4a4a, INK, 0xffd52e, INK, 0x5cd84a, INK, 0x4ab8ff, INK], repeat: 1.5, speed: 0.12, striped: true },
+  galaxy: { hexes: [0x7a4fe0, 0xd65cf0, 0xffb8f0, 0x5c7cf5, 0x4a48c8], repeat: 0.7, speed: 0.1 },
 };
 
 const STEPS = 48; // colours all the way round a mix
