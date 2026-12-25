@@ -7,6 +7,7 @@ import { makeBlock } from './block.js';
 import { Bookmark } from './bookmark.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
+import { Fir } from './fir.js';
 import { Ground } from './ground.js';
 import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
@@ -58,6 +59,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   if (basket) root.add(basket.group);
 
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
+  const firs = (data.trees ?? []).map((spec) => new Fir(spec));
+  for (const { group } of firs) root.add(group);
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
@@ -119,6 +122,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
      */
     checkApples(whereIs) {
       if (basket && exit) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
+      for (const fir of firs) fir.light(!exit?.locked);
     },
     /** Put everything that can move back where it started. */
     reset() {

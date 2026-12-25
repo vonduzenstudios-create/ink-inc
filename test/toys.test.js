@@ -111,3 +111,23 @@ test('replays keep every toy, and refuse broken ones', async () => {
     await assert.rejects(async () => decode(await encode(run(broken))));
   }
 });
+
+test('Christmas trees light up once the exit is open, and holiday things fall like plain ones', () => {
+  const { physics, level, step } = build({
+    exit: { x: 8, y: 0 }, basket: { x: -8, y: 0, w: 3, h: 1.5 }, trees: [{ x: 0, y: 0, h: 12 }],
+    blocks: [{ x: 3, y: 1, w: 0.5, h: 2, density: 20, color: 0xffffff, candy: true }, { x: 5, y: 1, w: 1, h: 1, density: 20, color: 0xb5713a, ginger: true }],
+    apples: [{ x: -4, y: 3, r: 0.5, bauble: true, color: 0x4f8fd8 }],
+  });
+  const apple = level.movers[2];
+  const at = ({ body }) => body.translation();
+  const colors = () => level.root.children.flatMap(({ children }) => children).map(({ material }) => material?.uniforms?.color?.value.getHexString()).join();
+  step(1);
+  assert.ok(Math.abs(at(apple).y - 0.5) < 0.05);
+  level.checkApples(at);
+  const dark = colors();
+  physics.place(apple.body, { x: -8, y: 0.6 });
+  level.checkApples(at);
+  assert.ok(!level.exit.locked);
+  assert.notEqual(colors(), dark);
+  physics.dispose();
+});
