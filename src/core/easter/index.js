@@ -1,15 +1,17 @@
-import { Group } from 'three';
+import { Group, MathUtils } from 'three';
 import { emit } from '../events.js';
 import { basketsOf, isInBasket } from '../goal.js';
 import { Burrow } from './burrow.js';
-import { crackIn, dipped, dyeOf, finds, foundIn, mixesOf } from './dye.js';
+import { crackIn, dipped, dyeOf, finds, foundIn, hatchedAt, mixesOf } from './dye.js';
 import { nestOf } from './egg.js';
 import { DYE_COLORS, EGG_COLORS, eggArt, paintEgg } from './eggArt.js';
 import { Flower } from './flower.js';
 import { Rabbit } from './rabbit.js';
 import { vatArt } from './vat.js';
 
+const { clamp } = MathUtils;
 const SMALL = 0.32; // half the width of a hidden egg
+const FLOATS = 3; // metres a second
 const FOLLOWS = 9; // how fast found eggs come along
 const CHAIN = 0.62; // metres between them
 const WRONG = { waits: 0.8, x: -3.2, y: 8.6 }; // a basket throws out an egg of another color after so many seconds, this fast
@@ -19,7 +21,8 @@ const DOOR = { y: 2.95, gap: 0.5 }; // where the exit counts them
  * What the pages of the egg hunt have, and other pages can have too:
  *
  *   eggs: [{ x, y, color }]    hidden ones. The exit is locked until the player has touched each. With `inside: 0`
- *                              instead of a place, one is in the first of the level's boulders, a giant egg
+ *                              one is in the first of the level's boulders, a giant egg, and floats to `y` when that
+ *                              cracks
  *   apples, boulders           with `egg: true` they are eggs, see egg.js
  *   vats: [{ x, y, w, h, dye }]   dye for eggs, see dye.js. A basket with a `dye` only takes eggs of that color
  *   burrows: [{ a, b, color }]    pairs of rabbit holes, see burrow.js
@@ -33,7 +36,8 @@ export class Easter {
 
   /** @param apples, boulders what the level made of its lists of them */
   constructor(data, { apples, boulders }, kit) {
-    const { eggs = [], vats = [], burrows = [], flowers = [], rabbits = [] } = data;
+    const { eggs = [], vats = [], burrows = [], flowers = [], rabbits = [], thorns = [] } = data;
+    this.thorns = thorns;
     this.picky = basketsOf(data).filter(({ dye }) => dye);
     this.physics = kit.physics;
     this.vats = vats;
@@ -46,7 +50,7 @@ export class Easter {
     this.hidden = eggs.map((spec, i) => {
       const color = spec.color ?? EGG_COLORS[i % EGG_COLORS.length];
       const art = eggArt(SMALL, { color, kind: i });
-      return { ...spec, i, color, art, isFound: false, out: spec.inside === undefined, home: { x: spec.x ?? 0, y: spec.y ?? 0 } };
+      return { ...spec, spec, i, color, art, isFound: false, out: spec.inside === undefined, home: { x: spec.x ?? 0, y: spec.y ?? 0 } };
     });
     this.counters = [];
     this.scenery.add(
@@ -89,7 +93,7 @@ export class Easter {
    */
   settle(dt, player, loose) {
     const { gravity } = this.physics.world;
-    for (const egg of this.cracks) if (!egg.gone && egg.blow(gravity, dt) > egg.crack) this.#crack(egg);
+    for (const egg of this.cracks) if (!egg.gone && (egg.blow(gravity, dt) > egg.crack || this.#isPricked(egg))) this.#crack(egg);
     for (const egg of this.loose) {
       this.#dip(egg, egg.body.translation());
       this.#sort(egg, dt);
@@ -105,6 +109,15 @@ export class Easter {
     if (player) this.#look(player.body.translation());
   }
 
+  /** Thorns are too much for a raw egg, however gently it rolls into them. */
+  #isPricked({ body, giant, r }) {
+    const { x, y } = body.translation();
+    return !giant && this.thorns.some(({ points, height = 1 }) => {
+      const [left, right] = [points[0].x, points.at(-1).x];
+      return x > Math.min(left, right) && x < Math.max(left, right) && Math.abs(y - points[0].y - height / 2) < height / 2 + r;
+    });
+  }
+
   #crack(egg) {
     const { x, y } = egg.body.translation();
     emit('crack', { x, y, size: egg.r });
@@ -118,8 +131,13 @@ export class Easter {
   }
 
   /** The hidden egg in a giant one comes out. */
-  #hatch(giant, { x, y }) {
-    for (const egg of this.hidden) if (egg.inside === giant) Object.assign(egg, { x, y, out: true });
+  #hatch(giant, crack) {
+    for (const egg of this.hidden) {
+      if (egg.inside !== giant) continue;
+      const place = hatchedAt(egg.spec, crack);
+      if (!egg.out) egg.art.position.set(place.x, crack.y, 0.8);
+      Object.assign(egg, { ...place, out: true });
+    }
   }
 
   #dip(egg, at) {
@@ -207,7 +225,7 @@ export class Easter {
       const { position, rotation } = egg.art;
       egg.art.visible = egg.out;
       if (!egg.isFound) {
-        position.set(egg.x, egg.y, 0.8);
+        position.set(egg.x, position.y + clamp(egg.y - position.y, -FLOATS * dt, FLOATS * dt), 0.8);
         rotation.z = 0.12 * Math.sin(this.time * 2.2 + egg.i);
         continue;
       }

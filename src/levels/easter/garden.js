@@ -39,6 +39,6 @@ export const hollow = (left, right, y = 0) => [[left, y], [left + 1.3, y - DIP],
 export const vat = (left, right, dye, y = 0) => ({ x: left + 0.4, y: y - DIP, w: right - left - 0.8, h: 0.56, dye });
 
 /** A basket sunk into the ground for just one egg, and the pit for it. */
-const NEST = { w: 1.35, h: 1, half: 1.08 };
+const NEST = { w: 1.15, h: 0.95, half: 0.96 }; // so tight that nobody gets stuck beside the egg
 export const sunk = (x, dye, y = 0) => ({ x, y: y - NEST.h, w: NEST.w, h: NEST.h, dye });
 export const slot = (x, y = 0) => [[x - NEST.half, y], [x - NEST.half, y - NEST.h], [x + NEST.half, y - NEST.h], [x + NEST.half, y]];

@@ -54,11 +54,15 @@ const REACH = { x: 0.85, y: 1.2 };
 /** Whether the player, with their middle at a point, touches a hidden egg. */
 export const finds = (player, egg) => Math.abs(player.x - egg.x) < REACH.x && Math.abs(player.y - egg.y) < REACH.y;
 
+/** Where the hidden egg from a giant one comes to lie. It floats to `x` and `y` if it has them, so that the player can reach it. */
+export const hatchedAt = (egg, crack) => ({ x: egg.x ?? crack.x, y: egg.y ?? crack.y });
+
 /** The frame on which the player found a hidden egg in a replay, or -1. `giants` are the tracks of the level's boulders. */
 export function foundIn(egg, player, giants) {
-  const crack = egg.inside === undefined ? { frame: 0, x: egg.x, y: egg.y } : giants[egg.inside] && crackIn(giants[egg.inside]);
+  const crack = egg.inside === undefined ? { frame: 0, ...egg } : giants[egg.inside] && crackIn(giants[egg.inside]);
   if (!crack) return -1;
-  for (let i = crack.frame; i < player.x.length; i++) if (finds({ x: player.x[i] / 100, y: player.y[i] / 100 }, crack)) return i;
+  const at = hatchedAt(egg, crack);
+  for (let i = crack.frame; i < player.x.length; i++) if (finds({ x: player.x[i] / 100, y: player.y[i] / 100 }, at)) return i;
   return -1;
 }
 

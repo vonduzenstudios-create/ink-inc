@@ -3,20 +3,20 @@ import { clouds } from '../parts.js';
 import { SPRING, meadow, stuck } from './garden.js';
 
 const TABLE = { left: 14.5, right: 20, y: 0.86, top: 3 }; // with a crawl space under it
-const BRANCH = { left: 26, right: 30, y: 7.4 };
-const DITCH = { left: 34, right: 42.5, floor: -2.6 };
+const BRANCH = { left: 24.6, right: 29, y: 7 };
+const DITCH = { left: 34, right: 40.8, floor: -2.6 };
 const HIGH = { right: 1.4, y: 5.2 }; // over the start
 
 /** The first hunt: six eggs in a garden, and one of them is behind whoever runs ahead. */
 export const theEggHunt = {
   id: 'the-egg-hunt',
   name: 'The Egg Hunt',
-  hint: ['Six eggs are hidden in this garden, and the door counts them. Did you look everywhere?', 'Look under the stone table, up in the tree, down in the ditch, and over the place where you started. A line makes a good ramp.'],
+  hint: ['Six eggs are hidden in this garden, and the door counts them. Did you look everywhere?', 'Look under the stone table, up in the tree, down in the ditch, and over the place where you started. A line makes a good ramp, and a marker line holds you over a longer way.'],
   spawn: { x: 3.4, y: 0.85 },
-  exit: { x: 47.5, y: 0 },
-  ink: { black: 60 },
-  par: 24,
-  brushes: ['pen'],
+  exit: { x: 46, y: 0 },
+  ink: { black: 110 },
+  par: 38,
+  brushes: ['pen', 'marker'],
   time: 110,
   bounds: { left: -2, right: 52, bottom: -4, top: 13 },
   theme: SPRING,
@@ -30,8 +30,8 @@ export const theEggHunt = {
     { x: 8.5, y: 0.42 },
     { x: 17.2, y: 0.4 },
     { x: 15.4, y: TABLE.top + 0.42 },
-    { x: 29, y: BRANCH.y + 0.42 },
-    { x: 38.2, y: 0.95 },
+    { x: 28, y: BRANCH.y + 0.42 },
+    { x: 37.4, y: 0.95 },
     { x: 0, y: HIGH.y + 0.42 },
   ],
   thorns: [bed(DITCH.left, DITCH.right, DITCH.floor, 0.9)],

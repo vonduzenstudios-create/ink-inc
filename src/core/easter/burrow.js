@@ -9,6 +9,7 @@ const WIDE = 1.7;
 export const HOLE = { w: WIDE, deep: 1.7 };
 const SWALLOWS = 0.55; // metres under the rim that the middle of something has to be
 const LEAST = { player: 9.6, thing: 6.5 }; // metres per second that they come out with at least, to get clear of the rim
+const FEET_FIRST = { in: 0.3, out: 0.45 }; // where the middle of the player is over the rim when they go in, before a wall slows them, and out
 const ASIDE = { player: 3, thing: 2.4 }; // and to the side, for holes that have a `way`
 const EARTH = 0x5b4636;
 
@@ -25,21 +26,21 @@ export class Burrow {
   }
 
   /** The hole that something with its middle at a point has fallen into, and the one it comes out of. */
-  #at({ x, y }) {
-    const i = this.holes.findIndex((hole) => !hole.down && Math.abs(x - hole.x) < WIDE / 2 && y < hole.y - SWALLOWS && y > hole.y - HOLE.deep - 0.3);
+  #at({ x, y }, isPlayer) {
+    const i = this.holes.findIndex((hole) => !hole.down && Math.abs(x - hole.x) < WIDE / 2 && y < hole.y + (isPlayer ? FEET_FIRST.in : -SWALLOWS) && y > hole.y - HOLE.deep - 0.3);
     return i < 0 ? null : { from: this.holes[i], to: this.holes[1 - i] };
   }
 
   /** Send a body on its way. Returns how far it was moved, or null. */
   pass(body, isPlayer = false) {
     const at = body.translation();
-    const trip = this.#at(at);
+    const trip = this.#at(at, isPlayer);
     if (!trip) return null;
     const { from, to } = trip;
     const v = body.linvel();
     const kind = isPlayer ? 'player' : 'thing';
     const speed = to.down ? -Math.max(2, Math.hypot(v.x, v.y) * 0.5) : Math.max(LEAST[kind], Math.hypot(v.x, v.y));
-    const shift = { x: to.x - at.x, y: to.y + (to.down ? -BODY.halfHeight * 0.5 : 0.1) - at.y };
+    const shift = { x: to.x - at.x, y: to.y + (to.down ? -BODY.halfHeight * 0.5 : isPlayer ? FEET_FIRST.out : 0.1) - at.y };
     body.setLinvel({ x: (to.way ?? 0) * ASIDE[kind], y: speed }, true);
     emit('burrow', { x: from.x, y: from.y });
     emit('burrow', { x: to.x, y: to.y });

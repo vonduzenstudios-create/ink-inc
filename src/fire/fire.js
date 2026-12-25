@@ -60,7 +60,7 @@ export class Fire {
   #soft; // how much each patch of glue has melted, up to 1
 
   reset() {
-    for (const hearth of this.hearths) Object.assign(hearth, { out: hearth.cold, change: 0 });
+    for (const hearth of this.hearths) Object.assign(hearth, { out: hearth.cold, change: 0, isSmothered: false });
     this.paper?.reset();
     this.kindling.reset();
     this.#soft = new WeakMap();
@@ -128,6 +128,8 @@ export class Fire {
     const isHot = [-1, -0.5, 0, 0.5, 1].some((u) => this.#heatAt(x + u * (a + 0.1), y - b)) || lit.some((spot) => Math.abs(spot.x - x) < a + 0.4 && Math.abs(spot.y - y) < b + 0.4);
     if (!isHot || !piece.melt(dt)) return;
     this.burnUp(piece);
+    // What ran down smothers the fire under it for good.
+    for (const hearth of this.hearths) if (!hearth.out && Math.abs(hearth.x - x) < a + hearth.w / 2 && Math.abs(hearth.y - y) < 1) Object.assign(hearth, { out: true, change: 0, isSmothered: true });
     emit('splat', { x, y: y - b, size: 1.6, color: CHOCOLATE });
     emit('sound', { name: 'dissolve', x, y });
   }
@@ -168,7 +170,8 @@ export class Fire {
 
   /** Put out a fire on the ground, or light it again. */
   #tend(hearth, lit, dt) {
-    const { x, y, w, out } = hearth;
+    const { x, y, w, out, isSmothered } = hearth;
+    if (isSmothered) return;
     const changes = out
       ? lit.some((spot) => Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5)
       : [-0.3, 0, 0.3].some((off) => this.#isWet(x + off * w, y + 0.15));
