@@ -391,6 +391,7 @@ export class Game {
     if (this.state === 'play') this.crush.before(this.physics.world);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
+    this.level.locks.settle();
     this.level.ground.settle();
     if (this.weather?.paint) this.#flow(dt);
     const { stains } = this.level;

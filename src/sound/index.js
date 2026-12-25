@@ -267,6 +267,8 @@ export class Sound {
     if (scrape > 0.03) this.#humAt('scrape', { gain: Math.min(1, scrape), rate: 0.8 + scrape * 0.4 }, { x });
     if (strain > 0.15) this.#engine.hum('strain', { gain: Math.min(1, strain), rate: 0.8 + strain * 0.7 });
     if (level.rain) this.#engine.hum('rain', { gain: level.rain });
+    for (const { x, y, pace } of level.locks.belts) if (pace > 0.1) this.#humAt('belt', { gain: Math.min(1, 0.3 + pace / 7), rate: 0.75 + Math.min(1, pace / 10) * 0.6 }, { x, y });
+    for (const { head, pace } of level.locks.trains) if (pace > 0.3) this.#humAt('train', { gain: Math.min(1, pace / 4), rate: 0.7 + Math.min(1.2, pace / 8) }, head.art.position);
     const flames = fire && crackleOf(fire, view);
     // How far away it is has been counted already.
     if (flames) this.#engine.hum('fire', { gain: flames.loud, rate: 0.9 + flames.loud * 0.15, pan: this.#heardFrom(flames).pan });
