@@ -1,5 +1,5 @@
-import { thornsOn, yard } from '../shapes.js';
-import { outside, turkey } from './look.js';
+import { thornsOn } from '../shapes.js';
+import { field, outside, turkey } from './look.js';
 
 const DITCH = { left: 17, right: 23, floor: -4 };
 const PEN = { x: 40, half: 3.1, floor: -1 };
@@ -16,7 +16,7 @@ export const turkeyTrot = {
   brushes: ['pen', 'marker'],
   time: 60,
   bounds: { left: -2, right: 54, bottom: DITCH.floor - 1, top: 12 },
-  solids: [yard([
+  solids: [field([
     [-1, 0], [DITCH.left, 0], [DITCH.left, DITCH.floor], [DITCH.right, DITCH.floor], [DITCH.right, 0], [29, 0], [32, 0.7], [35, 0],
     [PEN.x - PEN.half, 0], [PEN.x - PEN.half, PEN.floor], [PEN.x + PEN.half, PEN.floor], [PEN.x + PEN.half, 0], [53, 0],
   ], 22)],

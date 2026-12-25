@@ -3,15 +3,17 @@ import { lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { DOOR, INK } from '../art/palette.js';
 import { emit } from './events.js';
 
-const DENSITY = 28; // kg per square metre of a kernel. It weighs the same once it has popped
+const DENSITY = 28; // kg per square metre of a kernel. It weighs the same right after it has popped
 const SWELLS = 2.15; // times its radius
 const TAKES = 0.14; // seconds until it is that big
 const REACHES = 3.6; // metres above a fire that it is hot, also through the bottom of a pot
 const BESIDE = 0.5; // and to its sides
-const COOKS = { fire: 2.2, flame: 0.8 }; // seconds in the heat until it pops, on average
-const FLAME = 0.9; // metres around something else that burns
-const SETS_OFF = { reach: 1.3, by: 0.24 }; // a kernel that pops brings those around it this much closer to it
+const COOKS = { fire: 2.2, flame: 0.5 }; // seconds in the heat until it pops, on average
+const FLAME = 1.1; // metres around something else that burns
+const SETS_OFF = { reach: 1.4, by: 0.4 }; // a kernel that pops brings those around it this much closer to it
 const JUMP = 3.2; // metres per second
+const CLINGS = { after: 2.5, friction: 1.2, damping: 8, times: 3 }; // popped corn hooks into itself, so that a heap of it can be walked on, for which it also has to be `times` as heavy. At first it still runs over
+const LOOSE = { friction: 0.25, damping: 0.8 };
 const SIDES = 14;
 const LINE = 0.1;
 const FLUFF = 0xf6d98a;
@@ -20,14 +22,21 @@ const around = (n, far) => Array.from({ length: n }, (_, i) => (i / n) * Math.PI
 
 /** A kernel of popcorn, a ball with `kind: 'corn'`: { x, y, r }. Over a fire it pops: it jumps, and is more than twice as large from then on. */
 export function makeCorn({ x, y, r }, { RAPIER, world, physics }, i = 0) {
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.8));
-  const collider = world.createCollider(RAPIER.ColliderDesc.ball(r).setDensity(DENSITY).setFriction(0.25).setRestitution(0.05), body);
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(LOOSE.damping));
+  const collider = world.createCollider(RAPIER.ColliderDesc.ball(r).setDensity(DENSITY).setFriction(LOOSE.friction).setRestitution(0.05), body);
   const art = kernelArt(r);
   const slow = 0.65 + 0.7 * ((i * 0.618) % 1); // they don't all pop at once
   let size = r;
   let isFluffy = false;
   let heat = 0;
   let since = -1; // seconds since it popped
+
+  const cling = (does) => {
+    const { friction, damping, times = 1 } = does ? CLINGS : LOOSE;
+    collider.setDensity(DENSITY * (r / size) ** 2 * times);
+    collider.setFriction(friction);
+    body.setAngularDamping(damping);
+  };
 
   const corn = {
     body, art, outline: around(SIDES, () => r), material: 'apple', corn: true, grows: true, home: { x, y },
@@ -63,9 +72,10 @@ export function makeCorn({ x, y, r }, { RAPIER, world, physics }, i = 0) {
     /** Before each physics step. */
     act(dt, { fire, corns }) {
       if (since >= 0) {
-        if (since >= TAKES) return;
+        if (since >= CLINGS.after) return;
         since += dt;
-        corn.resize(r * (1 + (SWELLS - 1) * Math.min(1, since / TAKES)));
+        if (since >= CLINGS.after) cling(true);
+        if (size < r * SWELLS) corn.resize(r * (1 + (SWELLS - 1) * Math.min(1, since / TAKES)));
         return;
       }
       if (!fire) return;
@@ -90,7 +100,7 @@ export function makeCorn({ x, y, r }, { RAPIER, world, physics }, i = 0) {
       heat = 0;
       since = -1;
       corn.resize(r);
-      collider.setDensity(DENSITY);
+      cling(false);
     },
   };
   art.position.z = 1;

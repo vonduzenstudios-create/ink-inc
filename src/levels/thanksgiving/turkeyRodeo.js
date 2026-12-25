@@ -1,6 +1,6 @@
 import { STONE } from '../../art/palette.js';
-import { glued, yard } from '../shapes.js';
-import { outside, turkey } from './look.js';
+import { glued } from '../shapes.js';
+import { field, outside, turkey } from './look.js';
 
 const FIELD = { left: 17, right: 62 };
 const BACK = 1.15; // how high a rider stands
@@ -20,13 +20,14 @@ export const turkeyRodeo = {
   time: 75,
   bounds: { left: -2, right: 73, bottom: -2, top: 12 },
   solids: [
-    yard([[-1, 0], [72, 0]], 22),
+    field([[-1, 0], [72, 0]], 22),
     { ...glued(3.4, 3, 5, 22), color: STONE },
     under(25), over(35), under(43, 4), over(53),
   ],
   gates: [{ x: 4.2, y: 0, h: 3, lock: 'green' }],
   keys: [{ x: 69, y: 2.6, lock: 'green' }],
-  blocks: [{ ...turkey(14), w: 1.24, h: 1.3 }],
+  blocks: [{ ...turkey(14, 0, { also: 68 }), w: 1.24, h: 1.3 }],
+  bookmarks: [{ x: 65.5, y: 0 }],
   thorns: [{ points: [{ x: FIELD.left, y: 0 }, { x: FIELD.right, y: 0 }], height: 0.6 }],
   stains: [{ x: FIELD.left - 0.5, y: -0.4, w: FIELD.right - FIELD.left + 1, h: 12 }],
   ...outside([12, 8.6, 1.2], [31, 9.6, 1.3], [50, 9, 1.1], [67, 8.6, 1.3]),

@@ -47,16 +47,11 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(thing.art);
     movable.push(thing);
   };
-<<<<<<< HEAD
   const surroundings = { bottom: data.bounds?.bottom, thorns: data.thorns };
   const makerOf = (spec) => (spec.sleigh ? makeSleigh : spec.turkey ? makeTurkey : spec.leaf ? makeLeaf : spec.parade ? makeParade : makeBlock);
-  for (const spec of data.blocks ?? []) addMovable(makerOf(spec)(spec, { RAPIER, world, physics, ...surroundings }));
-  for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
-=======
-  for (const spec of data.blocks ?? []) addMovable((spec.sleigh ? makeSleigh : makeBlock)(spec, { RAPIER, world, physics }), spec);
+  for (const spec of data.blocks ?? []) addMovable(makerOf(spec)(spec, { RAPIER, world, physics, ...surroundings }), spec);
   for (const spec of data.crates ?? []) {
     const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } = spec;
->>>>>>> origin/main
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
     world.createCollider(RAPIER.ColliderDesc.cuboid(h, h).setDensity(density).setFriction(0.6), body);
@@ -73,13 +68,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }), spec);
 
   // goal.js knows that these come last.
-<<<<<<< HEAD
   const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : spec.turkey ? makeTurkey : makeApple)(spec, { RAPIER, world, physics, ...surroundings }));
-  apples.forEach(addMovable);
-=======
-  const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }));
   apples.forEach((apple, i) => addMovable(apple, data.apples[i]));
->>>>>>> origin/main
   const baskets = basketsOf(data);
   const isSorted = apples.some(({ to }) => to !== undefined);
   baskets.forEach((spec, i) => root.add(new Basket(spec, { RAPIER, world }, isSorted ? i : null).group));
@@ -151,7 +141,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     snowballs: balls.filter(({ snow }) => snow),
     /**
      * Before each physics step, whatever does something by itself: turkeys, corn, and things to ride.
-     * @param now what they can see of the game: { motor, isHurt, fire }
+     * @param now what they can see of the game: { motor, isHurt, start, fire }
      */
     act(dt, now) {
       for (const actor of actors) if (!actor.gone) actor.act(dt, { ...now, corns, isOpen: (lock) => locks.isOpen(lock) });

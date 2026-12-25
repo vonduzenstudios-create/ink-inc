@@ -11,7 +11,7 @@ const MASS = 95; // kilograms. Any heavier, and they could squash someone
 const FOLLOWS = 0.25; // seconds that a rider has to stand on it before it sets off
 
 const LEAF = { sinks: 2.6, glides: 26, quick: 16, thick: 0.34 };
-const BALLOON = { quick: 2.6, springs: 5, calms: 3.2, dips: 0.35 };
+const BALLOON = { quick: 2.6, springs: 45, calms: 13 }; // so a rider presses it down by about 0.3 metres
 const ORANGE = 0xf08a32;
 
 /** The parts that both share: a body that doesn't turn or fall by itself, and when it sets off. */
@@ -32,7 +32,7 @@ function ride({ x, y }, outline, art, { RAPIER, world, physics }, { friction = 0
       stood = rider ? stood + dt : 0;
       thing.isLoose ||= stood > FOLLOWS && !isTied(isOpen);
       const v = body.linvel();
-      const next = move(dt, { at: body.translation(), v, rider, down: world.gravity, isLoose: thing.isLoose });
+      const next = move(dt, { at: body.translation(), v, down: world.gravity, isLoose: thing.isLoose });
       body.setLinvel(next, true);
     },
     reset() {
@@ -96,10 +96,9 @@ export function makeParade({ x, y, w, h, parade, color = ORANGE, speed = 3, to =
   const way = Math.sign(speed) || 1;
   const thing = ride({ x, y }, outline, art, tools, {
     isTied: (isOpen) => lock !== null && !isOpen(lock),
-    move(dt, { at, v, rider, isLoose }) {
+    move(dt, { at, v, isLoose }) {
       const goal = isLoose && (to === null || (to - at.x) * way > 0) ? speed : 0;
-      const high = y - (rider ? BALLOON.dips : 0);
-      return { x: toward(v.x, goal, BALLOON.quick * dt), y: v.y + ((high - at.y) * BALLOON.springs - v.y * BALLOON.calms) * dt };
+      return { x: toward(v.x, goal, BALLOON.quick * dt), y: v.y + ((y - at.y) * BALLOON.springs - v.y * BALLOON.calms) * dt };
     },
   });
   // The rope is gone once it is seen to have left, in a replay too.

@@ -25,9 +25,10 @@ const LOST = 4; // metres under the page at which it comes back
 /**
  * A live turkey, { x, y } with its middle at (x, y), among a level's `apples` or `blocks` with `turkey: true`. It runs away from the player, turns
  * back at anything deep and at thorns, and hops up low steps. Whoever stands on its back rides it: then it runs on the way it
- * looks, through thorns too, and turns around at walls and edges. It comes back if its rider dies. `way: -1` lets it look to the left at first.
+ * looks, through thorns too, and turns around at walls and edges. It comes back if its rider dies: to where it was at first, or to
+ * `also`, another x on ground just as high, if that is nearer to where the player starts again. `way: -1` lets it look to the left at first.
  */
-export function makeTurkey({ x, y, way = 1, to }, { RAPIER, world, physics, bottom = -Infinity, thorns = [] }) {
+export function makeTurkey({ x, y, way = 1, to, also = null }, { RAPIER, world, physics, bottom = -Infinity, thorns = [] }) {
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).lockRotations().setCcdEnabled(true));
   const outline = [[-0.4, -FOOT], [0.4, -FOOT], [HALF, -0.4], [HALF, 0.35], [0.5, 0.5], [-0.5, 0.5], [-HALF, 0.35], [-HALF, -0.4]].map(([px, py]) => ({ x: px, y: py }));
   const collider = world.createCollider(
@@ -66,11 +67,12 @@ export function makeTurkey({ x, y, way = 1, to }, { RAPIER, world, physics, bott
     body, outline, art, to, material: 'apple', home: { x, y },
 
     /** Before each physics step. The motor is the player's, or null while there is none. */
-    act(dt, { motor, isHurt }) {
+    act(dt, { motor, isHurt, start }) {
       const at = body.translation();
       if (at.y < bottom - LOST || (isHurt && isAway)) {
         turkey.reset();
-        physics.place(body, turkey.home);
+        const isThere = also !== null && start && Math.abs(start.x - also) < Math.abs(start.x - x);
+        physics.place(body, isThere ? { x: also, y } : turkey.home);
         return;
       }
       const player = motor?.body.translation();
