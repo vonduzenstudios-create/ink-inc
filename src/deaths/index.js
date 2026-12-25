@@ -5,6 +5,7 @@ import { Burst } from './burst.js';
 import { Haunt } from './haunt.js';
 import { RollOver, Squash } from './squash.js';
 import { Suffocate } from './suffocate.js';
+import { outward } from '../core/gravity.js';
 
 /**
  * Every way to die. To add one:
@@ -41,9 +42,13 @@ export class Deaths {
     this.getLook = getLook;
   }
 
-  play(kind, { feet, pose, turn, a, b, follow }) {
+  play(kind, { feet, upright = 0, pose, turn, a, b, follow }) {
     const root = new THREE.Group();
     this.scene.add(root);
+    // Every effect is drawn for someone who stands upright, so where they don't, turn all of it around their feet.
+    const back = outward(feet, upright);
+    root.rotation.z = upright;
+    root.position.set(feet.x - back.x, feet.y - back.y, 0);
     const { Effect } = DEATHS[kind];
     this.#effects.push(new Effect({ root, feet, pose, turn, a, b, follow, solids: this.getSolids(), isUnderWater: this.isUnderWater, getLook: this.getLook }));
   }

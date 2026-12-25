@@ -132,14 +132,15 @@ class Scale {
   }
 
   move(dt, playerWeighs) {
-    const { world, body } = this;
+    const { world, body, physics } = this;
+    const pull = physics.gravity.isUneven ? physics.gravity.at(this.home) : world.gravity;
     let force = 0;
     readContacts(world, body.collider(0), dt, (at, fx, fy, other) => {
       if (!other.parent()?.isDynamic()) return;
       force -= fy;
       other.parent().wakeUp(); // asleep it would weigh nothing
     });
-    const weighs = playerWeighs ?? Math.max(0, force) / Math.hypot(world.gravity.x, world.gravity.y);
+    const weighs = playerWeighs ?? Math.max(0, force) / Math.hypot(pull.x, pull.y);
     this.load += (weighs - this.load) * (1 - Math.exp(-dt * SMOOTH));
     const isDown = this.load >= this.needs * (this.isDown ? LETS_GO : 0.98);
     if (isDown !== this.isDown) emit('scale', { x: this.x, y: this.y, isDown });

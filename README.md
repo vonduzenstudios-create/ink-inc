@@ -209,6 +209,28 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `wheels: [{ x, y, r, seats }]` are Ferris wheels without a motor, with the axle at (x, y) (`src/core/ferris.js`). The gondolas hang from the rim and carry the player, drawings and boxes, and the heaviest side goes down. The lowest gondola needs 1.9 m under the rim.
 - `friction` on a block makes it slip more (0.08) or less than wood. Stacks of light, slippery blocks burst when something runs into them, where others would jam.
 
+### Other ways to fall
+
+- `gravity: 0.35` makes everything weigh that share of what it does on Earth. Jumps go as much higher, and everything else works as always.
+- `planets: [{ x, y, r, pull }]` are worlds that things fall toward from every side, always the nearest one, and the player walks all the way around them (`src/core/gravity.js`). Each needs a round solid as well, which `world()` in `src/levels/space/kit.js` makes along with it. A long line can rest on two worlds, because every part of it falls to its own.
+- `zones: [{ x, y, w, h, way, pull }]` are rooms in which things fall `'up'`, `'down'`, `'left'` or `'right'`. (x, y) is the lower left corner.
+- Pages with planets or zones have no ropes, glue, helium, water or tipping, which all go by one direction. The exit, bookmarks, gates, scales and fires stand upright, so on a planet they belong at its top.
+- `meteors: [{ x, y, r, vx, vy, every, after }]` are rocks that keep falling on the same path (`src/core/meteor.js`). They start at (x, y), which should be out of sight, `after` seconds into the run and then `every` so many. Whatever one hits, it goes off there like a firecracker.
+- `holes: [{ x, y, r, pull, reach }]` are black holes (`src/core/blackHole.js`): everything loose within `reach` is drawn in, the player too, and nothing comes out again.
+- `ships: [{ x, y, climb, top }]` are rocket ships to ride in, with (x, y) the middle of the foot (`src/core/ship.js`). Something burning at its foot lights the engine, so the page needs a fire and something for a fuse. It climbs until its foot is at `top`, and drifts to the side on which its rider stands. The door is on the left, or with `flip: true` on the right.
+
+### Eggs, rabbit holes and dye
+
+These come from Easter egg hunt (`src/core/easter/`), and every page can have them.
+
+- `eggs: [{ x, y, color }]` are hidden, and the exit stays locked until the player has touched each. With `inside: 0` one is in the first of the level's `boulders`, which has `egg: true`, and comes out when that cracks. `x` and `y` then say where it floats to.
+- `egg: true` makes an egg of one of the `apples` or `boulders`. Boulders are giant ones, which crack when they fall about 1.6 m or something heavy hits them. Apples with `fragile: true` break in a fall of 1.2 m or on thorns, and a fresh one lies in the nest. `crack` is the blow that one can stand, in metres per second.
+- `vats: [{ x, y, w, h, dye }]` dye the eggs that roll through them `'red'`, `'yellow'` or `'blue'`, and dyes mix. `'water'` washes them. A basket with a `dye` takes only eggs of that color and throws others back out.
+- `burrows: [{ a, b, color }]` are pairs of rabbit holes at `{ x, y }`, the middle of the rim. Whatever falls into one comes out of the other just as fast. `way: 1` throws it a little to the right, and `down: true` is a hole in a ceiling. The ground needs a pit there, see `pit()` in `src/levels/easter/garden.js`.
+- `flowers: [{ x, y, h, needs }]` grow to a height of `h` when `needs` units of painted water reach their roots, and lift what stands on them.
+- `rabbits: [{ path }]` run ahead of the player along `[[x, y], ...]` and show the way.
+- `choco: true` on one of the `blocks` makes chocolate of it, which melts over a fire and smothers that. With `bunny: true` it is a hollow bunny.
+
 ### Holiday pages
 
 A level with `holiday: {}` is dressed for winter, which is only for looks and never changes its board. Snow lies on all ground that has nothing above it, in the place of grass, so not indoors or in caves, and correction fluid takes it away with the ground. The exit has a wreath, and the doodles in the background are snowmen, presents and candy canes. These say more:

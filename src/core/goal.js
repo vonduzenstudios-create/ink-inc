@@ -1,10 +1,12 @@
+import { mixOf } from './easter/dye.js';
+
 /*
  * What it takes to unlock the exit. It has no physics or artwork, so the score server can use it too.
  */
 
-/** Whether an apple with its middle at a point lies in a basket. (x, y) is the middle of the basket's floor. */
-export function isInBasket({ x, y, w, h }, at) {
-  return Math.abs(at.x - x) < w / 2 && at.y > y && at.y < y + h;
+/** Whether an apple with its middle at a point lies in a basket. One with a `dye` only takes eggs with that `mix`. (x, y) is the middle of the basket's floor. */
+export function isInBasket({ x, y, w, h, dye }, at) {
+  return (dye === undefined || mixOf(dye) === at.mix) && Math.abs(at.x - x) < w / 2 && at.y > y && at.y < y + h;
 }
 
 /** Every basket of a level: its `basket`, and those in `baskets`. */
@@ -14,7 +16,7 @@ export const basketsOf = ({ basket, baskets = [] }) => (basket ? [basket, ...bas
  * Whether everything is where it belongs, which opens the exit: every apple lies in a basket, and with several
  * baskets none is empty. An apple with `to` only counts in the basket of that number.
  * @param baskets see basketsOf
- * @param apples [{ x, y, to }], where each one is now
+ * @param apples [{ x, y, to, mix }], where each one is now, and the dye on it
  */
 export function isDelivered(baskets, apples) {
   const at = apples.map((apple) => baskets.findIndex((basket, i) => (apple.to ?? i) === i && isInBasket(basket, apple)));

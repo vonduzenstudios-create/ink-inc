@@ -1,3 +1,4 @@
+import { CHOCOLATE } from '../core/easter/chocolate.js';
 import { emit } from '../core/events.js';
 import { dist } from '../ink/geometry.js';
 import { BODY } from '../player/tuning.js';
@@ -38,6 +39,8 @@ export class Fire {
     this.movers = movers;
     this.crackers = movers.filter(({ bang }) => bang);
     this.snowballs = movers.filter(({ snow }) => snow);
+    this.chocolate = movers.filter(({ choco }) => choco);
+    this.ships = movers.flatMap(({ ship }) => ship ?? []);
     this.burnUp = burnUp;
     this.kindling = new Kindling({
       getStrokes: () => drawing.strokes,
@@ -59,7 +62,7 @@ export class Fire {
   #soft; // how much each patch of glue has melted, up to 1
 
   reset() {
-    for (const hearth of this.hearths) Object.assign(hearth, { out: hearth.cold, change: 0 });
+    for (const hearth of this.hearths) Object.assign(hearth, { out: hearth.cold, change: 0, isSmothered: false });
     this.paper?.reset();
     this.kindling.reset();
     this.#soft = new WeakMap();
@@ -107,8 +110,10 @@ export class Fire {
       if ([[0, 0], [0, -0.7], [-0.7, -0.5], [0.7, -0.5]].some(([dx, dy]) => this.#heatAt(x + dx * ball.r, y + dy * ball.r))) ball.melt(dt);
     }
     const lit = this.kindling.spots.filter(({ age }) => age >= 0);
+    for (const piece of this.chocolate) this.#soften(piece, lit, dt);
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
+    for (const ship of this.ships) ship.warm(lit);
     this.#melt(lit, dt);
     for (const cracker of this.crackers) {
       if (cracker.gone) continue;
@@ -116,6 +121,20 @@ export class Fire {
       if (stage === 'fly') thrust(cracker.body, dt);
       if (stage === 'bang') this.#goOff(cracker);
     }
+  }
+
+  /** Chocolate melts over a fire, and beside what burns. */
+  #soften(piece, lit, dt) {
+    if (piece.gone) return;
+    const { x, y } = piece.body.translation();
+    const [a, b] = [piece.outline[1].x, piece.r];
+    const isHot = [-1, -0.5, 0, 0.5, 1].some((u) => this.#heatAt(x + u * (a + 0.1), y - b)) || lit.some((spot) => Math.abs(spot.x - x) < a + 0.4 && Math.abs(spot.y - y) < b + 0.4);
+    if (!isHot || !piece.melt(dt)) return;
+    this.burnUp(piece);
+    // What ran down smothers the fire under it for good.
+    for (const hearth of this.hearths) if (!hearth.out && Math.abs(hearth.x - x) < a + hearth.w / 2 && Math.abs(hearth.y - y) < 1) Object.assign(hearth, { out: true, change: 0, isSmothered: true });
+    emit('splat', { x, y: y - b, size: 1.6, color: CHOCOLATE });
+    emit('sound', { name: 'dissolve', x, y });
   }
 
   /** A firecracker or a rocket goes off. */
@@ -154,7 +173,8 @@ export class Fire {
 
   /** Put out a fire on the ground, or light it again. */
   #tend(hearth, lit, dt) {
-    const { x, y, w, out } = hearth;
+    const { x, y, w, out, isSmothered } = hearth;
+    if (isSmothered) return;
     const changes = out
       ? lit.some((spot) => Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5)
       : [-0.3, 0, 0.3].some((off) => this.#isWet(x + off * w, y + 0.15));

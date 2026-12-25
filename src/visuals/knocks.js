@@ -16,7 +16,7 @@ export class Knocks {
   watch(ignoredBody, onHit) {
     const speeds = new Map();
     this.world.forEachRigidBody((body) => {
-      if (!body.isDynamic() || body.isSleeping() || body.handle === ignoredBody?.handle) return;
+      if (!body.isDynamic() || !body.isEnabled() || body.isSleeping() || body.handle === ignoredBody?.handle) return;
       const v = body.linvel();
       const before = this.#speeds.get(body.handle);
       speeds.set(body.handle, v);

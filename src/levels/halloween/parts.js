@@ -7,7 +7,6 @@ import { box } from '../shapes.js';
 export const PUMPKIN = 0xf08a24;
 export const CRYPT = 0x9d97ba;
 export const TIMBER = 0x8f78c2;
-export const MOLD = 0x7fa86a;
 const DIP = 0.12;
 
 /** A pumpkin that lies on y and bursts when it is hit. One with a `lock` has to burst to open the gates of that color. */
