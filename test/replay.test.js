@@ -164,7 +164,7 @@ test('a run keeps the pace it had on the clock, also through drawing, plans and 
 
 test('the recorder notes the pace only when the clock and the frames drift apart', () => {
   const at = { x: 0, y: 0 };
-  const motor = { state: 'air', facing: 1, body: { translation: () => ({ ...at }) }, events: [], breath: 1 };
+  const motor = { state: 'air', facing: 1, turn: 0, toOwn: (v) => v, toPage: (v) => v, body: { translation: () => ({ ...at }) }, events: [], breath: 1 };
   const game = {
     level: { movers: [] }, player: { motor, stepOffset: 0 }, state: 'play', hasBegun: false, clock: 0,
     drawing: { strokes: [], axles: [], reserves: new Reserves(data.ink) },

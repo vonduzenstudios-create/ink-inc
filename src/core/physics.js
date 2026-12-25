@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier2d-compat';
+import { EARTH, Gravity } from './gravity.js';
 
 export const loadPhysics = () => RAPIER.init();
 
@@ -6,18 +7,34 @@ export const loadPhysics = () => RAPIER.init();
  * A new 2D physics world. Wait for loadPhysics() before making the first one.
  * Units are metres and kilograms (as if one metre deep), y points up, and the game
  * plane is z = 0 in three.js.
+ * @param level the level's data, which can say that things fall another way (gravity.js)
  */
-export function createPhysics({ gravity = -20 } = {}) {
-  const world = new RAPIER.World({ x: 0, y: gravity });
+export function createPhysics(level = {}) {
+  const pull = new Gravity(level);
+  const gravity = -EARTH * pull.share;
+  const world = new RAPIER.World({ x: 0, y: pull.isUneven ? 0 : gravity });
   world.numSolverIterations = 8;
 
   // Dynamic bodies and the objects that draw them. Poses are kept for the last two
   // steps, so rendering can blend between them and stay smooth in slow motion.
   const tracked = new Map();
 
+  /** Where things don't just fall down the page, each is pushed by itself. The player's body falls by its own rules. */
+  const drop = (dt) => world.forEachRigidBody((body) => {
+    if (!body.isDynamic() || body.gravityScale() === 0) return;
+    const at = body.worldCom();
+    const drawn = pull.drawAt(at);
+    const isDrawn = drawn.x !== 0 || drawn.y !== 0;
+    if (body.isSleeping() && !isDrawn) return;
+    const { x, y } = pull.isUneven ? pull.at(at) : { x: 0, y: 0 };
+    const push = body.mass() * dt;
+    body.applyImpulse({ x: (x + drawn.x) * push, y: (y + drawn.y) * push }, isDrawn);
+  });
+
   return {
     RAPIER,
     world,
+    gravity: pull,
 
     /** Keep a three.js object on top of a body. */
     track(body, object) {
@@ -60,6 +77,7 @@ export function createPhysics({ gravity = -20 } = {}) {
 
     step(dt) {
       world.timestep = dt;
+      if (pull.isUneven || pull.holes.length) drop(dt);
       world.step();
       for (const t of tracked.values()) {
         t.prev = t.next;

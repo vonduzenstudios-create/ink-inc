@@ -136,7 +136,7 @@ export class Sound {
   fixedUpdate(dt) {
     if (!this.#engine) return;
     const { weather, physics } = this.#game;
-    const moving = this.#knocks.watch(liveThings(this.#game, this.#sizes), dt, physics.world.gravity, (body) => weather?.isAfloat(body) ?? false, (knock) => this.#onKnock(knock));
+    const moving = this.#knocks.watch(liveThings(this.#game, this.#sizes), dt, physics.gravity.isUneven ? physics.gravity : physics.world.gravity, (body) => weather?.isAfloat(body) ?? false, (knock) => this.#onKnock(knock));
     this.#rubbing = rubbing(moving);
   }
 

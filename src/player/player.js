@@ -20,11 +20,11 @@ const DEPTH = 3; // drawn in front of the level and its crates
  * the last two steps. Animation runs on physics time, so it slows down with it.
  */
 export class Player {
-  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, isAfloat, findRope, getSolids, isUnderWater, getLook = worn }) {
+  constructor({ RAPIER, world, scene, spawn, bottom = -Infinity, input = new PlayerInput(), motor = null, gravity, isAfloat, findRope, getSolids, isUnderWater, getLook = worn }) {
     this.spawn = { ...spawn };
     this.bottom = bottom; // falling below this starts the player over
     this.input = input;
-    this.motor = motor ?? new Motor({ RAPIER, world, spawn, isAfloat, findRope });
+    this.motor = motor ?? new Motor({ RAPIER, world, spawn, gravity, isAfloat, findRope });
     this.animator = new Animator();
     this.figure = new Figure(getLook);
     this.getLook = getLook;
@@ -56,7 +56,13 @@ export class Player {
 
   /** Where their feet are, as drawn. */
   get feet() {
-    return { x: this.position.x, y: this.position.y - BODY.halfHeight };
+    return this.#under(this.position);
+  }
+
+  /** Where the feet are of a body with its middle at a place on the page. */
+  #under({ x, y }) {
+    const down = this.motor.toPage({ x: 0, y: -BODY.halfHeight });
+    return { x: x + down.x, y: y + down.y };
   }
 
   /** Back to the start. The level restart calls this. */
@@ -73,8 +79,8 @@ export class Player {
     const { x, y } = this.motor.body.translation();
     this.dead = true;
     // Where the body is now, for as long as they are dead.
-    const follow = () => (this.dead ? { x: this.position.x, y: this.position.y - BODY.halfHeight } : null);
-    this.deaths.play(kind, { feet: { x, y: y - BODY.halfHeight }, pose: this.shownPose, turn: this.animator.turn, a, b, follow });
+    const follow = () => (this.dead ? this.#under(this.position) : null);
+    this.deaths.play(kind, { feet: this.#under({ x, y }), upright: this.motor.turn, pose: this.shownPose, turn: this.animator.turn, a, b, follow });
     this.motor.events = [];
     emit('die', { kind, x, y });
   }
@@ -108,8 +114,13 @@ export class Player {
 
   /** Step up onto a line that was drawn through the player's feet. */
   stepOver(points, radius) {
-    const lift = this.motor.stepOver(points, radius);
-    this.previous.y += lift;
+    this.#easeUp(this.motor.stepOver(points, radius));
+  }
+
+  /** The body hopped up at once. The drawing eases up after it. */
+  #easeUp(lift) {
+    const up = this.motor.toPage({ x: 0, y: lift });
+    this.previous = { x: this.previous.x + up.x, y: this.previous.y + up.y };
     this.stepOffset -= lift;
   }
 
@@ -118,11 +129,7 @@ export class Player {
     const { x, y } = this.motor.body.translation();
     this.previous = { x, y };
     this.motor.update(dt, this.input.read());
-    if (this.motor.stepLift) {
-      // The body hops up a small step at once; the drawing eases up after it.
-      this.previous.y += this.motor.stepLift;
-      this.stepOffset -= this.motor.stepLift;
-    }
+    if (this.motor.stepLift) this.#easeUp(this.motor.stepLift);
     this.clock += dt;
     this.dt = dt;
   }
@@ -134,9 +141,11 @@ export class Player {
 
     const current = this.motor.body.translation();
     this.stepOffset *= Math.exp(-dt * 20);
-    this.position.x = this.previous.x + (current.x - this.previous.x) * alpha;
-    this.position.y = this.previous.y + (current.y - this.previous.y) * alpha + this.stepOffset;
-    const feet = { x: this.position.x, y: this.position.y - BODY.halfHeight };
+    const up = this.motor.toPage({ x: 0, y: this.stepOffset });
+    this.position.x = this.previous.x + (current.x - this.previous.x) * alpha + up.x;
+    this.position.y = this.previous.y + (current.y - this.previous.y) * alpha + up.y;
+    const { feet } = this;
+    const own = this.motor.toOwn(feet); // as they see it themselves
 
     for (const event of this.motor.events.splice(0)) {
       this.animator.handle(event);
@@ -145,15 +154,16 @@ export class Player {
     }
     this.trailPuffs(dt, feet);
 
-    const pose = this.animator.update(dt, this.motor, feet, (x) => this.groundAt(feet, x));
+    const pose = this.animator.update(dt, this.motor, own, (x) => this.groundAt(own, x));
     this.shownPose = pose;
     const { breath, crouching, headroom } = this.motor;
     this.figure.draw(pose, this.animator.turn, this.animator.time, { breath, room: crouching ? headroom : Infinity });
     if (this.dead) this.breathArt.hide();
     else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
+    this.breathArt.mesh.rotation.z = this.motor.turn;
     this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
-    this.figure.mesh.rotation.z = this.#brace(dt);
+    this.figure.mesh.rotation.z = this.motor.turn + this.#brace(dt);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
     this.trail.update(dt, this.getLook().trail, this.dead ? null : feet);
@@ -168,6 +178,7 @@ export class Player {
     return this.braced;
   }
 
+  /** The ground some way ahead of their feet, which are at a place as the motor sees it. */
   groundAt(feet, x) {
     const up = 0.35;
     const hit = this.motor.senses.ray({ x: feet.x + x, y: feet.y + up }, { x: 0, y: -1 }, up + 0.4);
@@ -176,29 +187,32 @@ export class Player {
   }
 
   addPuffs(event, feet) {
+    // All of them fly off as if the player stood upright, so where they don't, turn them.
+    this.puffs.turn = this.motor.turn;
     if (event.type === 'land') emit('land', { ...feet, speed: event.speed });
     if (event.type === 'land' && event.speed > 4) this.puffs.burst(feet.x, feet.y, Math.min(event.speed / 14, 1.2));
     if (event.type === 'jump') this.puffs.burst(feet.x, feet.y, 0.45);
     if (event.type === 'wallJump') {
-      const x = feet.x + event.side * BODY.halfWidth;
-      this.puffs.add(x, feet.y + 0.3, -event.side * 1.2, 1.4);
-      this.puffs.add(x, feet.y + 0.1, -event.side * 1.6, -1.2);
+      const x = event.side * BODY.halfWidth;
+      this.puffs.add(feet.x, feet.y, -event.side * 1.2, 1.4, { from: { x, y: 0.3 } });
+      this.puffs.add(feet.x, feet.y, -event.side * 1.6, -1.2, { from: { x, y: 0.1 } });
     }
   }
 
   trailPuffs(dt, feet) {
     this.puffTimer -= dt;
     if (this.puffTimer > 0) return;
+    this.puffs.turn = this.motor.turn;
     const { state, facing, skidding, crouching, surfaceSpeed, velocity } = this.motor;
     if (state === 'ground' && crouching && Math.abs(surfaceSpeed) > MOVE.crouchSpeed * 1.4) {
       const way = Math.sign(surfaceSpeed);
-      this.puffs.add(feet.x - way * 0.2, feet.y + 0.05, -way * 0.8, 0.9, { size: 0.1 });
+      this.puffs.add(feet.x, feet.y, -way * 0.8, 0.9, { from: { x: -way * 0.2, y: 0.05 }, size: 0.1 });
       this.puffTimer = 0.05;
     } else if (state === 'ground' && skidding && Math.abs(surfaceSpeed) > 2) {
-      this.puffs.add(feet.x - facing * 0.4, feet.y + 0.06, -facing * 1.6, 1.1, { size: 0.11 });
+      this.puffs.add(feet.x, feet.y, -facing * 1.6, 1.1, { from: { x: -facing * 0.4, y: 0.06 }, size: 0.11 });
       this.puffTimer = 0.04;
     } else if (state === 'wall' && velocity.y < -1) {
-      this.puffs.add(feet.x + facing * (BODY.halfWidth - 0.04), feet.y + 0.35, -facing * 0.5, 1.2, { size: 0.08, life: 0.28 });
+      this.puffs.add(feet.x, feet.y, -facing * 0.5, 1.2, { from: { x: facing * (BODY.halfWidth - 0.04), y: 0.35 }, size: 0.08, life: 0.28 });
       this.puffTimer = 0.09;
     }
   }
