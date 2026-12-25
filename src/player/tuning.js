@@ -20,6 +20,14 @@ export const MOVE = {
   airBrake: 22,
   airTurn: 70,
 
+  // On ice, which also pulls them down its slopes.
+  iceAccel: 10,
+  iceBrake: 1.2,
+  iceTurn: 14,
+  iceTopSpeed: 17,
+  iceGravity: 20,
+  glideBrake: 1.5, // in the air, for the speed that they took along from ice
+
   crouchSpeed: 2.6,
   crouchAccel: 40,
   crouchSlide: 15, // braking while sliding, from crouching at a run
