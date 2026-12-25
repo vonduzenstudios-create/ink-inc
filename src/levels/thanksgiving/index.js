@@ -4,7 +4,8 @@ import { popcorn } from './popcorn.js';
 import { turkeyRodeo } from './turkeyRodeo.js';
 import { turkeyTrot } from './turkeyTrot.js';
 
-export const feast = {
+/** Turkeys to herd and to ride, popcorn, gravy, and a parade. The pieces are in src/core: turkey.js, corn.js and ride.js. */
+export const thanksgivingFeast = {
   name: 'Thanksgiving feast',
   note: 'Turkeys to herd, corn to pop and gravy to sail on',
   mixed: true,

@@ -22,4 +22,12 @@ export const kernels = (x, y, w, count, r = 0.27) => {
   });
 };
 
-export const outside = (...list) => ({ clouds: clouds(list) });
+export const GRAVY = 0x9a6234;
+
+const theme = (settings) => ({ theme: { name: 'thanksgiving', ...settings } });
+
+/** Out in the fall, with clouds at [x, y, scale]. */
+export const outside = (...list) => ({ clouds: clouds(list), ...theme({}) });
+
+/** In the house: no grass, no wind with leaves in it. */
+export const indoors = (settings) => theme({ indoors: true, bare: true, ...settings });

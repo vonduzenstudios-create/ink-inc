@@ -21,9 +21,10 @@ export class GroundArt {
   /**
    * @param rings its outline, and then any holes, which run the other way round
    * @param isOpen in a level with snow, tells whether nothing is above a place
+   * @param tuft draws something else in the place of grass (see art/themes)
    * @param ice whether it is slippery, which shows by the light on it
    */
-  constructor(rings, color, thorns, { isOpen = null, ice = false } = {}) {
+  constructor(rings, color, thorns, { isOpen = null, ice = false, tuft = null } = {}) {
     const [points, ...holes] = rings;
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
@@ -36,7 +37,7 @@ export class GroundArt {
       for (const hole of holes) this.#shape.children[0].material.userData.soakFrom(hole, { asDrawn: true });
     }
     this.#snow = isOpen && !ice ? new SnowCover(rings, thorns, isOpen) : null;
-    this.#tufts = ice ? glints(rings) : isOpen ? new THREE.Group() : grassTufts(rings, color, thorns);
+    this.#tufts = ice ? glints(rings) : isOpen ? new THREE.Group() : grassTufts(rings, color, thorns, tuft);
     this.group.add(this.#shape, this.#tufts);
     if (this.#snow) this.group.add(this.#snow.group);
   }
@@ -139,12 +140,13 @@ function shapesOf(area) {
   return shapes.filter(Boolean);
 }
 
-/** Short blades along every edge that is flat enough to walk on. */
-export function grassTufts(rings, color, thorns = []) {
+/** Short blades along every edge that is flat enough to walk on, or what `tuft` gives instead. */
+export function grassTufts(rings, color, thorns = [], tuft = null) {
   const overgrown = (x) => thorns.some((bed) => x > bed.points[0].x && x < bed.points.at(-1).x);
   const group = new THREE.Group();
   const material = lineMaterial(INK);
   const accent = lineMaterial(color);
+  let count = 0;
   for (const points of rings) points.forEach((b, i) => {
     // Outlines run counter-clockwise, so walkable edges run right to left.
     const a = points[(i + 1) % points.length];
@@ -154,6 +156,12 @@ export function grassTufts(rings, color, thorns = []) {
       const x = a.x + ((b.x - a.x) * d) / length;
       const y = a.y + ((b.y - a.y) * d) / length;
       if (overgrown(x)) continue;
+      if (tuft) {
+        const art = tuft(count++, color);
+        art.position.set(x, y, -0.5);
+        group.add(art);
+        continue;
+      }
       [-0.16, 0, 0.15].forEach((lean, k) => {
         const tip = 0.3 - Math.abs(lean) * 0.7;
         const blade = [

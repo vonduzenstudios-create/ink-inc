@@ -50,7 +50,8 @@ export const washUniforms = () => ({
   time: page.time,
   drain: page.drain,
   // Used as a plain screen colour, because it multiplies finished colours.
-  color: { value: new THREE.Vector3((CLOUD >> 16) / 255, ((CLOUD >> 8) & 255) / 255, (CLOUD & 255) / 255) },
+  color: page.water.screen,
+  dyed: page.water.dyed,
 });
 
 const multiply = {
@@ -113,6 +114,7 @@ class PoolArt {
     const line = (color) => Object.assign(outsideDry(lineMaterial(color, { shimmer: 0.014 })), { transparent: true });
     const ribbon = { position: 3, along: 1, offset: 2 };
     this.inner = add(ribbon, line(CLOUD), ORDER.line, DEPTH + 0.05);
+    this.inner.material.uniforms.color = page.water.line;
     this.line = add(ribbon, line(INK), ORDER.line, DEPTH + 0.06);
   }
 
@@ -412,6 +414,7 @@ class StreamArt {
       mesh.renderOrder = ORDER.inside + 1;
       mesh.frustumCulled = false;
       root.add(mesh);
+      if (color === CLOUD) mesh.material.color = page.water.line.value;
       return { mesh, more };
     });
   }
