@@ -40,6 +40,8 @@ function toWorld(body, local) {
   };
 }
 
+const WEDGED = { speed: 0.4, time: 0.15 }; // metres per second and seconds in the air until it counts as being stuck
+
 /**
  * The movement rules. The body is an ordinary dynamic one, so ink objects and
  * the player push, carry and weigh on each other through the solver. Each step
@@ -126,6 +128,16 @@ export class Motor {
     this.balloon = null; // the body whose gas they are in. The game sets it, and it is null everywhere else
     this.breath = 1; // the share that is left. See breathe() in player.js
     this.events = [];
+    this.wedged = 0; // seconds that they have neither fallen nor stood
+  }
+
+  /** Something threw them: let go of everything and fly on as fast as the body moves. */
+  fly() {
+    if (this.grip) this.leaveRope();
+    if (this.crouching) this.setCrouch(false);
+    this.enter('air');
+    this.velocity = { ...this.body.linvel() };
+    Object.assign(this, { ground: null, carrier: null, wall: null, ledge: null, jumping: false, sinceGround: Infinity, sinceWall: Infinity, grabCooldown: MOVE.grabCooldown });
   }
 
   /** The way that they would stand at a place on the page, in radians. */
@@ -299,6 +311,9 @@ export class Motor {
     if (this.crouching && !input.down && this.senses.canStand(pos)) this.setCrouch(false);
     if (this.tryRope(input, pos, vel)) return;
     this.senseGround(pos, vel);
+    // Wedged between two things, such as an egg and the rim of its basket, they can still jump out.
+    this.wedged = this.state !== 'ground' && Math.hypot(vel.x, vel.y) < WEDGED.speed ? this.wedged + dt : 0;
+    if (this.wedged > WEDGED.time) this.sinceGround = 0;
     if (this.state === 'ground' && input.down && !this.crouching) this.setCrouch(true);
     if (this.crouching) {
       const ahead = this.facing * 0.4 + vel.x * 0.07;
