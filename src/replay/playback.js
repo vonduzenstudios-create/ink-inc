@@ -5,6 +5,8 @@ import { appleIndexes } from '../core/goal.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
+import { lightsOf } from '../art/darkness.js';
+import { needsFire } from '../fire/fire.js';
 import { FireArt } from '../fire/fireArt.js';
 import { INKS } from '../ink/inks.js';
 import { wear } from '../looks/worn.js';
@@ -56,7 +58,7 @@ export class Playback {
     this.weather = run.level.water || run.level.winds || run.level.drafts || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
     this.weatherArt = this.weather || run.level.rain ? new WeatherArt(run.level, this.weather, this.level.root) : null;
     this.water = this.weather?.paint ? new WaterTrack(run, this.timeline, this.weather) : null;
-    this.fire = run.level.fires || run.level.paper ? new FireTrack(run, (on, i) => this.#placesOf(on, i)) : null;
+    this.fire = needsFire(run.level) ? new FireTrack(run, (on, i) => this.#placesOf(on, i)) : null;
     if (this.fire && this.weather?.drafts) this.weather.drafts.isLit = (i) => !this.fire.hearths[i]?.out;
     this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.ghost = new Ghost({
@@ -167,7 +169,8 @@ export class Playback {
     if (jumped) this.fireArt?.reset();
     this.fire?.show(frame, jumped);
     this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
-    this.level.look?.render(gameDt, this.ghost.position);
+    this.level.spooks.render(gameDt, this.ghost.position);
+    this.level.look?.render(gameDt, this.ghost.position, this.fire ? lightsOf(this.fire) : [], !this.level.exit?.locked);
     this.level.render(gameDt);
     this.#openDoor(frame, realDt, jumped);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
@@ -245,7 +248,7 @@ export class Playback {
     this.water?.show(this.time, frame, jumped);
     const steps = Math.min(CATCH_UP, Math.floor(frame) - Math.floor(this.#frame));
     if (this.weather && (steps > 0 || jumped)) {
-      const things = [...this.ink.things, ...this.level.movers.filter(({ gone }) => !gone).map(levelScenery)];
+      const things = [...this.ink.things, ...this.level.movers.filter(({ gone, spook }) => !gone && !spook).map(levelScenery)];
       const count = Math.max(1, steps);
       for (let i = 1; i <= count; i++) {
         const now = things.map((thing) => this.#onItsWay(thing, i / count));

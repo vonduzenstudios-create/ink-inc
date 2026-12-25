@@ -1,4 +1,5 @@
 import { Mesh } from 'three';
+import { carve, ribs } from '../art/lampArt.js';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
 import { makeCorn } from './corn.js';
@@ -12,6 +13,7 @@ const KINDS = {
   beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
   rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
   gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
+  pumpkin: { density: 26, bounce: 0.08, friction: 0.7, color: 0xf08a24, material: 'apple', draw: pumpkinArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 
@@ -76,6 +78,14 @@ function rubberArt(art, r) {
 /** Small and light, for heaps of them: only the light on it. */
 function gumballArt(art, r) {
   add(art, lineGeometry(arc(r * 0.6, 1.9, 2.7, 5), r * 0.16), 0xffffff, 0.017);
+}
+
+/** Ribs, a stem and a carved face, which turns with it. */
+function pumpkinArt(art, r) {
+  ribs(art, r, r);
+  carve(art, r * 0.95, r * 0.95, 0.03, 0x4a2417);
+  add(art, lineGeometry([{ x: -0.02, y: r * 0.98 }, { x: r * 0.1, y: r * 1.22 }], r * 0.24 + 0.08), INK, 0.021);
+  add(art, lineGeometry([{ x: -0.02, y: r * 0.98 }, { x: r * 0.09, y: r * 1.2 }], r * 0.24), 0x5f8a3a, 0.024);
 }
 
 /** Three holes for the fingers. */

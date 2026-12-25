@@ -17,7 +17,7 @@ import { BlackHole } from './blackHole.js';
 import { basketsOf, isDelivered } from './goal.js';
 import { FerrisWheel } from './ferris.js';
 import { Ground } from './ground.js';
-import { Locks } from './locks.js';
+import { Locks, sign as lockSign } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
 import { makeLeaf, makeParade } from './ride.js';
@@ -25,6 +25,7 @@ import { makeSleigh } from './sleigh.js';
 import { Meteors } from './meteor.js';
 import { makeShip } from './ship.js';
 import { openSky } from './snowCover.js';
+import { Spooks } from './spooks.js';
 import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
@@ -48,10 +49,12 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const ground = new Ground(data, { RAPIER, world, physics, root, movers, tuft: look?.tuft });
 
   const movable = [];
+  const specs = []; // what each of them was made from
   const addMovable = (thing, spec) => {
     look?.dress(thing, spec);
     root.add(thing.art);
     movable.push(thing);
+    specs.push(spec);
   };
   const surroundings = { bottom: data.bounds?.bottom, thorns: data.thorns };
   const makerOf = (spec) => (spec.sleigh ? makeSleigh : spec.turkey ? makeTurkey : spec.leaf ? makeLeaf : spec.parade ? makeParade : spec.choco ? makeChocolate : makeBlock);
@@ -124,9 +127,21 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   movers.push(...wheels.flatMap(({ parts }) => parts.map(({ body, outline, art }) => ({ body, outline, art, material: 'plank' }))));
 
+  for (const [thing, spec] of [...movable.map((thing, i) => [thing, specs[i]]), ...balls.map((ball, i) => [ball, data.balls[i]])]) {
+    if (!spec.smash) continue;
+    Object.assign(thing, { smash: spec.smash, color: spec.color, size: spec.r ?? Math.max(spec.w ?? spec.size, spec.h ?? spec.size) / 2, lock: spec.lock });
+    if (spec.lock) thing.art.add(lockSign(spec.lock, Math.min(0.3, thing.size * 0.4)));
+  }
+
   const locks = new Locks(data, { RAPIER, world, physics });
   for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
   movers.push(...locks.movers);
+  const smashable = movers.filter(({ smash }) => smash);
+  locks.smashable = smashable;
+
+  const spooks = new Spooks(data.spooks ?? [], { RAPIER, world, physics });
+  for (const art of [...spooks.movers.map((mover) => mover.art), ...spooks.scenery]) root.add(art);
+  movers.push(...spooks.movers);
 
   const actors = movers.filter(({ act }) => act);
   const corns = balls.filter(({ corn }) => corn);
@@ -172,6 +187,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     holes,
     /** Keys, gates and scales, belts and trains. */
     locks,
+    /** Ghosts and other things that come for the player. */
+    spooks,
+    /** What bursts when it is hit hard. */
+    smashable,
     /** Hidden eggs, rabbit holes, flowers and dye. */
     easter,
     /** Where the player starts over once they have been there. */
@@ -214,6 +233,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       exit?.reset();
       for (const bookmark of bookmarks) bookmark.reset();
       locks.reset();
+      spooks.reset();
       easter.reset();
     },
     /** Move what lives on the page by itself. dt is game time. */

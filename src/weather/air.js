@@ -5,6 +5,7 @@ const MARGIN = 3; // metres of calm air kept around the wind
 const PASSES = 14; // of the pressure solver in each step; it goes on from the last step's answer
 const OVERSHOOT = 1.65;
 const DRIVE = 0.9; // how fast air inside a wind picks up its speed again, per second
+const WILDEST = 3; // times the speed of the strongest wind: no air is ever faster than that
 const CALMING = 0.6; // how fast air outside of any wind settles, per second
 
 const APART = 60; // metres of calm between winds that need nothing from each other
@@ -46,6 +47,7 @@ export class Air {
     this.goalU = this.#goals(cols + 1, rows, 0, 0.5, 'vx');
     this.goalV = this.#goals(cols, rows + 1, 0.5, 0, 'vy');
     this.steady = [this.goalU.speed, this.goalV.speed];
+    this.fastest = WILDEST * Math.max(...winds.map(({ vx = 0, vy = 0 }) => Math.hypot(vx, vy)));
     this.angle = 0;
     this.reset();
   }
@@ -128,6 +130,7 @@ export class Air {
     this.#carry(dt);
     this.#drive(dt);
     this.#project();
+    this.#tame();
     openU.set(this.solidU);
     openV.set(this.solidV);
   }
@@ -210,6 +213,23 @@ export class Air {
         v[i] -= (r < rows ? pressure[i] : 0) - (r > 0 ? pressure[i - cols] : 0);
       }
     }
+  }
+
+  /**
+   * When something falls through a strong wind and shuts off a pocket of air, the pressure from the last
+   * step can be so far off that the air there would shoot away, and take everything along.
+   */
+  #tame() {
+    const { fastest } = this;
+    let isWild = false;
+    for (const speeds of [this.u, this.v]) {
+      for (let i = 0; i < speeds.length; i++) {
+        if (Math.abs(speeds[i]) <= fastest) continue;
+        speeds[i] = fastest * Math.sign(speeds[i]);
+        isWild = true;
+      }
+    }
+    if (isWild) this.pressure.fill(0);
   }
 
   /** 1 where air can be, 0 inside the ground or under water. */

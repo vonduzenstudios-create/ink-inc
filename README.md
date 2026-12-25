@@ -136,6 +136,7 @@ The player starts over after each death, while drawings and used ink stay. Any k
 - **In water:** deeper than 35 cm, their lines dissolve and the ink bleeds out into the water.
 - **Burned:** in a fire for more than about an eighth of a second, or a third on something drawn, so a quick jump over a burning line is fine. They burn up from the feet and leave ash.
 - **Out of breath:** in helium for too long. They turn blue, drop to their knees and fade into bubbles.
+- **Haunted:** a ghost, a spider or something worse touches them. They throw up their hands, their lines go pale, and a small ghost of them floats away.
 - **Thorns and falling off the page:** they burst into flicks of ink. Thorns poke through anything drawn, also a loop around the player, so only feet above the tips are safe.
 
 Nothing is marked as deadly. `src/deaths/crush.js` goes by real weight, speed and force: what falls has to weigh over 100 kg, what rolls over 140 kg, so crates and light drawings never kill. Neither does what the player stands on or runs inside of, nor their own push when they run into a narrow gap, as under a seesaw. A level gets a boulder with `boulders: [{ x, y, r, color }]`. In the test area, `?playground`, one lies at the top of the long hill, and erasing the post below it lets it go. How to add another death is at the top of `src/deaths/index.js`.
@@ -241,6 +242,15 @@ These come from Thanksgiving feast (`src/core/turkey.js`, `corn.js` and `ride.js
 - `parade: 'turkey'`, `'pumpkin'` or `'pie'`, with `w`, `h`, `speed` and `to`, is a balloon that flies off once the player stands on it. `tie: [x, y]` is where its rope is made fast, and with a `lock` it waits for the key or the scales of that colour.
 
 `src/levels/thanksgiving/look.js` has helpers for pots, stoves, lids and the horn of plenty.
+
+### Haunted pages
+
+These come from Halloween horror (`src/levels/halloween/`), and every page can have them.
+
+- `spooks: [{ kind, x, y }]` are ghosts, bats, spiders and monsters (`src/core/spooks.js`). They fly through everything, and touching one is deadly. What else one has says how it behaves: with a `path` of `[[x, y], ...]` it goes back and forth on it at some `speed`, `shy: true` comes closer only while the player looks the other way, and `hunts: true` always does. With `path` and `from` it is a monster that waits until the player is past that x, and then follows them along the path and eats what is drawn there. `room: [left, bottom, right, top]` keeps a hunter in a part of the page. None of them comes near a flame, except a monster or one that is `bold`.
+- `lamp: 'pumpkin'` or `'candle'` on one of the `fires` makes a lantern of it. It lights what touches it, but doesn't hurt the player. With `out: true` something burning has to light it, and with a `lock` it opens the gates of that color while it burns.
+- `smash: 6.5` on a ball, block, crate, boulder or apple makes it burst when it is hit that hard, in metres per second, or falls that fast. With a `lock` the gates of that color open once it has burst. Balls of the kind `pumpkin` are made for that, see `pumpkin()` in `src/levels/halloween/parts.js`.
+- `theme: { name: 'halloween', dark: 0.9 }` makes a page dark, and only what burns gives light. The other settings of the theme (moon, mist, graves, trees, webs, eyes and more) are at the top of `src/art/themes/halloween.js`.
 
 ### Holiday pages
 

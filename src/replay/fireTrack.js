@@ -18,7 +18,7 @@ export class FireTrack {
   constructor({ level, fire }, getPlaces) {
     this.#saved = fire ?? { page: [], marks: [], hearths: [], gone: [] };
     this.#getPlaces = getPlaces;
-    this.hearths = (level.fires ?? []).map(({ x, y, w = 1, out = false }) => ({ x, y, w, cold: out, out }));
+    this.hearths = (level.fires ?? []).map(({ x, y, w = 1, out = false, lamp, lock }) => ({ x, y, w, cold: out, out, lamp, lock }));
     if (level.paper) this.paper = new SavedPaper(level.paper, this.#saved.page);
   }
 
@@ -54,7 +54,7 @@ export class FireTrack {
     for (const [at, i] of gone) {
       const mover = this.#getPlaces('mover', i);
       if (!mover) continue;
-      if (isNew(at)) emit('burnUp', { x: mover.art.position.x, y: mover.art.position.y, bang: mover.bang, rocket: mover.rocket });
+      if (isNew(at)) emit('burnUp', { x: mover.art.position.x, y: mover.art.position.y, bang: mover.bang, rocket: mover.rocket, smash: mover.smash && mover.size, color: mover.color });
       mover.gone = at <= frame;
       mover.art.visible = !mover.gone;
     }
