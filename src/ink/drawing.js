@@ -431,7 +431,7 @@ export class Drawing {
       if (!this.enabled) return;
       this.#hover = { x: e.clientX, y: e.clientY };
       const button = { 0: 'left', 2: 'right' }[e.button];
-      if (!button || !e.isPrimary || this.drawing) return;
+      if (!button || !e.isPrimary || this.drawing || !this.#ids.length) return; // a page that is only tipped has no tools
       canvas.setPointerCapture(e.pointerId);
       this.#button = e.button;
       this.#take(button);

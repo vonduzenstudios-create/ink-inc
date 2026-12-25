@@ -347,7 +347,8 @@ export function checkLevel(level) {
   visit(level, 0);
   const place = (p) => check(isObject(p) && Math.abs(p.x) <= 1000 && Math.abs(p.y) <= 1000, 'level');
   const { bounds } = level;
-  check(isObject(level.ink) && Object.values(level.ink).some((units) => units > 0), 'level');
+  // A level that is only tipped has nothing to draw with.
+  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt), 'level');
   place(level.spawn);
   place(level.exit);
   check(isObject(bounds) && bounds.left < bounds.right && bounds.bottom < bounds.top, 'level');
@@ -360,7 +361,7 @@ export function checkLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'baskets', 'windows', 'trees']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'wheels', 'baskets', 'windows', 'trees']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check(list(level.trees ?? [], 10).every(({ h, tiers = 3 }) => h >= 2 && h <= 60 && Number.isInteger(tiers) && tiers >= 1 && tiers <= 20), 'level');
   check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
@@ -369,6 +370,7 @@ export function checkLevel(level) {
   check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'bowling', 'snow'].includes(kind)), 'level');
   check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
   check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check((level.wheels ?? []).every(({ r, seats = 6 }) => r >= 1 && r <= 50 && Number.isInteger(seats) && seats >= 1 && seats <= 24), 'level');
   check((level.swings ?? []).every(({ length, seat = 0, r = 0 }) => length > 0 && length <= 100 && (r ? r >= 0.2 && r <= 20 : seat >= 0.5 && seat <= 50)), 'level');
   const known = (lock) => ['red', 'blue', 'green'].includes(lock);
   for (const { x, y, w = 1, h, lock } of list(level.gates ?? [], 20)) {

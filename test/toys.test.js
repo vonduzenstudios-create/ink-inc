@@ -5,7 +5,7 @@ import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
 import { levels } from '../src/levels/index.js';
 import { playground } from '../src/levels/playground.js';
-import { decode, encode } from '../src/replay/format.js';
+import { checkLevel, decode, encode } from '../src/replay/format.js';
 import { Air, airOf } from '../src/weather/air.js';
 import { levelThing } from '../src/weather/things.js';
 import { Weather } from '../src/weather/weather.js';
@@ -143,4 +143,27 @@ test('a hanging frame counts ornaments inside it, and has no floor to hold them'
   level.checkApples(at);
   assert.ok(level.exit.locked);
   physics.dispose();
+});
+
+test('a Ferris wheel stands still until one side is heavier, and then turns that side down', () => {
+  const wheel = { x: 0, y: 7.7, r: 5.4, seats: 6 };
+  const calm = build({ wheels: [wheel] });
+  calm.step(5);
+  assert.ok(Math.abs(calm.level.movers[0].body.rotation()) < 0.05, 'empty, it stays as it is');
+  calm.physics.dispose();
+
+  const { physics, level, step } = build({ wheels: [wheel], blocks: [{ x: 4.68, y: 9, w: 1, h: 0.9, density: 90, color: 0 }] });
+  const block = level.movers[0].body;
+  step(12);
+  const { x, y } = block.translation();
+  assert.ok(Math.abs(x) < 1.6 && y < 1.6 && y > 0.5, `the load has gone down to the lowest place: ${x}, ${y}`);
+  level.reset();
+  assert.ok(Math.abs(level.movers[1].body.rotation()) < 1e-6, 'and starts again as it was');
+  physics.dispose();
+});
+
+test('a page with nothing to draw with is a good level only if it can be tipped', () => {
+  const bare = { ...page, id: 'bare', exit: { x: 4, y: 0 }, ink: {} };
+  assert.throws(() => checkLevel(bare), /level/);
+  assert.doesNotThrow(() => checkLevel({ ...bare, tilt: {} }));
 });
