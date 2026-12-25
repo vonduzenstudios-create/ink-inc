@@ -3,9 +3,9 @@ import { snowball, snowfield, stuck } from './winter.js';
 
 const STEPS = [[13, 19], [34, 40], [55, 61]]; // where the ground goes up, each time by RISE
 const RISE = 1.4;
-const FIRES = [[22, 1], [43, 2], [67, 3], [72, 3]]; // where, and how many steps up
+const FIRES = [[23, 1, 5.5], [44, 2, 5.5], [67, 3, 4.4], [73, 3, 4.4]]; // where, how many steps up, and how wide: too far to jump
 const TOP = STEPS.length * RISE;
-const CAVE = { left: 63, right: 77, high: 3.6 };
+const CAVE = { left: 63, right: 77, high: 3.2 };
 
 /** Campfires block the way. A big snowball puts one out, but melts a little each time, so it has to grow again in between. */
 export const snuffedOut = {
@@ -19,7 +19,7 @@ export const snuffedOut = {
   brushes: ['pen'],
   time: 100,
   bounds: { left: -2, right: 88, bottom: -2, top: 17 },
-  fires: FIRES.map(([x, up]) => ({ x, y: up * RISE, w: 2.6 })),
+  fires: FIRES.map(([x, up, w]) => ({ x, y: up * RISE, w })),
   solids: [
     snowfield([[-1, 0], ...STEPS.flatMap(([from, to], i) => [[from, i * RISE], [to, (i + 1) * RISE]]), [87, TOP]], { sky: 26, bottom: -10 }),
     stuck(CAVE.left, TOP + CAVE.high, CAVE.right - CAVE.left, 7),

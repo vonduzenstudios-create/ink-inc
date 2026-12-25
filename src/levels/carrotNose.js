@@ -3,6 +3,7 @@ import { snowball, snowfield } from './winter.js';
 
 const LEFT = { x: 4, y: 5.4 };
 const RIGHT = { x: 30, y: 6.7 };
+const STEP = { w: 1.1, y: 0.35 }; // keeps the snowball off the walls, so that there is always room to get behind it
 const GATE = RIGHT.x + 4;
 
 /** Two ledges that are too high. A snowball that was rolled around the yard for long enough is a step to them. */
@@ -18,7 +19,7 @@ export const carrotNose = {
   time: 90,
   bounds: { left: -2, right: GATE + 9, bottom: -2, top: 15 },
   solids: [
-    snowfield([[-1, LEFT.y], [LEFT.x, LEFT.y], [LEFT.x, 0], [RIGHT.x, 0], [RIGHT.x, RIGHT.y], [GATE + 8, RIGHT.y]], { sky: 25, bottom: -10 }),
+    snowfield([[-1, LEFT.y], [LEFT.x, LEFT.y], [LEFT.x, STEP.y], [LEFT.x + STEP.w, STEP.y], [LEFT.x + STEP.w, 0], [RIGHT.x - STEP.w, 0], [RIGHT.x - STEP.w, STEP.y], [RIGHT.x, STEP.y], [RIGHT.x, RIGHT.y], [GATE + 8, RIGHT.y]], { sky: 25, bottom: -10 }),
   ],
   balls: [snowball(17, 0, 0.45, { most: 1.75 })],
   keys: [{ x: 1.2, y: LEFT.y + 0.9, lock: 'red' }],

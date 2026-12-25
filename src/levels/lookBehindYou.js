@@ -4,10 +4,10 @@ import { hillside, snowball, snowfield } from './winter.js';
 
 const NOOK = { x: 13.4, y: 24, wide: 6 }; // where the key is
 const SHELF = 27.4; // what the snowball waits on
-const PIT = { left: 84, right: 89.5, y: 3, floor: -3 };
+const PIT = { left: 84, right: 89.5, y: 9, floor: 3 };
 const GATE = 97;
 
-const cracks = [{ x: 34, y: 18.6 }, { x: 48, y: 14 }, { x: 63, y: 9 }].map(({ x, y }) => ({ left: x, right: x + 2.6, y }));
+const cracks = [{ x: 34, y: 20.4 }, { x: 48, y: 17 }, { x: 63, y: 13 }].map(({ x, y }) => ({ left: x, right: x + 2.6, y }));
 const run = [[NOOK.x + 4.6, NOOK.y]];
 for (const { left, right, y } of cracks) run.push(...hillside(run.at(-1)[0], run.at(-1)[1], left, y, 6), [left, y - 3], [right, y - 3], [right, y - 0.15]);
 run.push(...hillside(run.at(-1)[0], run.at(-1)[1], PIT.left, PIT.y, 7));
@@ -32,6 +32,6 @@ export const lookBehindYou = {
   scales: [{ x: NOOK.x, y: NOOK.y, w: NOOK.wide, needs: 50, lock: 'blue', wire: [[NOOK.x - 1.4, NOOK.y - 0.65], [7.1, NOOK.y - 0.65], [7.1, SHELF - 0.3]] }],
   gates: [{ x: 7.1, y: SHELF - 0.12, h: 1.9, lock: 'blue' }, { x: GATE, y: PIT.y, h: 5, lock: 'red' }],
   thorns: [bed(PIT.left, PIT.right, PIT.floor, 0.8)],
-  clouds: clouds([22, 30, 1.3], [42, 24, 1.4], [60, 18, 1.2], [78, 12.5, 1.3], [98, 10.5, 1.1]),
+  clouds: clouds([22, 30, 1.3], [42, 24, 1.4], [60, 20.5, 1.2], [78, 17.5, 1.3], [98, 16.5, 1.1]),
   holiday: { snow: 0.7, snowmen: [{ x: 24, y: run[1][1], h: 2.3, way: -1 }, { x: GATE + 7.8, y: PIT.y, h: 2.4, way: -1 }] },
 };

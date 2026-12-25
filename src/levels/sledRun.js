@@ -3,7 +3,7 @@ import { clouds } from './parts.js';
 import { hillside, iced, snowfield } from './winter.js';
 
 const TOP = 20;
-const JUMP = { x: 45, y: 6.8, far: 55, down: 3.6 };
+const JUMP = { x: 45, y: 6.8, far: 53.5, down: 3.6 };
 const run = [[8, TOP], ...hillside(8, TOP, 41, 6, 18), [43, 6.2], [JUMP.x, JUMP.y]];
 const last = [[JUMP.far, JUMP.down], ...hillside(JUMP.far, JUMP.down, 74, 0, 8), [84, 0]];
 const under = (line) => line.map(([x, y]) => [x, y - 1.1]);
@@ -16,8 +16,8 @@ export const sledRun = {
   hint: ['The run is pure ice, but full of thorns. You need something to sit on.', 'Draw a long low box, taller than the thorns, at the edge of the ice. Push it off and jump on, and stay in the middle over the jump.'],
   spawn: { x: 1.5, y: TOP + 0.85 },
   exit: { x: 92, y: 0 },
-  ink: { black: 75 },
-  par: 28,
+  ink: { black: 108 },
+  par: 36,
   brushes: ['pen', 'marker'],
   time: 60,
   bounds: { left: -2, right: 97, bottom: -4, top: TOP + 10 },
