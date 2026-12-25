@@ -80,7 +80,8 @@ test('ink scores against par, however much more of it the level gives', () => {
   assert.equal(scoreOf({ used: 2000, seconds: 30 }, on).ink, 800);
   assert.equal(scoreOf({ used: 25000, seconds: 30 }, on).ink, 0);
   assert.equal(shareLeft(15000, on), 0.5);
-  for (const { name, ink, par } of levels) assert.ok(Object.values(ink).reduce((a, b) => a + b) >= 2 * par, name);
+  // A page that is only tipped has no ink at all, and nothing that could cost points.
+  for (const { name, ink, par, tilt } of levels) assert.ok(Object.values(ink).reduce((a, b) => a + b, 0) >= 2 * par || (tilt && !Object.keys(ink).length), name);
 });
 
 test('the database gives every run the same score as the game', async () => {

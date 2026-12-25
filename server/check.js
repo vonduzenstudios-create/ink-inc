@@ -4,7 +4,7 @@ import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
 import { placePart, toPoints } from '../src/replay/shapes.js';
 import { appleIndexes, basketsOf, isDelivered } from '../src/core/goal.js';
-import { capacityOf, inkUsed } from '../src/scores/rules.js';
+import { capacityOf, inkUsed, shareLeft } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
 const NEAR = 1.5; // metres from the start or the exit that still count as there
@@ -26,7 +26,7 @@ export function checkRun(run, level) {
   checkInk(run, level);
   const used = Math.min(capacityOf(level) * 1000, inkUsed(run));
   // Playback shows this number.
-  demand(Math.abs(run.share - 1 + used / 1000 / capacityOf(level)) < 0.01, 'share');
+  demand(Math.abs(run.share - shareLeft(used, level)) < 0.01, 'share');
   checkPath(run, level);
   checkApples(run, level);
   demand(Number.isInteger(run.ticks) && run.ticks >= run.frames && run.ticks < 86_400 * 60, 'length');

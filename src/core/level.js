@@ -11,6 +11,7 @@ import { ExitDoor } from './exitDoor.js';
 import { Fir } from './fir.js';
 import { makeGift } from './gift.js';
 import { basketsOf, isDelivered } from './goal.js';
+import { FerrisWheel } from './ferris.js';
 import { Ground } from './ground.js';
 import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
@@ -90,6 +91,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const { art } of balls) root.add(art);
   for (const { art, nail } of hanging) root.add(art, nail);
 
+  const wheels = (data.wheels ?? []).map((spec) => new FerrisWheel(spec, { RAPIER, world, physics }));
+  for (const { parts, nail } of wheels) root.add(nail, ...parts.map(({ art }) => art));
+
   const stains = (data.stains ?? []).map((spec) => new Stain(spec, { RAPIER, world }));
   for (const stain of stains) root.add(stain.group);
 
@@ -102,6 +106,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   movers.push(...movable, ...seesaws.map(({ body, outline, plank }) => ({ body, outline, art: plank, material: 'plank' })));
   movers.push(...balls, ...hanging.map(({ body, outline, art, vane, material = 'plank' }) => ({ body, outline, art, vane, material })));
+
+  movers.push(...wheels.flatMap(({ parts }) => parts.map(({ body, outline, art }) => ({ body, outline, art, material: 'plank' }))));
 
   const locks = new Locks(data, { RAPIER, world, physics });
   for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
@@ -159,7 +165,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
         mover.reset?.();
         physics.place(mover.body, mover.home);
       }
-      for (const thing of [...seesaws, ...hanging]) thing.reset();
+      for (const thing of [...seesaws, ...hanging, ...wheels]) thing.reset();
       exit?.reset();
       for (const bookmark of bookmarks) bookmark.reset();
       locks.reset();

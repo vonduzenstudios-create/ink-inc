@@ -36,8 +36,8 @@ export const capacityOf = (level) => Object.values(level.ink).reduce((a, b) => a
  */
 export const parOf = (level) => level.par ?? capacityOf(level);
 
-/** Share of a level's ink that is left after using this many thousandths of a unit. */
-export const shareLeft = (used, level) => 1 - used / 1000 / capacityOf(level);
+/** Share of a level's ink that is left after using this many thousandths of a unit. All of it in a level that gives none. */
+export const shareLeft = (used, level) => 1 - used / 1000 / (capacityOf(level) || 1);
 
 /** The most points for ink and for time. Ink is worth twice as much, as it is the heart of the game. */
 export const INK_POINTS = 1000;

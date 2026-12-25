@@ -10,6 +10,7 @@ import { balancingAct } from './balancingAct.js';
 import { balloonDay } from './balloonDay.js';
 import { bathTime } from './bathTime.js';
 import { bellRope } from './bellRope.js';
+import { bigNight } from './bigNight.js';
 import { bigSplash } from './bigSplash.js';
 import { bobbing } from './bobbing.js';
 import { boldStrokes } from './boldStrokes.js';
@@ -167,6 +168,7 @@ export const chapters = [
   workshop,
   snowyDays,
   rooftops,
+  bigNight,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);
