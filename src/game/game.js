@@ -396,6 +396,7 @@ export class Game {
     if (this.state === 'play') this.crush.before(this.physics.world);
     this.level.easter.brace(dt);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
+    this.level.act(dt, { motor: this.state === 'play' ? this.player.motor : null, isHurt: this.state === 'hurt', start: this.player.spawn, fire: this.fire });
     for (const { ship } of this.level.ships) ship.fly(dt, this.state === 'play' ? this.player.motor : null);
     this.level.spooks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, {
       hasBegun: this.hasBegun,

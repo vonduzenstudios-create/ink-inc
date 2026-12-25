@@ -232,6 +232,17 @@ These come from Easter egg hunt (`src/core/easter/`), and every page can have th
 - `rabbits: [{ path }]` run ahead of the player along `[[x, y], ...]` and show the way.
 - `choco: true` on one of the `blocks` makes chocolate of it, which melts over a fire and smothers that. With `bunny: true` it is a hollow bunny.
 
+### Turkeys, popcorn and things to ride
+
+These come from Thanksgiving feast (`src/core/turkey.js`, `corn.js` and `ride.js`), and every page can have them. Except for corn they are `blocks`, and a turkey can also be one of the `apples`, to be herded into a `basket`.
+
+- `turkey: true` is a live turkey of 45 kg, which needs `r: 0.65`, or `w: 1.24, h: 1.3` as a block, and stands 0.66 m over its ground. It runs from the player, hops up steps of 0.85 m and stops at thorns and at edges deeper than 1.15 m. Whoever stands on its back rides it, also through thorns, until it turns around at a wall. If its rider dies it is back at its place, or at x = `also`, if that is nearer to where they start again.
+- `kind: 'corn'` among the `balls` is a kernel, best with `r: 0.27`. Up to 3.6 m over a burning fire, also through the bottom of a pot, or right beside anything that burns, it pops, and is more than twice as large from then on. It sets off its neighbours, and a heap of it can be walked on. `fires` with `out: true` make cold stoves, which a rope can light.
+- `leaf: true` with `w` is an autumn leaf that hangs still until the player stands on it. Then it sinks slowly, and glides to the lower side of a page that is tipped.
+- `parade: 'turkey'`, `'pumpkin'` or `'pie'`, with `w`, `h`, `speed` and `to`, is a balloon that flies off once the player stands on it. `tie: [x, y]` is where its rope is made fast, and with a `lock` it waits for the key or the scales of that colour.
+
+`src/levels/thanksgiving/look.js` has helpers for pots, stoves, lids and the horn of plenty.
+
 ### Haunted pages
 
 These come from Halloween horror (`src/levels/halloween/`), and every page can have them.

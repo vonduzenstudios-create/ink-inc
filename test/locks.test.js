@@ -88,9 +88,9 @@ test('a gate does not close on what stands in it', () => {
   end();
 });
 
-test('every gate has something that opens it, and every key and scale has a gate or a machine', () => {
+test('every gate has something that opens it, and every key and scale has a gate, a machine or a balloon', () => {
   for (const { name, gates: all = [], belts = [], trains = [], keys = [], scales = [], fires = [], ...level } of levels) {
-    const locks = new Set([...all, ...belts, ...trains].filter(({ lock }) => lock).map(({ lock }) => lock));
+    const locks = new Set([...all, ...belts, ...trains, ...(level.blocks ?? []).filter(({ parade }) => parade)].filter(({ lock }) => lock).map(({ lock }) => lock));
     // Lanterns open gates while they burn, and what can be smashed once it has burst.
     const others = [...fires.filter(({ lamp }) => lamp), ...['balls', 'blocks', 'crates', 'boulders', 'apples'].flatMap((kind) => level[kind] ?? []).filter(({ smash }) => smash)];
     const openers = new Set([...keys, ...scales, ...others.filter(({ lock }) => lock)].map(({ lock }) => lock));

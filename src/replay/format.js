@@ -33,7 +33,7 @@
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
  *                breath          how much they have left, in percent. Left out if they never ran short
  *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame, and
- *              r, how large it is, for snowballs and chocolate. Then the
+ *              r, how large it is, for snowballs, popcorn and chocolate. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to, that snaps or that is cut ends, and new bodies start in its place
@@ -373,7 +373,7 @@ export function checkLevel(level) {
   check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
-  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'pumpkin', 'bowling', 'snow'].includes(kind)), 'level');
+  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'pumpkin', 'bowling', 'snow', 'corn'].includes(kind)), 'level');
   check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
   check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.wheels ?? []).every(({ r, seats = 6 }) => r >= 1 && r <= 50 && Number.isInteger(seats) && seats >= 1 && seats <= 24), 'level');

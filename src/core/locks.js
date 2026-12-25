@@ -239,7 +239,7 @@ export class Locks {
 
   /** Call before each physics step. The motor is the player's, or null while there is none. */
   fixedUpdate(dt, motor) {
-    if (!this.gates.length && !this.machines.length) return;
+    if (!this.gates.length && !this.machines.length && !this.keys.length) return;
     const at = motor?.body.translation();
     const stands = motor?.state === 'ground' && motor.ground?.body?.handle;
     if (at) for (const key of this.keys) if (key.isNear(at)) key.take();
@@ -261,6 +261,11 @@ export class Locks {
   /** Call after each physics step. */
   settle() {
     for (const machine of this.machines) machine.settle();
+  }
+
+  /** Whether the player has the key of a lock, or everything else that opens it is done. */
+  isOpen(lock) {
+    return this.keys.some((key) => key.lock === lock && key.isTaken) || this.#isDone(lock);
   }
 
   /** Whether every scale of a color is down, every fire of it burns and all that has to burst has burst. */

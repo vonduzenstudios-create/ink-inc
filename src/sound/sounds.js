@@ -168,6 +168,7 @@ export const SOUNDS = {
   // Machines: the motor of a conveyor belt, and a toy train with its whistle.
   belt: { loop: true, peak: 0.13, make: () => blend([scratch(170, 2, 0.75, 170, 2), 1], [scratch(1300, 3, 0.9, 171, 2), 0.2], [scatter(16, 172, (random, i) => [ring(0.05, [[620, 0.01, 1], [240, 0.014, 0.8]]), 0.5, i * 0.12]), 0.5]) },
   train: { loop: true, peak: 0.24, make: () => scatter(8, 174, (random, i) => [shape(filter(noise(0.16, 175 + i), 'band', i % 4 ? 900 : 1300, 0.7), pluck(0.012, 0.045)), i % 4 ? 0.6 : 1, i * 0.22]) },
+  gobble: { peak: 0.26, versions: 2, gap: 0.4, make: (v) => shape(glide(0.55, (t) => 520 + v * 60 + 170 * Math.sin(t * 74) - 260 * t, 0.45), (t) => swell(0.55, 0.15)(t) * (0.45 + 0.55 * Math.abs(Math.sin(t * 37)))) },
   toot: { peak: 0.34, most: 1, gap: 0.5, make: () => { const whistle = (seconds) => shape(blend([glide(seconds, (t) => 740 + 6 * Math.sin(t * 40), 0.3), 1], [glide(seconds, (t) => 932 + 6 * Math.sin(t * 40), 0.3), 0.8]), swell(seconds, 0.2)); return mix([whistle(0.2), 1], [whistle(0.55), 1, 0.27]); } },
 
   // The classroom, in the scenes between the levels (see src/story).
