@@ -15,7 +15,7 @@ const FLOATS = 3; // metres a second
 const FOLLOWS = 9; // how fast found eggs come along
 const CHAIN = 0.62; // metres between them
 const WRONG = { waits: 0.8, x: -3.2, y: 8.6 }; // a basket throws out an egg of another color after so many seconds, this fast
-const DOOR = { y: 2.95, gap: 0.5 }; // where the exit counts them
+const DOOR = { y: 3.35, gap: 0.5 }; // where the exit counts them
 
 /**
  * What the pages of the egg hunt have, and other pages can have too:

@@ -16,12 +16,12 @@ const PER_PAGE = 6;
 
 /** What is at the top of each page of a slot. A slot that needs more pages repeats the last one. */
 const HEADS = {
-  ink: [['Ink colors', 'Your line stays black. The inside is up to you.'], ['Fancy inks', 'Do not drink any of these.']],
-  hat: [['Hats! Hats! Hats!', 'One head? No problem. Collect them all.'], ['More hats!', 'Your head called. It wants another.'], ['The good hats', 'Please wash your hair first.']],
-  face: [['Faces', 'You didn’t have one before.']],
-  back: [['Things to wear', 'Tested on a real doodle.'], ['Big things to wear', 'Mind the door.']],
-  trail: [['Trails', 'Leave something behind.'], ['More trails', 'Somebody else will sweep up.']],
-  splat: [['Splats', 'For big falls and bad days.']],
+  ink: [['Ink colors', 'Your line stays black. The inside is up to you.'], ['Fancy inks', 'Do not drink any of these.'], ['Seasonal inks', 'Best before: ask your nose.']],
+  hat: [['Hats! Hats! Hats!', 'One head? No problem. Collect them all.'], ['More hats!', 'Your head called. It wants another.'], ['The good hats', 'Please wash your hair first.'], ['Holiday hats', 'Wear them in the wrong month. We dare you.'], ['Not really hats', 'But they do stay on.']],
+  face: [['Faces', 'You didn’t have one before.'], ['More faces', 'Nobody will know it’s you.']],
+  back: [['Things to wear', 'Tested on a real doodle.'], ['Big things to wear', 'Mind the door.'], ['Dress up for the holidays', 'All of them. At once, if you like.'], ['Pool party and beyond', 'No lifeguard on duty.']],
+  trail: [['Trails', 'Leave something behind.'], ['More trails', 'Somebody else will sweep up.'], ['Holiday trails', 'Leftovers from every party.'], ['Odd trails', 'We don’t know either.']],
+  splat: [['Splats', 'For big falls and bad days.'], ['More splats', 'You are getting good at this.']],
 };
 
 /** The catalog: a book of things to buy with good boy points, beside a mirror to try them on in. */
@@ -48,6 +48,7 @@ export class Catalog {
     const shelves = Object.keys(SLOTS).flatMap((slot) => this.#shelves(slot));
     const cover = pageOf('cover');
     const pages = [cover, ...shelves, earning(), this.#keeping()];
+    if (pages.length % 2) pages.push(backCover()); // the book shows two at a time
     this.#fillCover(cover, pages);
     pages.forEach((page, i) => page.insertAdjacentHTML('beforeend', `<span class="folio">${i ? i + 1 : ''}</span>`));
     this.book = new Book(pages, () => this.update());
@@ -227,6 +228,18 @@ export class Catalog {
 function pageOf(name) {
   const page = document.createElement('section');
   page.className = `page ${name}`;
+  return page;
+}
+
+function backCover() {
+  const page = pageOf('back-cover');
+  page.innerHTML = `
+    <h2>That’s all!</h2>
+    <div class="hero"></div>
+    <p>There is nothing on this page. You can go and play now.</p>`;
+  const canvas = makeCanvas(320, 230);
+  paintFigure(canvas, { ink: 'lights', hat: 'duck', face: 'disguise', back: 'floaty', trail: 'chicks' }, { x: -0.4, y: 0.98, scale: 112 }, 6.5);
+  page.querySelector('.hero').append(canvas);
   return page;
 }
 

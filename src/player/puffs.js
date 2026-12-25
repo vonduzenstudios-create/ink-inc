@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { INK as INK_HEX } from '../art/palette.js';
+import { outward } from '../core/gravity.js';
 import { InkStrokes } from './inkStrokes.js';
 
 const INK = new THREE.Color(INK_HEX);
@@ -11,11 +12,14 @@ export class Puffs {
     this.strokes = new InkStrokes({ capacity: 9000 });
     this.mesh = this.strokes.mesh;
     this.items = [];
+    this.turn = 0; // of whoever kicks them up, in radians. Speeds, and places `from` where they are, turn with them
   }
 
-  add(x, y, vx, vy, { size = 0.13, life = 0.34 } = {}) {
+  add(x, y, vx, vy, { size = 0.13, life = 0.34, from = { x: 0, y: 0 } } = {}) {
     if (this.items.length >= MAX) this.items.shift();
-    this.items.push({ x, y, vx, vy, size: size * (0.75 + Math.random() * 0.5), life, age: 0, spin: vx < 0 ? -1 : 1 });
+    const off = outward(from, this.turn);
+    const speed = outward({ x: vx, y: vy }, this.turn);
+    this.items.push({ x: x + off.x, y: y + off.y, vx: speed.x, vy: speed.y, size: size * (0.75 + Math.random() * 0.5), life, age: 0, spin: vx < 0 ? -1 : 1 });
   }
 
   /** Flicks thrown out both ways along the ground. */
@@ -23,7 +27,8 @@ export class Puffs {
     const count = strength > 0.6 ? 3 : 2;
     for (const side of [-1, 1]) {
       for (let i = 0; i < count; i++) {
-        this.add(x + side * (0.12 + i * 0.05), y + 0.06, side * (1.2 + i * 1.3) * strength, (1.3 - i * 0.4) * strength, {
+        this.add(x, y, side * (1.2 + i * 1.3) * strength, (1.3 - i * 0.4) * strength, {
+          from: { x: side * (0.12 + i * 0.05), y: 0.06 },
           size: 0.08 + 0.09 * strength,
           life: 0.26 + 0.12 * strength,
         });

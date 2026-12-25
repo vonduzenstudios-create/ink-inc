@@ -59,11 +59,10 @@ export class LiveKnocks {
 
   /**
    * Call it after each step with everything that moves: things that also have a `body`.
-   * `gravity` is { x, y }, because it turns when the page is tipped.
+   * `gravity` is { x, y }, because it turns when the page is tipped. Where things fall different ways in different places, it is a Gravity.
    * Calls onKnock({ thing, x, y, speed }), and returns how everything moves, for `rubbing`.
    */
-  watch(things, dt, gravity, isAfloat, onKnock) {
-    const fall = Math.hypot(gravity.x, gravity.y) * dt;
+  watch(things, dt, pull, isAfloat, onKnock) {
     const known = this.#known;
     this.#known = new Map();
     const moving = [];
@@ -77,6 +76,8 @@ export class LiveKnocks {
       const before = known.get(key);
       if (!before) continue;
       now.last = before.last * Math.exp(-dt / SETTLES);
+      const gravity = pull.at?.(body.translation()) ?? pull;
+      const fall = Math.hypot(gravity.x, gravity.y) * dt;
       const [dx, dy] = [vx - before.vx - gravity.x * dt, vy - before.vy - gravity.y * dt];
       const speed = Math.hypot(dx, dy) + Math.abs(now.spin - before.spin) * size * 0.4;
       const afloat = isAfloat(body);

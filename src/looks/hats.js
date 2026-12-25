@@ -20,6 +20,11 @@ const CREAM = color(0xffefc9);
 const STEEL = color(0xa9bccb);
 const PURPLE = color(0x8d5be0);
 const SKY = color(0x8fd0f5);
+const DUSK = color(0x5b4a86);
+const PINE = color(0x3f9360);
+const ROAST = color(0xd98a3d);
+const CORAL = color(0xf2748c);
+const BULBS = [RED, YELLOW, SKY];
 
 const LINE = 0.05;
 
@@ -29,6 +34,10 @@ const dome = (rx, ry, y, count = 14) =>
     const a = Math.PI * (1 - i / count);
     return { x: Math.cos(a) * rx, y: y + Math.sin(a) * ry };
   });
+
+/** Points all the way round an oval. */
+const oval = (x, y, rx, ry, count = 20) =>
+  Array.from({ length: count }, (_, i) => ({ x: x + Math.cos((i / count) * Math.PI * 2) * rx, y: y + Math.sin((i / count) * Math.PI * 2) * ry }));
 
 /**
  * Hats. Each is drawn with a Stencil whose origin is the middle of the head, which has a radius of
@@ -191,5 +200,124 @@ export const HATS = {
     on.line([{ x: -0.15, y: -0.25 }, { x: 0.15, y: -0.25 }], 0.12, BLACK);
     on.line([{ x: -0.15, y: -0.25 }, { x: 0.15, y: -0.25 }], 0.06, STEEL);
     on.curve(arc(0.245, 1.9, 2.6), 0.035, SKY);
+  },
+
+  bunny(on, { bounce }) {
+    const straight = [{ x: -0.07, y: 0.15 }, { x: -0.1, y: 0.28 }, { x: -0.12 - bounce, y: 0.43 }];
+    const floppy = [{ x: 0.06, y: 0.15 }, { x: 0.07, y: 0.28 }, { x: 0.12, y: 0.37 }, { x: 0.21, y: 0.38 }, { x: 0.27, y: 0.3 - bounce }, { x: 0.28, y: 0.22 - bounce * 1.5 }];
+    for (const ear of [straight, floppy]) {
+      on.tube(ear, 0.16, WHITE);
+      on.curve(ear.slice(1), 0.035, PINK);
+    }
+  },
+
+  santa(on, { bounce }) {
+    const tip = { x: -0.33, y: 0.14 - bounce };
+    on.shape([{ x: -0.18, y: 0.08 }, { x: 0.18, y: 0.08 }, { x: 0.14, y: 0.24 }, { x: 0.03, y: 0.36 }, { x: -0.12, y: 0.38 }, { x: -0.27, y: 0.29 }, tip, { x: -0.24, y: 0.19 }, { x: -0.16, y: 0.23 }], RED, LINE, { x: -0.08, y: 0.3 });
+    on.tube([{ x: -0.18, y: 0.07 }, { x: 0, y: 0.09 }, { x: 0.18, y: 0.07 }], 0.14, WHITE);
+    on.ball(tip, 0.085, WHITE);
+  },
+
+  antlers(on) {
+    for (const way of [-1, 1]) {
+      const branches = [[[0.06, 0.16], [0.13, 0.3], [0.17, 0.47]], [[0.11, 0.26], [0.2, 0.28], [0.27, 0.36]], [[0.15, 0.38], [0.08, 0.42], [0.06, 0.48]]];
+      const lines = branches.map((branch) => branch.map(([x, y]) => ({ x: way * x, y })));
+      for (const line of lines) on.line(line, 0.09, BLACK);
+      for (const line of lines) on.line(line, 0.04, BROWN);
+    }
+  },
+
+  witch(on, { bounce }) {
+    const tip = { x: 0.25, y: 0.42 + bounce };
+    on.shape([{ x: -0.16, y: 0.1 }, { x: 0.16, y: 0.1 }, { x: 0.09, y: 0.28 }, { x: 0.1, y: 0.4 }, tip, { x: 0.06, y: 0.5 }, { x: -0.06, y: 0.4 }], DUSK, LINE, { x: 0.03, y: 0.42 });
+    on.line([{ x: -0.115, y: 0.17 }, { x: 0.115, y: 0.17 }], 0.065, ORANGE);
+    on.line([{ x: 0, y: 0.135 }, { x: 0.07, y: 0.135 }, { x: 0.07, y: 0.205 }, { x: 0, y: 0.205 }], 0.022, YELLOW, true);
+    on.tube([{ x: -0.36, y: 0.03 }, { x: -0.2, y: 0.09 }, { x: 0, y: 0.095 }, { x: 0.2, y: 0.09 }, { x: 0.36, y: 0.06 }], 0.12, DUSK);
+  },
+
+  roast(on) {
+    on.shape(oval(0, 0.115, 0.32, 0.07), WHITE, LINE * 0.8);
+    on.shape([...dome(0.22, 0.24, 0.13), { x: 0, y: 0.11 }], ROAST, LINE);
+    for (const way of [-1, 1]) {
+      const [thigh, knee, end] = [{ x: way * 0.1, y: 0.2 }, { x: way * 0.21, y: 0.29 }, { x: way * 0.31, y: 0.39 }];
+      on.line([knee, end], 0.085, BLACK);
+      on.ball(end, 0.055, WHITE);
+      on.line([knee, end], 0.03, WHITE);
+      on.tube([thigh, knee], 0.17, ROAST);
+    }
+    on.curve([{ x: -0.07, y: 0.31 }, { x: 0, y: 0.325 }, { x: 0.05, y: 0.315 }], 0.025, CREAM);
+  },
+
+  tree(on, { time }) {
+    for (const [y, half, tall] of [[0.09, 0.22, 0.2], [0.2, 0.17, 0.17], [0.3, 0.12, 0.16]]) {
+      on.shape([{ x: -half, y }, { x: half, y }, { x: 0, y: y + tall }], PINE, LINE);
+    }
+    const blink = Math.floor(time * 2.5);
+    [[-0.12, 0.125], [0, 0.135], [0.12, 0.125], [-0.06, 0.235], [0.06, 0.235], [0, 0.335]].forEach(([x, y], i) => on.dot({ x, y }, 0.024, BULBS[(i + blink) % 3]));
+    const star = Array.from({ length: 10 }, (_, i) => {
+      const a = Math.PI * (0.5 + i / 5);
+      return { x: Math.cos(a) * (i % 2 ? 0.035 : 0.08), y: 0.47 + Math.sin(a) * (i % 2 ? 0.035 : 0.08) };
+    });
+    on.shape(star, YELLOW, LINE * 0.7);
+  },
+
+  friedegg(on, { bounce }) {
+    const edge = [[-0.25, 0.07], [-0.21, 0.19], [-0.07, 0.245], [0.08, 0.245], [0.21, 0.18], [0.28, 0.06], [0.2, 0.03], [0.13, 0.11], [0.04, 0.1], [-0.05, 0.12], [-0.12, 0.05], [-0.2, 0.01]];
+    on.shape(edge.map(([x, y]) => ({ x, y })), WHITE, LINE, { x: 0, y: 0.18 });
+    const yolk = dome(0.095, 0.095 + bounce, 0.2);
+    on.shape(yolk, YELLOW, LINE * 0.8);
+    on.dot({ x: 0.03, y: 0.25 + bounce * 0.5 }, 0.018, WHITE);
+  },
+
+  cone(on) {
+    const side = (t, way) => ({ x: way * (0.15 - 0.11 * t), y: 0.13 + t * 0.36 });
+    on.shape([side(0, -1), side(0, 1), side(1, 1), side(1, -1)], ORANGE, 0);
+    for (const t of [0.22, 0.6]) on.shape([side(t, -1), side(t, 1), side(t + 0.2, 1), side(t + 0.2, -1)], WHITE, 0);
+    on.line([side(0, -1), side(0, 1), side(1, 1), side(1, -1)], LINE, BLACK, true);
+    on.shape([{ x: -0.24, y: 0.055 }, { x: 0.24, y: 0.055 }, { x: 0.24, y: 0.145 }, { x: -0.24, y: 0.145 }], ORANGE, LINE * 0.8);
+  },
+
+  antennae(on, { time, bounce }) {
+    for (const way of [-1, 1]) {
+      const end = { x: way * 0.17 + Math.sin(time * 3 + way) * 0.012, y: 0.42 - bounce * 1.4 };
+      on.curve([{ x: way * 0.06, y: 0.16 }, { x: way * 0.08, y: 0.27 }, { x: way * 0.12, y: 0.35 - bounce }, end], 0.045, BLACK);
+      on.ball(end, 0.08, LEAF);
+      on.dot({ x: end.x + 0.012, y: end.y + 0.016 }, 0.014, WHITE);
+    }
+    on.tube([{ x: -0.13, y: 0.11 }, { x: -0.07, y: 0.16 }, { x: 0, y: 0.175 }, { x: 0.07, y: 0.16 }, { x: 0.13, y: 0.11 }], 0.1, LEAF);
+  },
+
+  duck(on) {
+    on.shape([[-0.27, 0.29], [-0.2, 0.17], [-0.08, 0.12], [0.1, 0.12], [0.2, 0.19], [0.17, 0.28], [0, 0.27], [-0.14, 0.24]].map(([x, y]) => ({ x, y })), YELLOW, LINE, { x: 0, y: 0.2 });
+    on.shape([{ x: 0.18, y: 0.4 }, { x: 0.3, y: 0.37 }, { x: 0.29, y: 0.33 }, { x: 0.18, y: 0.32 }], ORANGE, LINE * 0.8);
+    on.ball({ x: 0.11, y: 0.37 }, 0.125, YELLOW);
+    on.shape([{ x: 0.03, y: 0.28 }, { x: 0.17, y: 0.28 }, { x: 0.15, y: 0.2 }, { x: 0.02, y: 0.2 }], YELLOW, 0);
+    on.dot({ x: 0.145, y: 0.4 }, 0.022, BLACK);
+    on.curve([{ x: -0.13, y: 0.2 }, { x: -0.06, y: 0.165 }, { x: 0.02, y: 0.18 }], 0.025, BLACK);
+  },
+
+  octopus(on, { time, bounce }) {
+    [-0.2, -0.11, 0.02, 0.14, 0.21].forEach((x, i) => {
+      const wave = Math.sin(time * 3 + i * 1.7) * 0.02;
+      const long = i === 2 ? 0.06 : 0.2 - Math.abs(x) * 0.2; // the one over the eyes is short
+      on.tube([{ x: x * 0.8, y: 0.14 }, { x: x * 1.15, y: 0.14 - long * 0.5 }, { x: x * 1.2 + wave, y: 0.13 - long - bounce }, { x: x * 1.45 + wave, y: 0.12 - long - bounce }], 0.095, CORAL);
+    });
+    on.shape([[-0.2, 0.12], [-0.17, 0.2], [-0.2, 0.31], [-0.14, 0.42], [0, 0.47], [0.14, 0.42], [0.2, 0.31], [0.17, 0.2], [0.2, 0.12]].map(([x, y]) => ({ x, y })), CORAL, LINE);
+    for (const x of [0, 0.12]) {
+      on.dot({ x, y: 0.27 }, 0.046, WHITE);
+      on.dot({ x: x + 0.015, y: 0.265 }, 0.026, BLACK);
+    }
+  },
+
+  ufo(on, { time, bounce }) {
+    const y = 0.33 + Math.sin(time * 2.1) * 0.02 - bounce;
+    const glass = dome(0.12, 0.14, y + 0.03);
+    on.shape(glass, SKY, 0);
+    on.dot({ x: 0, y: y + 0.07 }, 0.055, LEAF);
+    for (const x of [-0.018, 0.026]) on.dot({ x, y: y + 0.08 }, 0.014, BLACK);
+    on.line(glass, LINE * 0.8, BLACK);
+    on.shape(oval(0, y, 0.29, 0.075), STEEL, LINE);
+    const blink = Math.floor(time * 5);
+    [-0.18, -0.06, 0.06, 0.18].forEach((x, i) => on.dot({ x, y: y - 0.012 }, 0.024, (i + blink) % 4 ? CREAM : RED));
   },
 };

@@ -1,3 +1,4 @@
+import { inward } from '../core/gravity.js';
 import { readContacts } from '../ink/contacts.js';
 import { BODY } from '../player/tuning.js';
 
@@ -25,6 +26,7 @@ export class Crush {
   #pinned = 0;
   #bowled = 0;
   #age = 0;
+  #turn = 0; // of the player. Pushes, not their places, are as the player sees them
 
   /** Call just before the physics step, when all forces are in. */
   before(world) {
@@ -38,11 +40,13 @@ export class Crush {
   /** Call after the step. Returns { kind, a, b, body } as in DEATHS, with the body that did it if it was moving, or null. */
   after(motor, dt) {
     this.#age += dt;
+    this.#turn = motor.turn;
     if (this.#age < GRACE) return null;
     const pushes = [];
     readContacts(motor.world, motor.collider, dt, (at, fx, fy, other) => {
       const force = Math.hypot(fx, fy);
-      if (force > 1) pushes.push({ at: { x: at.x, y: at.y }, x: fx / force, y: fy / force, force, body: other.parent() });
+      const way = motor.toOwn({ x: fx, y: fy });
+      if (force > 1) pushes.push({ at: { x: at.x, y: at.y }, x: way.x / force, y: way.y / force, force, body: other.parent() });
     });
     const run = this.#ranOver(motor, pushes, dt);
     return this.#fellOn(motor, pushes) ?? run ?? this.#pin(motor, pushes, dt);
@@ -66,7 +70,8 @@ export class Crush {
     if (!moved) return 0;
     const { v, w, c } = moved;
     const under = motor.ground?.velocity ?? { x: 0, y: 0 };
-    return (v.x - w * (at.y - c.y) - under.x) * x + (v.y + w * (at.x - c.x) - under.y) * y;
+    const came = inward({ x: v.x - w * (at.y - c.y), y: v.y + w * (at.x - c.x) }, this.#turn);
+    return (came.x - under.x) * x + (came.y - under.y) * y;
   }
 
   #fellOn(motor, pushes) {
@@ -94,8 +99,8 @@ export class Crush {
     const under = ground?.velocity ?? { x: 0, y: 0 };
     const closing = speed - (velocity.x - under.x) * push.x - (velocity.y - under.y) * push.y;
     if (closing < RUNS_OVER && this.#bowled < BOWLED) return null;
-    const feet = motor.body.translation().y - BODY.halfHeight;
-    return { kind: 'rollOver', a: Math.sign(push.x) * speed, b: Math.max(0.5, push.body.worldCom().y - feet), body: push.body };
+    const feet = motor.toOwn(motor.body.translation()).y - BODY.halfHeight;
+    return { kind: 'rollOver', a: Math.sign(push.x) * speed, b: Math.max(0.5, motor.toOwn(push.body.worldCom()).y - feet), body: push.body };
   }
 
   /** Something lies on them, or holds them against a wall. */
@@ -114,7 +119,7 @@ export class Crush {
         wall = Math.abs(q.x) > 0.7 ? -Math.sign(q.x) : 0;
       }
     }
-    this.#pinned = most > LYING * Math.hypot(motor.world.gravity.x, motor.world.gravity.y) ? this.#pinned + dt : 0;
+    this.#pinned = most > LYING * motor.weightSpeed(1) ? this.#pinned + dt : 0;
     return this.#pinned > PIN_TIME ? { kind: 'squash', a: wall, b: 0 } : null;
   }
 }

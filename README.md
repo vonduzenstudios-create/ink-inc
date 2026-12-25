@@ -161,11 +161,11 @@ A run gets up to 1000 points for ink, less for every unit up to the level's `par
 Finishing pages earns good boy points, and the catalog (the open book in the bar, or the slip on the report) sells looks for them: ink colors, hats, faces, things to wear, trails and splats. There is no real money anywhere, and pens are not sold.
 
 - **Earning:** a page pays 50 for the first finish and 1 for every 10 points of the best score on it. A better run pays the difference, and any finished run pays at least 3. Best runs from before there were points are paid too. The numbers are at the top of `src/catalog/wallet.js`.
-- **Prices:** 66 things from 90 to 1,000 points, about 21,000 for everything. They are set for a game of about 100 pages, which pay 13,500 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
+- **Prices:** 120 things from 90 to 1,000 points, about 42,000 for everything. They are set for a game of about 225 pages, which pay 30,000 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
 - **Only for looks:** nothing worn touches anything. The player's outline is black in every ink, trails and splats lie under the lines of the level, and a low roof presses a hat flat.
 - **Saving:** everything is kept in the browser. After the first order the game asks the browser not to clear it. The last page of the catalog gives a copy as text, which also works in another browser. Bringing one back only ever adds things.
 - **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
-- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog starts another page after every six things in a slot. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
+- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog shows a slot's things in the order of the list, and starts another page after every six. The heads of the pages are at the top of `src/catalog/catalog.js`. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
 
 ## Racing a ghost
 
@@ -208,6 +208,16 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - There are toys, too, which the playground has all of: `balls: [{ x, y, r, kind }]`, where the kind is `rubber`, `beach`, `bowling` or `gumball`, which is light and slippery so that many of them pour (`color` gives any of them another colour); `swings: [{ x, y, length, angle }]`, hanging from a nail at (x, y), with `seat: 2.4` for a plank to stand on or `r: 0.9` for a wrecking ball; and `pinwheels: [{ x, y, r }]`, which wind and falling things turn. A ball's `density` makes it lighter or heavier than its kind.
 - `wheels: [{ x, y, r, seats }]` are Ferris wheels without a motor, with the axle at (x, y) (`src/core/ferris.js`). The gondolas hang from the rim and carry the player, drawings and boxes, and the heaviest side goes down. The lowest gondola needs 1.9 m under the rim.
 - `friction` on a block makes it slip more (0.08) or less than wood. Stacks of light, slippery blocks burst when something runs into them, where others would jam.
+
+### Other ways to fall
+
+- `gravity: 0.35` makes everything weigh that share of what it does on Earth. Jumps go as much higher, and everything else works as always.
+- `planets: [{ x, y, r, pull }]` are worlds that things fall toward from every side, always the nearest one, and the player walks all the way around them (`src/core/gravity.js`). Each needs a round solid as well, which `world()` in `src/levels/space/kit.js` makes along with it. A long line can rest on two worlds, because every part of it falls to its own.
+- `zones: [{ x, y, w, h, way, pull }]` are rooms in which things fall `'up'`, `'down'`, `'left'` or `'right'`. (x, y) is the lower left corner.
+- Pages with planets or zones have no ropes, glue, helium, water or tipping, which all go by one direction. The exit, bookmarks, gates, scales and fires stand upright, so on a planet they belong at its top.
+- `meteors: [{ x, y, r, vx, vy, every, after }]` are rocks that keep falling on the same path (`src/core/meteor.js`). They start at (x, y), which should be out of sight, `after` seconds into the run and then `every` so many. Whatever one hits, it goes off there like a firecracker.
+- `holes: [{ x, y, r, pull, reach }]` are black holes (`src/core/blackHole.js`): everything loose within `reach` is drawn in, the player too, and nothing comes out again.
+- `ships: [{ x, y, climb, top }]` are rocket ships to ride in, with (x, y) the middle of the foot (`src/core/ship.js`). Something burning at its foot lights the engine, so the page needs a fire and something for a fuse. It climbs until its foot is at `top`, and drifts to the side on which its rider stands. The door is on the left, or with `flip: true` on the right.
 
 ### Holiday pages
 

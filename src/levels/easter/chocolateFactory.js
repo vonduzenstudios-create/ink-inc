@@ -20,7 +20,7 @@ export const chocolateFactory = {
   brushes: ['fineTip'],
   time: 150,
   bounds: { left: -2, right: 51.5, bottom: -2, top: 11 },
-  theme: { name: 'easter', indoors: true, bare: true },
+  theme: { name: 'easter', indoors: { x: -1, y: 0, w: 51.5, h: ROOF }, bare: true },
   solids: [
     { color: WOOD, points: land([[-1, 0], ...slot(NEST), [49.4, 0], [50.5, 0.9]], { sky: ROOF + 6, bottom: -9 }) },
     stuck(-1, ROOF, 50.5, ROOF + 6),

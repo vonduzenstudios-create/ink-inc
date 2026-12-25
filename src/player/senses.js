@@ -1,3 +1,4 @@
+import { inward, outward } from '../core/gravity.js';
 import { BODY, MOVE, PUSH } from './tuning.js';
 
 const SKIN = 0.04;
@@ -24,7 +25,11 @@ function shapesFor(RAPIER, height, [hip, shoulder]) {
   };
 }
 
-/** Questions the player asks about the world around it. */
+/**
+ * Questions the player asks about the world around it. All places and directions, in both what they ask and what
+ * they are told, are as the player sees them: with `turn` they stand on the page turned by that many radians, and
+ * up is still up for them.
+ */
 export class Senses {
   constructor(RAPIER, world, body) {
     this.RAPIER = RAPIER;
@@ -36,6 +41,7 @@ export class Senses {
     // What standing up takes, from the crouched head to the standing one.
     const [bottom, top] = [BODY.crouchHeight + 0.01, BODY.halfHeight * 2 - 0.02];
     this.rise = { shape: new RAPIER.Cuboid(BODY.halfWidth - 0.03, (top - bottom) / 2), y: (top + bottom) / 2 - BODY.halfHeight };
+    this.turn = 0;
     this.crouch(false);
   }
 
@@ -47,7 +53,7 @@ export class Senses {
   /** Whether a crouched player has room to stand up. */
   canStand(pos) {
     return !this.world.intersectionWithShape(
-      { x: pos.x, y: pos.y + this.rise.y }, 0, this.rise.shape,
+      outward({ x: pos.x, y: pos.y + this.rise.y }, this.turn), this.turn, this.rise.shape,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
     );
   }
@@ -66,21 +72,21 @@ export class Senses {
   /** `from` is where the middle of a standing body would be, also for the shapes of a crouched one. */
   cast(shape, from, dir, distance, accept) {
     const hit = this.world.castShape(
-      { x: from.x, y: from.y + this.lower }, 0, dir, shape, 0, distance, true,
+      outward({ x: from.x, y: from.y + this.lower }, this.turn), this.turn, outward(dir, this.turn), shape, 0, distance, true,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body, accept,
     );
     if (!hit) return null;
     return {
       collider: hit.collider,
       distance: hit.time_of_impact,
-      normal: hit.normal1,
-      point: hit.witness1,
+      normal: inward(hit.normal1, this.turn),
+      point: inward(hit.witness1, this.turn),
       body: hit.collider.parent(),
     };
   }
 
   ray(from, dir, distance) {
-    const ray = new this.RAPIER.Ray(from, dir);
+    const ray = new this.RAPIER.Ray(outward(from, this.turn), outward(dir, this.turn));
     const hit = this.world.castRayAndGetNormal(
       ray, distance, true,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
@@ -88,15 +94,15 @@ export class Senses {
     if (!hit) return null;
     return {
       distance: hit.timeOfImpact,
-      normal: hit.normal,
-      point: ray.pointAt(hit.timeOfImpact),
+      normal: inward(hit.normal, this.turn),
+      point: { x: from.x + dir.x * hit.timeOfImpact, y: from.y + dir.y * hit.timeOfImpact },
       body: hit.collider.parent(),
     };
   }
 
   isFree(at) {
     return !this.world.intersectionWithShape(
-      { x: at.x, y: at.y + this.lower }, 0, this.clear,
+      outward({ x: at.x, y: at.y + this.lower }, this.turn), this.turn, this.clear,
       this.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, this.body,
     );
   }
@@ -174,7 +180,7 @@ export class Senses {
         if (handle === this.body.handle || handle === body.handle) return;
         this.world.contactPair(mine, other, (manifold, flipped) => {
           if (!manifold.numSolverContacts()) return;
-          const { x, y } = manifold.normal();
+          const { x, y } = inward(manifold.normal(), this.turn);
           const sign = flipped ? 1 : -1;
           if (sign * y < 0.3) return; // a wall, or something on top of it
           up.x += sign * x;
