@@ -209,6 +209,16 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `wheels: [{ x, y, r, seats }]` are Ferris wheels without a motor, with the axle at (x, y) (`src/core/ferris.js`). The gondolas hang from the rim and carry the player, drawings and boxes, and the heaviest side goes down. The lowest gondola needs 1.9 m under the rim.
 - `friction` on a block makes it slip more (0.08) or less than wood. Stacks of light, slippery blocks burst when something runs into them, where others would jam.
 
+### Other ways to fall
+
+- `gravity: 0.35` makes everything weigh that share of what it does on Earth. Jumps go as much higher, and everything else works as always.
+- `planets: [{ x, y, r, pull }]` are worlds that things fall toward from every side, always the nearest one, and the player walks all the way around them (`src/core/gravity.js`). Each needs a round solid as well, which `world()` in `src/levels/space/kit.js` makes along with it. A long line can rest on two worlds, because every part of it falls to its own.
+- `zones: [{ x, y, w, h, way, pull }]` are rooms in which things fall `'up'`, `'down'`, `'left'` or `'right'`. (x, y) is the lower left corner.
+- Pages with planets or zones have no ropes, glue, helium, water or tipping, which all go by one direction. The exit, bookmarks, gates, scales and fires stand upright, so on a planet they belong at its top.
+- `meteors: [{ x, y, r, vx, vy, every, after }]` are rocks that keep falling on the same path (`src/core/meteor.js`). They start at (x, y), which should be out of sight, `after` seconds into the run and then `every` so many. Whatever one hits, it goes off there like a firecracker.
+- `holes: [{ x, y, r, pull, reach }]` are black holes (`src/core/blackHole.js`): everything loose within `reach` is drawn in, the player too, and nothing comes out again.
+- `ships: [{ x, y, climb, top }]` are rocket ships to ride in, with (x, y) the middle of the foot (`src/core/ship.js`). Something burning at its foot lights the engine, so the page needs a fire and something for a fuse. It climbs until its foot is at `top`, and drifts to the side on which its rider stands. The door is on the left, or with `flip: true` on the right.
+
 ### Holiday pages
 
 A level with `holiday: {}` is dressed for winter, which is only for looks and never changes its board. Snow lies on all ground that has nothing above it, in the place of grass, so not indoors or in caves, and correction fluid takes it away with the ground. The exit has a wreath, and the doodles in the background are snowmen, presents and candy canes. These say more:

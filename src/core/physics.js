@@ -19,6 +19,25 @@ export function createPhysics(level = {}) {
   // steps, so rendering can blend between them and stay smooth in slow motion.
   const tracked = new Map();
 
+  /** What a drawing of many parts feels: each part falls its own way, which moves and turns the whole. */
+  const fallApart = (body, dt) => {
+    const count = body.numColliders();
+    const push = (body.mass() * dt) / count;
+    const parts = Array.from({ length: count }, (_, i) => body.collider(i).translation());
+    const middle = { x: parts.reduce((sum, { x }) => sum + x, 0) / count, y: parts.reduce((sum, { y }) => sum + y, 0) / count };
+    let [fx, fy, turn] = [0, 0, 0];
+    for (const at of parts) {
+      const down = pull.at(at);
+      const drawn = pull.drawAt(at);
+      const [x, y] = [(down.x + drawn.x) * push, (down.y + drawn.y) * push];
+      fx += x;
+      fy += y;
+      turn += (at.x - middle.x) * y - (at.y - middle.y) * x;
+    }
+    body.applyImpulse({ x: fx, y: fy }, false);
+    body.applyTorqueImpulse(turn, false);
+  };
+
   /** Where things don't just fall down the page, each is pushed by itself. The player's body falls by its own rules. */
   const drop = (dt) => world.forEachRigidBody((body) => {
     if (!body.isDynamic() || body.gravityScale() === 0) return;
@@ -27,6 +46,11 @@ export function createPhysics(level = {}) {
     const isDrawn = drawn.x !== 0 || drawn.y !== 0;
     if (body.isSleeping() && !isDrawn) return;
     const { x, y } = pull.isUneven ? pull.at(at) : { x: 0, y: 0 };
+    // A long line can reach from one planet to the next. Then each end falls toward its own.
+    if (pull.isUneven && body.numColliders() > 1) {
+      fallApart(body, dt);
+      return;
+    }
     const push = body.mass() * dt;
     body.applyImpulse({ x: (x + drawn.x) * push, y: (y + drawn.y) * push }, isDrawn);
   });

@@ -158,6 +158,8 @@ export class Player {
     this.shownPose = pose;
     const { breath, crouching, headroom } = this.motor;
     this.figure.draw(pose, this.animator.turn, this.animator.time, { breath, room: crouching ? headroom : Infinity });
+    // For what a theme draws on them (src/art/themes): which way up they are, and where their head is, from the middle of the body.
+    Object.assign(this.position, { turn: this.figure.mesh.rotation.z, head: this.dead ? null : { x: this.figure.headAt.x, y: this.figure.headAt.y - BODY.halfHeight } });
     if (this.dead) this.breathArt.hide();
     else this.breathArt.draw(breath, this.figure.headAt, this.animator.time, dt);
     this.breathArt.mesh.rotation.z = this.motor.turn;

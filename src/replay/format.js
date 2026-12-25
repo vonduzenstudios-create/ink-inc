@@ -452,11 +452,15 @@ export function checkLevel(level) {
   }
   for (const { x, y, r, pull, reach } of list(level.holes ?? [], 5)) {
     place({ x, y });
-    check(r >= 0.5 && r <= 30 && isPull(pull) && reach > 0 && reach <= 200, 'level');
+    check(r >= 0.5 && r <= 30 && isPull(pull / 3) && reach > 0 && reach <= 200, 'level');
   }
   for (const { x, y, r, vx, vy, every, after = 0 } of list(level.meteors ?? [], 20)) {
     place({ x, y });
     check(r >= 0.3 && r <= 5 && Math.hypot(vx, vy) <= 60 && every >= 1 && every <= 600 && after >= 0 && after <= 600, 'level');
+  }
+  for (const { x, y, w = 2.6, h = 4.4, climb = 4, top } of list(level.ships ?? [], 5)) {
+    place({ x, y });
+    check(w >= 1.5 && w <= 20 && h >= 3.5 && h <= 40 && climb >= 0.5 && climb <= 20 && Math.abs(top) <= 1000, 'level');
   }
   const { rain = 0 } = level;
   check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');

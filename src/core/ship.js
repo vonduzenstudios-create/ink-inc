@@ -8,14 +8,14 @@ const SIDE = 0.28;
 const LIP = 0.45; // height of the doorstep over the floor, which keeps the rider in
 const DOOR_HIGH = 2.15;
 const DENSITY = 22;
-const PUSHES = 26; // metres per second squared that the engine has to spare
+const PUSHES = 20; // metres per second squared that the engine has to spare, on top of what holds it up
 const STEERS = 9; // metres per second squared to the side for each metre that the rider stands off its middle
 const DRIFTS = 1.1; // how quickly it loses speed to the side, per second
 const FASTEST = 5; // metres per second to the side
-const LIT = 1.1; // metres around the nozzle at which something burning lights it
+const LIT = 0.6; // metres beside its foot, or above and below it, at which something burning lights it
 
 /**
- * A rocket ship to ride in: { x, y, w, h, climb, top, color }, with (x, y) the middle of its foot. A flame at its nozzle lights the engine,
+ * A rocket ship to ride in: { x, y, w, h, climb, top, color }, with (x, y) the middle of its foot. A flame at its foot lights the engine,
  * which lifts it at `climb` metres per second until its foot is at `top`, and holds it there. It has no rudder: it drifts to the side on which its rider
  * stands. The door is on the left, and with `flip: true` on the right.
  */
@@ -45,20 +45,24 @@ export function makeShip({ x, y, w = 2.6, h = 4.4, climb = 4.5, top, color = APP
     warm(spots) {
       if (ship.isLit) return;
       const at = body.translation();
-      if (!spots.some((spot) => Math.hypot(spot.x - at.x, spot.y - at.y) < LIT)) return;
+      if (!spots.some((spot) => Math.abs(spot.x - at.x) < a + LIT && Math.abs(spot.y - at.y) < LIT)) return;
       ship.isLit = true;
       emit('sound', { name: 'rocket', x: at.x, y: at.y });
     },
     /** One step, before the physics. The motor is the player's, or null while there is none. */
     fly(dt, motor) {
-      if (!ship.isLit) return;
       const at = body.translation();
       const v = body.linvel();
+      if (!ship.isLit) {
+        // Clamps hold it on its pad, so that nobody pushes it off.
+        body.applyImpulse({ x: -v.x * body.mass(), y: 0 }, true);
+        return;
+      }
       const rides = motor?.state === 'ground' && motor.ground?.body?.handle === body.handle;
       const load = body.mass() + (rides ? motor.body.mass() : 0);
       const goal = Math.max(-climb, Math.min(climb, (top - at.y) * 1.2));
-      const weight = -world.gravity.y * dt;
-      const up = Math.max(0, Math.min(PUSHES * dt, goal - v.y + weight));
+      const weight = -physics.gravity.at(at).y * dt;
+      const up = Math.max(0, Math.min(PUSHES * dt, goal - v.y) + weight);
       const off = rides ? motor.body.translation().x - at.x : 0;
       const across = Math.max(-FASTEST, Math.min(FASTEST, v.x + (off * STEERS - v.x * DRIFTS) * dt)) - v.x;
       body.applyImpulse({ x: across * load, y: up * load }, true);

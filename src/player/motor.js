@@ -161,13 +161,19 @@ export class Motor {
 
   /**
    * Right is right on the screen, also for someone who hangs upside down from a planet. While a key is held it
-   * goes on the same way round.
+   * goes on the same way round, so that nobody turns back halfway around. A zone turns them in one go, so there a key
+   * keeps its way on the screen, and up and down walk along the walls.
    */
   #steer(input) {
-    if (input.x !== this.askedX) {
-      const up = Math.cos(this.turn);
-      if (Math.abs(up) > SIDEWAYS) this.mirrored = up < 0;
+    const up = Math.cos(this.turn);
+    const isUpright = Math.abs(up) > SIDEWAYS;
+    const inZone = Boolean(this.gravity?.zoneAt(this.body.translation()));
+    if (input.x !== this.askedX || inZone) {
+      if (isUpright) this.mirrored = up < 0;
       this.askedX = input.x;
+    }
+    if (inZone && !isUpright && !input.x && input.up !== input.down && (this.state === 'ground' || this.state === 'air')) {
+      return { ...input, x: Math.sign(Math.sin(this.turn)) * (input.up ? 1 : -1), up: false, down: false };
     }
     return this.mirrored && input.x ? { ...input, x: -input.x } : input;
   }

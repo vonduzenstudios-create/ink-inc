@@ -27,9 +27,14 @@ export class Gravity {
     this.isUneven = isUneven({ planets, zones });
   }
 
+  /** The zone that a place is in, if any. */
+  zoneAt({ x, y }) {
+    return this.zones.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+  }
+
   /** How fast things speed up at a place, as { x, y }, without what a black hole adds. */
   at({ x, y }) {
-    const zone = this.zones.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+    const zone = this.zoneAt({ x, y });
     if (zone) return scaled(WAYS[zone.way], (zone.pull ?? PULL) * EARTH);
     if (!this.planets.length) return { x: 0, y: -this.share * EARTH };
     let nearest = null;
