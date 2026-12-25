@@ -121,6 +121,13 @@ export class Player {
     }
   }
 
+  /** Come out of a rabbit hole somewhere else, at the speed that the body has now. */
+  warp(shift) {
+    this.motor.fly();
+    this.shift(shift);
+    this.stepOffset = 0;
+  }
+
   /** Let time go by while the player is dead, in place of `fixedUpdate`. */
   wait(dt) {
     const { x, y } = this.motor.body.translation();

@@ -10,6 +10,9 @@ import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Fir } from './fir.js';
 import { makeGift } from './gift.js';
+import { Easter } from './easter/index.js';
+import { makeChocolate } from './easter/chocolate.js';
+import { makeEgg } from './easter/egg.js';
 import { BlackHole } from './blackHole.js';
 import { basketsOf, isDelivered } from './goal.js';
 import { Sea } from '../sea/index.js';
@@ -33,7 +36,7 @@ import { roomArt, windowArt } from './windows.js';
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
 /** What makes the blocks that are something special. */
-const MADE_BY = [['sleigh', makeSleigh], ['ship', makeSailingShip], ['mast', makeMast]];
+const MADE_BY = [['choco', makeChocolate], ['sleigh', makeSleigh], ['ship', makeSailingShip], ['mast', makeMast]];
 
 /** Build a level's colliders and artwork from its description (see src/levels). */
 export function buildLevel(data, { RAPIER, world, physics, scene }) {
@@ -68,10 +71,11 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     addMovable({ body, outline, art, material: steel ? 'steel' : 'crate', home: { x, y }, burns: !steel }, spec);
   }
 
-  for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }), spec);
+  const boulders = (data.boulders ?? []).map((spec, i) => (spec.egg ? makeEgg({ ...spec, giant: true }, { RAPIER, world, physics }, i) : makeBoulder(spec, { RAPIER, world, physics })));
+  boulders.forEach((boulder, i) => addMovable(boulder, data.boulders[i]));
 
   // goal.js knows that these come last.
-  const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }));
+  const apples = (data.apples ?? []).map((spec, i) => (spec.egg ? makeEgg : spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }, i));
   apples.forEach((apple, i) => addMovable(apple, data.apples[i]));
   const baskets = basketsOf(data);
   const isSorted = apples.some(({ to }) => to !== undefined);
@@ -109,7 +113,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, look }) : null;
+  const wants = data.eggs || apples.some(({ crack }) => crack) ? 'egg' : 'apple';
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0 || Boolean(data.eggs), wants, look }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -126,6 +131,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const sea = new Sea(data, { RAPIER, world, physics });
   for (const art of [...sea.movers.map((mover) => mover.art), ...sea.scenery]) root.add(art);
   movers.push(...sea.movers);
+  const easter = new Easter(data, { apples, boulders }, { RAPIER, world, physics });
+  if (exit) easter.countAt(exit);
+  root.add(easter.scenery, ...easter.movers.map(({ art }) => art));
+  movers.push(...easter.movers);
   const ships = (data.ships ?? []).map((spec) => makeShip(spec, { RAPIER, world, physics }));
   for (const { art } of ships) root.add(art);
   movers.push(...ships);
@@ -158,6 +167,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     locks,
     /** Cannons, whales, squids and diving helmets. */
     sea,
+    /** Hidden eggs, rabbit holes, flowers and dye. */
+    easter,
     /** Where the player starts over once they have been there. */
     bookmarks,
     thorns,
@@ -172,15 +183,15 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     look,
     /**
      * The exit of a level with baskets is locked until every apple is in one, and again if one
-     * comes out (goal.js). whereIs gives the place of something that can move.
+     * comes out (goal.js), and until every hidden egg is found. whereIs gives the place of something that can move.
      */
     checkApples(whereIs) {
-      if (baskets.length && exit) {
+      if ((baskets.length || easter.hidden.length) && exit) {
         const places = apples.map((apple) => {
           const { x, y } = whereIs(apple);
-          return { x, y, to: apple.to };
+          return { x, y, to: apple.to, mix: apple.mix };
         });
-        exit.locked = !isDelivered(baskets, places);
+        exit.locked = !easter.isDone || !isDelivered(baskets, places);
       }
       for (const fir of firs) fir.light(!exit?.locked);
     },
@@ -199,6 +210,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       for (const bookmark of bookmarks) bookmark.reset();
       locks.reset();
       sea.reset();
+      easter.reset();
     },
     /** Move what lives on the page by itself. dt is game time. */
     render(dt) {

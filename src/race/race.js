@@ -9,7 +9,7 @@ import { Faint } from './faint.js';
 import { Tag } from './tag.js';
 
 const OPACITY = 0.1;
-const BREAKS = ['snap', 'pop'];
+const BREAKS = ['snap', 'pop', 'crack'];
 
 /**
  * A saved run that the player races against: its player and drawings, faint on the page, at the same time

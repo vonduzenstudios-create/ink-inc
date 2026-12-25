@@ -33,7 +33,7 @@
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
  *                breath          how much they have left, in percent. Left out if they never ran short
  *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame, and
- *              r, how large it is, for snowballs. Then the
+ *              r, how large it is, for snowballs and chocolate. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to, that snaps or that is cut ends, and new bodies start in its place
@@ -89,6 +89,7 @@
  * a run is in lines, pours and paints: refused and cancelled ones are not there.
  */
 
+import { DYES, VATS } from '../core/easter/dye.js';
 import { basketsOf } from '../core/goal.js';
 
 export const VERSION = 1;
@@ -107,7 +108,7 @@ const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 // Add new ones at the end. Those named in src/deaths are deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop', 'crack'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -352,8 +353,8 @@ export function checkLevel(level) {
   visit(level, 0);
   const place = (p) => check(isObject(p) && Math.abs(p.x) <= 1000 && Math.abs(p.y) <= 1000, 'level');
   const { bounds } = level;
-  // A level that is only tipped has nothing to draw with.
-  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt), 'level');
+  // A level that is only tipped, or that is all rabbit holes, has nothing to draw with.
+  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt || level.burrows), 'level');
   place(level.spawn);
   place(level.exit);
   check(isObject(bounds) && bounds.left < bounds.right && bounds.bottom < bounds.top, 'level');
@@ -422,6 +423,24 @@ export function checkLevel(level) {
   if (level.basket !== undefined) place(level.basket);
   check(basketsOf(level).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check([...(level.windows ?? []), ...(level.rooms ?? [])].every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');
+  check(basketsOf(level).every(({ dye }) => dye === undefined || DYES.includes(dye)), 'level');
+  for (const { x = 0, y = 0, inside = 0 } of list(level.eggs ?? [], 30)) {
+    place({ x, y });
+    check(Number.isInteger(inside) && inside >= 0 && inside < 100, 'level');
+  }
+  for (const { x, y, w, h, dye } of list(level.vats ?? [], 20)) {
+    place({ x, y });
+    check(w > 0 && w <= 100 && h > 0 && h <= 50 && VATS.includes(dye), 'level');
+  }
+  for (const { a, b } of list(level.burrows ?? [], 20)) {
+    place(a);
+    place(b);
+  }
+  for (const { x, y, w = 1, h, needs } of list(level.flowers ?? [], 20)) {
+    place({ x, y });
+    check(w >= 0.5 && w <= 20 && h >= 0.5 && h <= 60 && needs > 0 && needs <= 100, 'level');
+  }
+  for (const { path } of list(level.rabbits ?? [], 10)) list(path, 50, 1).forEach(([x, y]) => place({ x, y }));
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);

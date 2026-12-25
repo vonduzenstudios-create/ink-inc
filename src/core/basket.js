@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, INK, PAPER, WOOD } from '../art/palette.js';
+import { DYE_COLORS, eggSign } from './easter/eggArt.js';
 import { tagArt } from './gift.js';
 
 const WALL = 0.2;
@@ -63,6 +64,12 @@ export class Basket {
       }
     }
     if (chest) this.#lid(x, y + h, b + WALL, h);
+    if (spec.dye) {
+      // The color of the eggs that it takes.
+      const art = eggSign(0.3, DYE_COLORS[spec.dye]);
+      art.position.set(x - b - WALL / 2, y + h * 0.5, 2.4);
+      this.group.add(art);
+    }
     if (tag !== null) {
       const art = tagArt(tag, 0.34);
       art.position.set(x - b - WALL / 2, y + h * 0.45, 2.4);

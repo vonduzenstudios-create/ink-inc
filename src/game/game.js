@@ -391,12 +391,14 @@ export class Game {
     this.weather?.update(dt, this.#things);
     this.drawing.fixedUpdate(dt);
     if (this.state === 'play') this.crush.before(this.physics.world);
+    this.level.easter.brace(dt);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.level.sea.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, () => [...this.level.movers.filter(({ gone }) => !gone), ...this.drawing.strokes].map(({ body }) => body));
     this.player.diver = this.level.sea.isDiver;
     for (const { ship } of this.level.ships) ship.fly(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
     this.level.locks.settle();
+    this.level.easter.settle(dt, this.state === 'play' ? this.player : null, () => [...this.drawing.strokes, ...this.level.movers].map(({ body }) => body));
     this.level.ground.settle();
     for (const ball of this.level.snowballs) ball.roll(dt);
     if (this.weather?.paint) this.#flow(dt);
@@ -438,6 +440,7 @@ export class Game {
       paint.wade({ ...this.player.motor.box, vx, vy });
     }
     this.weather.flow(dt, this.#things);
+    for (const flower of this.level.easter.flowers) flower.drink(paint);
     const feet = this.#feet;
     this.soaked = paint.count && paint.fullnessAt(feet.x, feet.y + WADE) > 0.5 ? this.soaked + dt : 0;
   }
@@ -471,6 +474,7 @@ export class Game {
     for (const bookmark of bookmarks) bookmark.update(realDt);
     this.level.locks.render(realDt * this.loop.timeScale, { ...this.player.position, facing: this.player.motor.facing });
     this.level.sea.render(realDt * this.loop.timeScale);
+    this.level.easter.render(realDt * this.loop.timeScale, { ...this.player.position, facing: this.player.motor.facing });
     exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
     // Hold the page still under the pen.

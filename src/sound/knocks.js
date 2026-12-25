@@ -13,6 +13,7 @@ const GRAVITY = 20;
 const LEAST = 0.9; // metres per second that a thing has to lose in one step to be heard
 const SAVED_LEAST = 1.5; // the same in a replay, where places are rounded to whole centimetres
 const SPAN = 3; // frames to each side over which speeds are measured there
+const SPRANG = 90; // more than that was no hit: it came out of a rabbit hole, or lies in its nest again
 const SETTLES = 0.14; // seconds in which a thing that knocked needs a harder knock to be heard again
 const USUAL_MASS = 80; // kilograms of something that sounds as high and as loud as it was made
 
@@ -118,6 +119,7 @@ export function savedKnocks(thing, track, from = 0, tiltAt = () => 0) {
     const { before, after } = motionAt(track, i);
     const { x, y } = gravityAt(tiltAt(from + i));
     speeds[i] = Math.hypot(after.vx - before.vx - x * seconds, after.vy - before.vy - y * seconds) - GRAVITY * seconds + Math.abs(after.spin - before.spin) * thing.size * 0.4;
+    if (speeds[i] > SPRANG) speeds[i] = 0;
   }
   for (let i = SPAN; i < count - SPAN; i++) {
     if (speeds[i] < SAVED_LEAST) continue;
