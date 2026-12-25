@@ -352,8 +352,9 @@ export function checkLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'trees']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check(list(level.trees ?? [], 10).every(({ h, tiers = 3 }) => h >= 2 && h <= 60 && Number.isInteger(tiers) && tiers >= 1 && tiers <= 20), 'level');
   check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');

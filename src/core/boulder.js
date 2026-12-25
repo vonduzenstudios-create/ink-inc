@@ -1,4 +1,5 @@
 import { Mesh } from 'three';
+import { glass } from '../art/festive.js';
 import { lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { INK } from '../art/palette.js';
 
@@ -6,8 +7,8 @@ const DENSITY = 90; // kg per square metre, so one of 1.5 m weighs about 630
 const SIDES = 48; // many small ones, because a coarse one hardly rolls
 const LINE = 0.16;
 
-/** A heavy round rock, a little uneven. It flattens a player it rolls over. */
-export function makeBoulder({ x, y, r, color }, { RAPIER, world, physics }) {
+/** A heavy round rock, a little uneven. It flattens a player it rolls over. With `bauble: true` it is a giant glass ornament. */
+export function makeBoulder({ x, y, r, color, bauble = false }, { RAPIER, world, physics }) {
   const outline = Array.from({ length: SIDES }, (_, i) => {
     const t = (i / SIDES) * Math.PI * 2;
     const far = r * (1 + 0.008 * Math.sin(t * 2 + 1) + 0.005 * Math.sin(t * 3));
@@ -25,11 +26,14 @@ export function makeBoulder({ x, y, r, color }, { RAPIER, world, physics }) {
     line.position.z = 0.015;
     art.add(line);
   };
-  mark([[-0.12, 0.86], [-0.2, 0.6], [-0.05, 0.45], [-0.16, 0.22]], 0.07);
-  mark([[-0.2, 0.6], [-0.38, 0.5]], 0.05);
-  mark([[0.42, -0.18], [0.6, -0.34], [0.52, -0.52]], 0.06);
-  mark([[-0.55, -0.32], [-0.4, -0.42]], 0.05);
-  mark([[0.35, 0.42], [0.47, 0.36]], 0.05);
+  if (bauble) glass(art, r);
+  else {
+    mark([[-0.12, 0.86], [-0.2, 0.6], [-0.05, 0.45], [-0.16, 0.22]], 0.07);
+    mark([[-0.2, 0.6], [-0.38, 0.5]], 0.05);
+    mark([[0.42, -0.18], [0.6, -0.34], [0.52, -0.52]], 0.06);
+    mark([[-0.55, -0.32], [-0.4, -0.42]], 0.05);
+    mark([[0.35, 0.42], [0.47, 0.36]], 0.05);
+  }
   art.position.z = 1;
   physics.track(body, art);
   return { body, outline, art, home: { x, y } };
