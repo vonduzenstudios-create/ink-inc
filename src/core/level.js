@@ -16,6 +16,7 @@ import { Ground } from './ground.js';
 import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
+import { makeLeaf, makeParade } from './ride.js';
 import { makeSleigh } from './sleigh.js';
 import { openSky } from './snowCover.js';
 import { Stain } from './stain.js';
@@ -23,6 +24,7 @@ import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
 import { railsArt } from './train.js';
+import { makeTurkey } from './turkey.js';
 import { roomArt, windowArt } from './windows.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
@@ -45,7 +47,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(thing.art);
     movable.push(thing);
   };
-  for (const spec of data.blocks ?? []) addMovable((spec.sleigh ? makeSleigh : makeBlock)(spec, { RAPIER, world, physics }));
+  const surroundings = { bottom: data.bounds?.bottom, thorns: data.thorns };
+  const makerOf = (spec) => (spec.sleigh ? makeSleigh : spec.turkey ? makeTurkey : spec.leaf ? makeLeaf : spec.parade ? makeParade : makeBlock);
+  for (const spec of data.blocks ?? []) addMovable(makerOf(spec)(spec, { RAPIER, world, physics, ...surroundings }));
   for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
@@ -64,7 +68,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }));
 
   // goal.js knows that these come last.
-  const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }));
+  const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : spec.turkey ? makeTurkey : makeApple)(spec, { RAPIER, world, physics, ...surroundings }));
   apples.forEach(addMovable);
   const baskets = basketsOf(data);
   const isSorted = apples.some(({ to }) => to !== undefined);
@@ -83,7 +87,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   // Toys, which come after everything else that a level starts with.
   const isOpen = openSky(data.solids);
-  const balls = (data.balls ?? []).map((spec) => makeBall(spec, { RAPIER, world, physics, isOpen }));
+  const balls = (data.balls ?? []).map((spec, i) => makeBall(spec, { RAPIER, world, physics, isOpen }, i));
   const hanging = [
     ...(data.swings ?? []).map((spec) => new Swing(spec, { RAPIER, world, physics })),
     ...(data.pinwheels ?? []).map((spec) => new Pinwheel(spec, { RAPIER, world, physics })),
@@ -113,6 +117,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
   movers.push(...locks.movers);
 
+  const actors = movers.filter(({ act }) => act);
+  const corns = balls.filter(({ corn }) => corn);
+  const animated = movers.filter(({ animate }) => animate);
+
   return {
     /** All of the level's artwork. */
     root,
@@ -128,6 +136,17 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     exit,
     /** Balls that grow as they roll. */
     snowballs: balls.filter(({ snow }) => snow),
+    /**
+     * Before each physics step, whatever does something by itself: turkeys, corn, and things to ride.
+     * @param now what they can see of the game: { motor, isHurt, fire }
+     */
+    act(dt, now) {
+      for (const actor of actors) if (!actor.gone) actor.act(dt, { ...now, corns, isOpen: (lock) => locks.isOpen(lock) });
+    },
+    /** Move the legs and ropes of those, which goes by their artwork, so that replays have them too. */
+    animate(dt) {
+      for (const thing of animated) thing.animate(dt);
+    },
     /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */

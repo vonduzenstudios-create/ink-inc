@@ -1,6 +1,7 @@
 import { Mesh } from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
+import { makeCorn } from './corn.js';
 import { makeSnowball } from './snowball.js';
 
 const SIDES = 48;
@@ -19,10 +20,11 @@ const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => tur
 
 /**
  * A ball to play with: { x, y, r, kind, color, density }, where the kind is one of KINDS, which says the color and the density
- * if there are none, or `snow` (see snowball.js).
+ * if there are none, or `snow` (see snowball.js) or `corn` (see corn.js). i is its number.
  */
-export function makeBall(spec, tools) {
+export function makeBall(spec, tools, i = 0) {
   if (spec.kind === 'snow') return makeSnowball(spec, tools);
+  if (spec.kind === 'corn') return makeCorn(spec, tools, i);
   const { x, y, r, kind = 'rubber', color = KINDS[kind].color, density = KINDS[kind].density } = spec;
   const { RAPIER, world, physics } = tools;
   const { bounce, friction, slick = false, material, draw } = KINDS[kind];

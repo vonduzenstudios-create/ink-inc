@@ -391,6 +391,7 @@ export class Game {
     this.drawing.fixedUpdate(dt);
     if (this.state === 'play') this.crush.before(this.physics.world);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
+    this.level.act(dt, { motor: this.state === 'play' ? this.player.motor : null, isHurt: this.state === 'hurt', fire: this.fire });
     this.physics.step(dt);
     this.level.locks.settle();
     this.level.ground.settle();
@@ -451,6 +452,7 @@ export class Game {
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.fireArt?.render(this.view, realDt * this.loop.timeScale);
     this.level.holiday?.render(realDt * this.loop.timeScale);
+    this.level.animate(realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit, bookmarks } = this.level;
     for (const bookmark of bookmarks) bookmark.update(realDt);
