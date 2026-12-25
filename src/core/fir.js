@@ -9,17 +9,17 @@ const BULBS = [APPLE, DOOR, 0x4f8fd8, 0xff8fc0];
 const BEHIND = -4.5; // in front of the clouds, behind everything that can be touched
 
 /**
- * A Christmas tree on the page behind the level: { x, y, h }, with its foot at (x, y). Nothing touches it. Its
+ * A Christmas tree on the page behind the level: { x, y, h }, with its foot at (x, y), or `roots` below that. Nothing touches it. Its
  * lights go on once the exit is open, so a level that has something to hang up ends with a lit tree.
  */
 export class Fir {
   group = new THREE.Group();
   #bulbs = [];
 
-  constructor({ x, y, h, tiers = Math.max(3, Math.round(h / 4)) }) {
+  constructor({ x, y, h, tiers = Math.max(3, Math.round(h / 4)), roots = 0 }) {
     this.group.position.set(x, y, BEHIND);
     const trunk = h * 0.09;
-    this.group.add(outlinedShape([{ x: -h * 0.035, y: 0 }, { x: h * 0.035, y: 0 }, { x: h * 0.03, y: trunk * 1.6 }, { x: -h * 0.03, y: trunk * 1.6 }], WOOD, { line: 0.12 }));
+    this.group.add(outlinedShape([{ x: -h * 0.035, y: -roots }, { x: h * 0.035, y: -roots }, { x: h * 0.03, y: trunk * 1.6 }, { x: -h * 0.03, y: trunk * 1.6 }], WOOD, { line: 0.12 }));
     const [low, high] = [trunk, h * 0.95];
     const step = (high - low) / (tiers + 0.35);
     for (let i = 0; i < tiers; i++) {

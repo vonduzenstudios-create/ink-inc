@@ -94,7 +94,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday) }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday), snowy: !data.holiday?.indoors }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);

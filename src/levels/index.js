@@ -107,6 +107,7 @@ import { tippingPoint } from './tippingPoint.js';
 import { topShelf } from './topShelf.js';
 import { treehouse } from './treehouse.js';
 import { trickShot } from './trickShot.js';
+import { trimmings } from './trimmings.js';
 import { twoKeys } from './twoKeys.js';
 import { upstairsDownstairs } from './upstairsDownstairs.js';
 import { washDay } from './washDay.js';
@@ -161,6 +162,7 @@ export const chapters = [
     levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
+  trimmings,
   workshop,
   snowyDays,
 ];

@@ -42,7 +42,7 @@ export class Ground {
     this.#movers = movers;
     this.#bottom = data.bounds.bottom - LOST;
     this.#terrain = new Terrain(data);
-    const isOpen = data.holiday ? openSky(data.solids) : null;
+    const isOpen = data.holiday?.indoors ? () => false : data.holiday ? openSky(data.solids) : null;
     this.#built = new Map(this.#terrain.parts.map((part) => {
       const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, { isOpen, ice: part.ice });
       root.add(art.group);
