@@ -89,6 +89,18 @@ export const MOVE = {
   bandJump: 0.75, // share of a normal jump off a tight one that is at rest
 };
 
+// Under water, with a diving helmet. Metres and seconds.
+export const SWIM = {
+  walkSpeed: 4.4,
+  speed: 5, // to the side
+  accel: 16,
+  rises: 4.6, // while jump or up is held
+  dives: 5, // while down is held
+  sinks: 1.5, // while nothing is
+  liftAccel: 26,
+  leap: 0.8, // share of a normal jump as they come out of the water with jump held
+};
+
 // Holding their breath in helium.
 export const BREATH = {
   lasts: 6, // seconds in pure helium. Half as much of it leaves them twice as long

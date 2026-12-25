@@ -1,17 +1,21 @@
 import { Mesh } from 'three';
 import { glass } from '../art/festive.js';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
-import { APPLE, GRASS, INK } from '../art/palette.js';
+import { APPLE, DOOR, GRASS, INK } from '../art/palette.js';
+import { coinArt, gemArt } from '../sea/treasure.js';
 
 const DENSITY = 28; // kg per square metre, so one of 1.2 m across weighs about 32. Water is 38, so it floats.
 const SIDES = 40;
 const LINE = 0.13;
 
-/** A giant apple for the teacher: round enough to roll, with two dimples. With `bauble: true` it is a glass ornament in any `color`. */
-export function makeApple({ x, y, r, density = DENSITY, bauble = false, color = APPLE }, { RAPIER, world, physics }) {
+/**
+ * A giant apple for the teacher: round enough to roll, with two dimples. With `bauble: true` it is a glass ornament in any `color`,
+ * and with `treasure: 'gem'` or `'coin'` a jewel or a big gold coin.
+ */
+export function makeApple({ x, y, r, density = DENSITY, bauble = false, treasure = null, color = treasure === 'coin' ? DOOR : APPLE }, { RAPIER, world, physics }) {
   const outline = Array.from({ length: SIDES }, (_, i) => {
     const t = (i / SIDES) * Math.PI * 2;
-    const dimple = (at, deep) => (bauble ? 0 : deep) * Math.max(0, Math.cos(t - at)) ** 24;
+    const dimple = (at, deep) => (bauble || treasure ? 0 : deep) * Math.max(0, Math.cos(t - at)) ** 24;
     const far = r * (1 - dimple(Math.PI / 2, 0.09) - dimple(-Math.PI / 2, 0.04));
     return { x: Math.cos(t) * far, y: Math.sin(t) * far };
   });
@@ -23,7 +27,11 @@ export function makeApple({ x, y, r, density = DENSITY, bauble = false, color = 
   const art = outlinedShape(outline.map((p) => ({ x: p.x * (1 - LINE / 2 / r), y: p.y * (1 - LINE / 2 / r) })), color, { movable: true, line: LINE, gap: 0.13 });
   art.position.z = 1;
   physics.track(body, art);
-  const thing = { body, outline, art, material: 'apple', home: { x, y } };
+  const thing = { body, outline, art, material: treasure ? 'steel' : 'apple', home: { x, y } };
+  if (treasure) {
+    (treasure === 'coin' ? coinArt : gemArt)(art, r - LINE);
+    return thing;
+  }
   if (bauble) {
     glass(art, r);
     return thing;

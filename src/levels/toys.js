@@ -51,10 +51,10 @@ export const cracker = (x, y, { bang = 1, h = 0.8, color = APPLE, density = 14 }
 export const rocket = (x, y, { bang = 1, h = 1.3, color = APPLE, angle = 0 } = {}) => ({ x, y, w: h * 0.32, h, density: 14, color, bang, rocket: true, angle });
 
 /** Bricks stacked up as a wall, with every other row shifted by half a brick. */
-export const bricks = (x, y, columns, rows, { w = 1.2, h = 0.6, density = 40, colors = [APPLE, 0xd98a5a] } = {}) =>
+export const bricks = (x, y, columns, rows, { w = 1.2, h = 0.6, density = 40, colors = [APPLE, 0xd98a5a], ...look } = {}) =>
   Array.from({ length: rows }, (_, row) => {
     const top = y + (row + 0.5) * h;
-    const whole = (cx, width, i) => ({ x: cx, y: top, w: width, h, density, color: colors[(i + row) % colors.length] });
+    const whole = (cx, width, i) => ({ x: cx, y: top, w: width, h, density, color: colors[(i + row) % colors.length], ...look });
     if (row % 2 === 0) return Array.from({ length: columns }, (_, i) => whole(x + (i + 0.5) * w, w, i));
     return [whole(x + w / 4, w / 2, 0), ...Array.from({ length: columns - 1 }, (_, i) => whole(x + (i + 1) * w, w, i + 1)), whole(x + columns * w - w / 4, w / 2, columns)];
   }).flat();

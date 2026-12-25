@@ -9,6 +9,7 @@ import { PlayerInput } from './input.js';
 import { Motor } from './motor.js';
 import { Puffs } from './puffs.js';
 import { BreathArt } from './breathArt.js';
+import { helmetArt } from '../sea/helmet.js';
 import { BODY, BREATH, MOVE } from './tuning.js';
 
 const BRACE = 0.5; // share of the page's tilt that they lean back up
@@ -24,7 +25,8 @@ export class Player {
     this.spawn = { ...spawn };
     this.bottom = bottom; // falling below this starts the player over
     this.input = input;
-    this.motor = motor ?? new Motor({ RAPIER, world, spawn, gravity, isAfloat, findRope });
+    this.motor = motor ?? new Motor({ RAPIER, world, spawn, gravity, isAfloat, findRope, isUnderWater });
+    this.isUnderWater = isUnderWater;
     this.animator = new Animator();
     this.figure = new Figure(getLook);
     this.getLook = getLook;
@@ -32,6 +34,8 @@ export class Player {
     this.breathArt = new BreathArt();
     this.trail = new Trail();
     this.dead = false;
+    this.helmet = null; // its artwork, once they have one
+    this.bubbles = 0;
     this.scene = scene;
     scene.add(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
     this.deaths = new Deaths({ scene, getSolids, isUnderWater, getLook });
@@ -63,6 +67,20 @@ export class Player {
   #under({ x, y }) {
     const down = this.motor.toPage({ x: 0, y: -BODY.halfHeight });
     return { x: x + down.x, y: y + down.y };
+  }
+
+  /** Whether they wear a diving helmet. */
+  set diver(isDiver) {
+    this.motor.diver = isDiver;
+    if (isDiver && !this.helmet) {
+      this.helmet = helmetArt(undefined, { worn: true });
+      this.figure.mesh.add(this.helmet);
+    }
+    if (this.helmet) this.helmet.visible = isDiver;
+  }
+
+  get diver() {
+    return this.motor.diver ?? false;
   }
 
   /** Back to the start. The level restart calls this. */
@@ -172,11 +190,26 @@ export class Player {
     this.breathArt.mesh.rotation.z = this.motor.turn;
     this.breathArt.mesh.position.set(feet.x, feet.y, DEPTH + 0.1);
     this.figure.mesh.position.set(feet.x, feet.y, DEPTH);
-    this.figure.mesh.rotation.z = this.motor.turn + this.#brace(dt);
+    this.figure.mesh.rotation.z = this.motor.turn + this.#brace(dt) + this.#swim(dt);
     this.puffs.mesh.position.z = DEPTH - 0.2;
     this.puffs.update(dt);
     this.trail.update(dt, this.getLook().trail, this.dead ? null : feet);
     this.deaths.update(dt);
+  }
+
+  /** A diver leans the way they swim, and leaves bubbles. */
+  #swim(dt) {
+    if (!this.diver) return 0;
+    const { x, y } = this.figure.headAt;
+    this.helmet.position.set(x, y, 0.6);
+    const isIn = !this.dead && Boolean(this.isUnderWater?.(this.position));
+    if (isIn && (this.bubbles -= dt) < 0) {
+      this.bubbles = 0.25 + Math.random() * 0.5;
+      this.puffs.add(this.position.x + x, this.position.y - BODY.halfHeight + y + 0.35, 0, 3.4, { size: 0.09, life: 0.9 });
+    }
+    const goal = isIn && this.motor.state === 'air' ? -this.motor.velocity.x * 0.11 : 0;
+    this.swum = (this.swum ?? 0) + (goal - (this.swum ?? 0)) * (1 - Math.exp(-9 * dt));
+    return this.swum;
   }
 
   /** On a tipped page they lean against it a little. It is only for show: they stand as firm as ever. */
@@ -230,6 +263,10 @@ export class Player {
     this.input.dispose?.();
     this.scene.remove(this.figure.mesh, this.puffs.mesh, this.breathArt.mesh, this.trail.mesh);
     this.breathArt.dispose();
+    this.helmet?.traverse(({ geometry, material }) => {
+      geometry?.dispose();
+      material?.dispose();
+    });
     this.figure.dispose();
     this.puffs.dispose();
     this.trail.dispose();

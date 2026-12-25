@@ -176,7 +176,7 @@ export class Game {
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
     this.fire = needsFire(data)
-      ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate) })
+      ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate), cannons: this.level.sea.cannons })
       : null;
     this.level.locks.hearths = this.fire?.hearths ?? [];
     if (this.fire && this.weather?.drafts) this.weather.drafts.isLit = (i) => !this.fire.hearths[i]?.out;
@@ -396,6 +396,8 @@ export class Game {
     if (this.state === 'play') this.crush.before(this.physics.world);
     this.level.easter.brace(dt);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
+    this.level.sea.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, () => [...this.level.movers.filter(({ gone }) => !gone), ...this.drawing.strokes].map(({ body }) => body));
+    this.player.diver = this.level.sea.isDiver;
     this.level.act(dt, { motor: this.state === 'play' ? this.player.motor : null, isHurt: this.state === 'hurt', start: this.player.spawn, fire: this.fire });
     for (const { ship } of this.level.ships) ship.fly(dt, this.state === 'play' ? this.player.motor : null);
     this.level.spooks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, {
@@ -484,6 +486,7 @@ export class Game {
     const { exit, bookmarks } = this.level;
     for (const bookmark of bookmarks) bookmark.update(realDt);
     this.level.locks.render(realDt * this.loop.timeScale, { ...this.player.position, facing: this.player.motor.facing });
+    this.level.sea.render(realDt * this.loop.timeScale);
     this.level.easter.render(realDt * this.loop.timeScale, { ...this.player.position, facing: this.player.motor.facing });
     exit?.update(realDt, this.#onPage(this.player.position));
     if (this.state === 'leaving') this.#leave();
@@ -555,6 +558,7 @@ export class Game {
     this.lean = 0; // how far the player wants to tip the page, from -1 to 1
     this.soaked = 0;
     this.crush.reset();
+    this.wasWet = false;
     this.hasBegun = false;
     this.bar.show(this.index);
     this.bar.showTime(0);
@@ -577,12 +581,19 @@ export class Game {
       this.player.spawn = passed.spawn;
     }
     this.level.checkApples(({ body }) => body.translation());
-    if (this.weather?.isWet({ x: feet.x, y: feet.y + WADE })) {
+    const harm = this.level.sea.takeHarm();
+    if (harm) {
+      this.#hurt(harm.kind, harm.a, harm.b);
+      return;
+    }
+    const isWet = this.weather?.isWet({ x: feet.x, y: feet.y + WADE });
+    if (this.player.diver) this.#dive(isWet, feet);
+    else if (isWet) {
       this.weather.splashAt(feet.x, feet.y + WADE, Math.max(3, -this.player.motor.velocity.y));
       this.#drown();
       return;
     }
-    if (this.soaked > SOAKED) {
+    if (this.soaked > SOAKED && !this.player.diver) {
       this.#drown();
       return;
     }
@@ -597,6 +608,13 @@ export class Game {
     else if (crushed) this.#flatten(crushed);
     else if (!this.player.breathe(dt, gas?.share ?? 0)) this.#hurt('suffocate');
     else if (exit?.contains(this.#onPage(feet)) && this.player.motor.state === 'ground') this.#finish();
+  }
+
+  /** A diver gets wet unharmed, but splashes when they jump in or out. */
+  #dive(isWet, feet) {
+    const speed = Math.abs(this.player.motor.velocity.y);
+    if (isWet !== this.wasWet && speed > 3) this.weather.splashAt(feet.x, isWet ? feet.y + WADE : feet.y - 0.2, speed);
+    this.wasWet = isWet;
   }
 
   /** Their ink bleeds out into the water, for which its height over their feet and its depth below them matter. */
