@@ -22,7 +22,7 @@ export const insideTheWhale = {
   bounds: { left: -2, right: 52, bottom: -5, top: 25 },
   fires: [{ x: 12.6, y: 5.3, w: 1.2 }],
   water: [{ x: 9, y: ACID, w: 23 }],
-  cannons: [{ x: 37.5, y: 0.2, angle: Math.PI / 2, power: 29, bore: 3, long: 2.4, hidden: true, fuse: { x: 23.8, y: 6.3 } }],
+  cannons: [{ x: 37.5, y: 0.2, angle: Math.PI / 2, power: 29, bore: 3, long: 2.4, hidden: true, fuse: { x: 23, y: 6.15 } }],
   solids: [
     { ...coast([[-1, 0], [10, 0], [10, -4], [13, -4], [13, 0], [16, 0], [16, -4], [19, -4], [19, 0], [22, 0], [22, -4], [25, -4], [25, 0], [28, 0], [28, -4], [31, -4], [31, 0], [44, 0], [44, TOP.under], [HOLE.right, TOP.under], [HOLE.right, TOP.y], [51, TOP.y]], 32), color: FLESH },
     { color: FLESH, permanent: true, points: box(-1, TOP.under, HOLE.left, TOP.y) },

@@ -191,6 +191,7 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - `src/fire/` has fire: how it spreads and what it looks like.
 - `src/looks/` has what the player can wear, and how it is drawn. `worn.js` holds the look of whoever is on the page now.
 - `src/catalog/` has the good boy points (`wallet.js`) and the catalog. It never touches the level or the score.
+- `src/sea/` has ships, cannons, whales, giant squids and diving helmets.
 - `src/deaths/` has every way to die: what it looks like, and when something heavy squashes the player.
 - `src/levels/` has level descriptions, listed in play order in `index.js`. `playground.js` is a test area, opened with `?playground`. The list is in chapters, which the table of contents shows (`src/game/contents.js`). A level's number comes from its place in the list and its board hangs on its `id`, so levels can be moved. `shapes.js` has outlines that many levels need, such as a yard with walls on both sides. Add a number or an id to the address, such as `#2` or `#roll-out`, to open that level. A level lists its brushes in `brushes`, from `BRUSHES` in `src/ink/inks.js`. Those in the first chapter have only the pen, and every level has the pencil. Every later chapter adds one tool, or something like fire or tipping the page, in its first level, and a level never has something from a later chapter. A test checks that. A chapter with `mixed: true` adds nothing and mixes everything: "Everything at once", and the extra credit after it (`extraCredit.js`), which are big pages with several problems each. A chapter's `note` is a short line under its name in the contents. Crates float or sink by their `density` (30 kg per square metre unless a level says otherwise, and water is 38).
 - A level's `hint` is one text, or a list of two: the second one takes over after a minute in the level, for whoever is stuck. Keep each under two lines of the toolbar. Name things by what the player sees, such as "the purple post".
@@ -230,6 +231,20 @@ These come from Easter egg hunt (`src/core/easter/`), and every page can have th
 - `flowers: [{ x, y, h, needs }]` grow to a height of `h` when `needs` units of painted water reach their roots, and lift what stands on them.
 - `rabbits: [{ path }]` run ahead of the player along `[[x, y], ...]` and show the way.
 - `choco: true` on one of the `blocks` makes chocolate of it, which melts over a fire and smothers that. With `bunny: true` it is a hollow bunny.
+
+### Out at sea
+
+The pieces of the Ocean adventure chapter are in `src/sea/`, and any level can use them. `src/levels/ocean/shore.js` has a coast, planks, loaded cannons and jewels for them.
+
+- A block with `ship: true` is a wooden ship to stand in: `{ x, y, w, h, flip, steady, mast, flag }`, with (x, y) the middle of the box around its hull. It floats, and a box that the player draws on deck is its sail. `mast` is how high a mast is drawn on it, and `flag` a color or `'pirate'`. A block with `mast: true` is a loose mast on a heavy foot, to be shot down.
+- `cannons: [{ x, y, angle, power, bore, long }]` shoot whatever lies in them, the player too, a moment after something burning touches the fuse at the back. (x, y) is the middle of the bottom of the bore, and `power` is in metres per second. The player flies 1.4 times as fast. With `loads: true` it is open on top at the back, for balls that roll in. With `hidden: true` there is no barrel, and `fuse: { x, y }` says where it catches fire, such as in the belly of a whale.
+- `whales: [{ x, y, w, deep, up, down, phase, spout, flip }]` come up for air for `up` seconds and dive for `down`. (x, y) is the middle of the back when it is up. Before it dives it throws whatever is over its blowhole up at `spout` metres per second.
+- `squids: [{ x, y, r, arms, hits, flip }]` are giant ones. Each hit of something heavy and fast on the head sinks some of its `arms: [{ x, y, h, slams, every, phase }]`, and after `hits` of them all of it. An arm with `slams: 1` or `-1` comes down to the right or left every so often, and squashes who is under it.
+- `helmets: [{ x, y }]` are diving helmets. Whoever takes one can walk and swim under water for the rest of the level.
+- An apple with `treasure: 'gem'` is a cut jewel, and a basket with `chest: true` is a treasure chest with a lid. Balls can be of the kind `coin` or `cannonball`.
+- `full: true` on `water` also fills the rooms under it, as in a wreck. Usually they are dry until water runs in.
+
+The theme `ocean` has settings for what is in the background, such as `palms`, `boats`, `gulls`, the `hold` of a ship and the `belly` of a whale. They are at the top of `src/art/themes/ocean.js`. Fish and seaweed find their own place in the water.
 
 ### Holiday pages
 

@@ -4,7 +4,7 @@ import { PLANK, SAND, coast, gem, gun, plank } from './shore.js';
 
 const HIGH = 6;
 const FORT = 45;
-const { cannon, ball } = gun(34, HIGH, 0.12, { power: 30 });
+const { cannon, ball } = gun(34, HIGH, 0.12, { power: 20 });
 const SPOT = { left: 86.4, right: 89.6 };
 const CAVE = { left: 81, right: 103, top: 2, y: -4 };
 
@@ -28,7 +28,7 @@ export const xMarksTheSpot = {
   cannons: [cannon],
   balls: [ball, ...heap(SPOT.left + 0.35, 3.85, 5, 3, 0.28, [0xf2b632]).map((coin) => ({ ...coin, kind: 'coin' }))],
   helmets: [{ x: 55, y: HIGH + 1.2 }],
-  blocks: [...bricks(FORT, HIGH, 3, 8, { w: 1.15, h: 0.78, density: 9, colors: PLANK, costume: 'boards' })],
+  blocks: [...bricks(FORT, HIGH, 2, 7, { w: 1.15, h: 0.78, density: 12, colors: PLANK, costume: 'boards' })],
   solids: [
     { ...coast([
       [-1, 0], [15.4, 0], [15.4, -9], [28, -9], [28, HIGH], [57, HIGH], [57, -3], [61, -5], [72, -5], [76, -2], [76, HIGH],

@@ -2,7 +2,7 @@ import { clouds } from '../shapes.js';
 import { bricks, heap } from '../toys.js';
 import { PLANK, coast, gun, plank } from './shore.js';
 
-const GUNS = [gun(9.5, 0, 0.36, { power: 25 }), gun(14.5, 0, 0.42, { power: 22 }), gun(19.5, 0, 0.5, { power: 18.5 })];
+const GUNS = [gun(9.5, 0, 0.36, { power: 27.5 }), gun(14.5, 0, 0.42, { power: 24 }), gun(19.5, 0, 0.5, { power: 20.5 })];
 const SHIP = 34;
 const ROW = { w: 1.15, h: 0.78, density: 16, colors: PLANK, costume: 'boards' };
 const DECK = 4 * ROW.h;

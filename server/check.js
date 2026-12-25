@@ -8,7 +8,8 @@ import { appleIndexes, basketsOf, isDelivered } from '../src/core/goal.js';
 import { capacityOf, inkUsed, shareLeft } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
-const NEAR = 1.5; // metres from the start or the exit that still count as there
+const NEAR = 1.5; // metres from the start that still count as there
+const AT_DOOR = 2; // the same for the exit. Whoever drops in from above is drawn a little behind.
 const FASTEST = 1; // metres per frame. Falling or being launched is well below this.
 const UNSURE = 0.08; // metres that a drawing may have been from where a replay puts it
 const SLACK = 1.05; // replays round points, which can make a line seem a little longer
@@ -130,7 +131,7 @@ function checkPath({ frames, exit, player }, level) {
   const at = (i) => ({ x: player.x[i] / 100, y: player.y[i] / 100 });
   const door = { x: level.exit.x, y: level.exit.y + CENTRE };
   demand(gap(at(0), level.spawn) < NEAR, 'start');
-  demand(gap(at(exit), door) < NEAR, 'end');
+  demand(gap(at(exit), door) < AT_DOOR, 'end');
   const starts = [level.spawn, ...(level.bookmarks ?? []).map(({ x, y }) => ({ x, y: y + CENTRE }))];
   for (let i = 1; i <= exit; i++) {
     if (gap(at(i - 1), at(i)) < FASTEST || wentThrough(level.burrows ?? [], at(i - 1), at(i))) continue;
