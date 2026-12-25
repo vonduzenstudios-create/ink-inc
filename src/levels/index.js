@@ -115,6 +115,7 @@ import { weighStation } from './weighStation.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 import { wreckingCrew } from './wreckingCrew.js';
+import { workshop } from './workshop/index.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
@@ -161,6 +162,7 @@ export const chapters = [
   },
   ...extraCredit,
   trimmings,
+  workshop,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);
