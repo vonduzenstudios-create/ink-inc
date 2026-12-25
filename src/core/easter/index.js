@@ -53,10 +53,10 @@ export class Easter {
       return { ...spec, spec, i, color, art, isFound: false, out: spec.inside === undefined, home: { x: spec.x ?? 0, y: spec.y ?? 0 } };
     });
     this.counters = [];
-    this.scenery.add(
+    for (const art of [
       ...this.hidden.map(({ art }) => art), ...vats.map(vatArt), ...this.burrows.flatMap(({ arts }) => arts), ...this.flowers.map(({ scenery }) => scenery),
       ...this.rabbits.map(({ art }) => art), ...this.cracks.filter(({ giant }) => !giant).map(nestOf),
-    );
+    ]) this.scenery.add(art);
     this.#hide();
   }
 

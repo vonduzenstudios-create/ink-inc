@@ -58,6 +58,7 @@ export const hauntedHouse = {
     { ...floor(30, 33, 2.6, 0.5), superglue: true },
     { color: STONE, points: wall(35, 2.6, 35.8, ATTIC - 0.8).points },
     { color: STONE, points: wall(41.4, 0, BACK - 0.8, 2.8).points },
+    wall(16.4, -3.4, 17.5, -3, STONE), // a step back up, for whoever falls through the hatch without the key
     tray(POST - 1, 3.3, POST + 1, 3.9, POST, STONE),
   ],
   gates: [{ x: FRONT + 0.4, y: 0, h: 3.2, lock: 'red' }, { x: 35.4, y: 0, h: 2.6, lock: 'green' }, { x: HATCH.right + 0.7, y: CELLAR, h: 5.2, lock: 'blue' }],

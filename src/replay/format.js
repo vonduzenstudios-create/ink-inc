@@ -451,10 +451,11 @@ export function checkLevel(level) {
     place(fire);
     check((fire.w ?? 1) >= 0.3 && (fire.w ?? 1) <= 20, 'level');
   }
-  for (const { x, y, r = 1, path = [], speed = 1, kind = 'ghost' } of list(level.spooks ?? [], 30)) {
+  for (const { x, y, r = 1, path = [], speed = 1, kind = 'ghost', room } of list(level.spooks ?? [], 30)) {
     place({ x, y });
     check(r >= 0.2 && r <= 10 && speed > 0 && speed <= 20 && ['ghost', 'bat', 'spider', 'monster'].includes(kind), 'level');
     for (const at of list(path, 100)) place({ x: at?.[0], y: at?.[1] });
+    if (room !== undefined) check(list(room, 4).length === 4 && room.every(Number.isFinite), 'level');
   }
   const { paper } = level;
   if (paper !== undefined) {

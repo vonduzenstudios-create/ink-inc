@@ -11,6 +11,7 @@ const HEARTH_HEAT = 1.8; // how quickly it burns things, in shares a second
 const PAPER_HEAT = 2.6; // the same for burning paper
 const DROWNS = 0.25; // seconds of water on it until a fire on the ground is out
 const RELIGHTS = 1; // seconds beside something burning until it is lit again
+const WICK = { side: 0.7, low: -0.5, high: 1.2, wait: 0.7 }; // how near to a lamp something has to burn, in metres, and for how long, so that it is lit
 const MELTS = 0.9; // seconds in a fire until glue lets go
 const GLUE_REACH = 0.35; // metres from glue to a burning line that melts it
 const FULL = 0.3; // how much water there has to be at a place to put out a fire
@@ -173,13 +174,15 @@ export class Fire {
 
   /** Put out a fire on the ground, or light it again. */
   #tend(hearth, lit, dt) {
-    const { x, y, w, out, isSmothered } = hearth;
+    const { x, y, w, out, lamp, isSmothered } = hearth;
     if (isSmothered) return;
     const changes = out
-      ? lit.some((spot) => Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5)
+      ? lit.some((spot) => (lamp
+        ? Math.abs(spot.x - x) < w / 2 + WICK.side && spot.y > y + WICK.low && spot.y < y + WICK.high
+        : Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5))
       : [-0.3, 0, 0.3].some((off) => this.#isWet(x + off * w, y + 0.15));
     hearth.change = changes ? hearth.change + dt : 0;
-    if (hearth.change < (out ? RELIGHTS : DROWNS)) return;
+    if (hearth.change < (out ? (lamp ? WICK.wait : RELIGHTS) : DROWNS)) return;
     Object.assign(hearth, { out: !out, change: 0 });
     if (out) return;
     for (const { x: fx, y: fy } of flamesOf(hearth)) this.#hiss({ x: fx, y: fy });
