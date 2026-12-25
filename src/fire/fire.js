@@ -37,6 +37,7 @@ export class Fire {
     this.movers = movers;
     this.crackers = movers.filter(({ bang }) => bang);
     this.snowballs = movers.filter(({ snow }) => snow);
+    this.ships = movers.flatMap(({ ship }) => ship ?? []);
     this.burnUp = burnUp;
     this.kindling = new Kindling({
       getStrokes: () => drawing.strokes,
@@ -108,6 +109,7 @@ export class Fire {
     const lit = this.kindling.spots.filter(({ age }) => age >= 0);
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
+    for (const ship of this.ships) ship.warm(lit);
     this.#melt(lit, dt);
     for (const cracker of this.crackers) {
       if (cracker.gone) continue;

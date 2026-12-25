@@ -66,6 +66,9 @@
  *              pools held, in square centimetres. Can be left out
  *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
  *              if the player never tipped it
+ *   turn       which way up the player is, in ANGLE steps against the clock, a value for each frame. The player's places are where
+ *              the middle of the body is, however they are turned, and all else about them is as they see it, with
+ *              up being up. Left out if they were always upright
  *   events     [[frame, type, a, b]]  see EVENTS
  *   fire       what burned. Only there in levels with fire:
  *                page     [{ at, lit, out, fresh, hurry }]  the squares of burning paper that caught fire and that were put
@@ -128,12 +131,13 @@ export const unpackPose = (pose) => ({
 
 /** Turn a run into bytes. Throws if it is too long. */
 export async function encode(run) {
-  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
+  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...(run.turn ? [{ turn: run.turn }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
   const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
   const saved = {
     ...run,
     player: mapValues(run.player, pack),
     ...(run.tilt && { tilt: pack(run.tilt) }),
+    ...(run.turn && { turn: pack(run.turn) }),
     movers: run.movers.map((mover) => mapValues(mover, pack)),
     bodies: run.bodies.map(({ x, y, angle, bends, parts, ...rest }) => ({
       ...rest,
@@ -226,6 +230,7 @@ function readRun(run) {
     exit: frame(run.exit),
     player: checkPlayer(tracks(run.player, 'breath' in run.player ? [...PLAYER_TRACKS, 'breath'] : PLAYER_TRACKS, frames)),
     ...(run.tilt === undefined ? {} : { tilt: checkTilt(track(run.tilt, frames)) }),
+    ...(run.turn === undefined ? {} : { turn: track(run.turn, frames) }),
     movers: list(run.movers, 100).map((mover) => checkSizes(tracks(mover, isObject(mover) && 'r' in mover ? [...BODY_TRACKS, 'r'] : BODY_TRACKS, frames))),
     bodies,
     lines: inOrder(list(run.lines, 2000).map((line) => ({
@@ -435,6 +440,28 @@ export function checkLevel(level) {
   const { tilt = false } = level;
   const steepest = isObject(tilt) ? (tilt.max ?? 1) : 1; // in degrees
   check((typeof tilt === 'boolean' || isObject(tilt)) && steepest > 0 && steepest <= 45, 'level');
+  const isPull = (pull) => typeof pull === 'number' && pull >= 0 && pull <= 3;
+  check(isPull(level.gravity ?? 1), 'level');
+  for (const { x, y, r, pull = 1 } of list(level.planets ?? [], 20)) {
+    place({ x, y });
+    check(r >= 1 && r <= 200 && isPull(pull), 'level');
+  }
+  for (const { x, y, w, h, way, pull = 1 } of list(level.zones ?? [], 30)) {
+    place({ x, y });
+    check(w > 0 && w <= 1000 && h > 0 && h <= 1000 && ['down', 'up', 'left', 'right'].includes(way) && isPull(pull), 'level');
+  }
+  for (const { x, y, r, pull, reach } of list(level.holes ?? [], 5)) {
+    place({ x, y });
+    check(r >= 0.5 && r <= 30 && isPull(pull / 3) && reach > 0 && reach <= 200, 'level');
+  }
+  for (const { x, y, r, vx, vy, every, after = 0 } of list(level.meteors ?? [], 20)) {
+    place({ x, y });
+    check(r >= 0.3 && r <= 5 && Math.hypot(vx, vy) <= 60 && every >= 1 && every <= 600 && after >= 0 && after <= 600, 'level');
+  }
+  for (const { x, y, w = 2.6, h = 4.4, climb = 4, top } of list(level.ships ?? [], 5)) {
+    place({ x, y });
+    check(w >= 1.5 && w <= 20 && h >= 3.5 && h <= 40 && climb >= 0.5 && climb <= 20 && Math.abs(top) <= 1000, 'level');
+  }
   const { rain = 0 } = level;
   check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
   text(level.id);

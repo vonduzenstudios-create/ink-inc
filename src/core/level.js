@@ -10,6 +10,7 @@ import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Fir } from './fir.js';
 import { makeGift } from './gift.js';
+import { BlackHole } from './blackHole.js';
 import { basketsOf, isDelivered } from './goal.js';
 import { FerrisWheel } from './ferris.js';
 import { Ground } from './ground.js';
@@ -17,6 +18,8 @@ import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
 import { makeSleigh } from './sleigh.js';
+import { Meteors } from './meteor.js';
+import { makeShip } from './ship.js';
 import { openSky } from './snowCover.js';
 import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
@@ -116,6 +119,14 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
   movers.push(...locks.movers);
 
+  const ships = (data.ships ?? []).map((spec) => makeShip(spec, { RAPIER, world, physics }));
+  for (const { art } of ships) root.add(art);
+  movers.push(...ships);
+  const meteors = data.meteors ? new Meteors(data.meteors, { RAPIER, world, physics, root, bounds: data.bounds }) : null;
+  if (meteors) movers.push(...meteors.movers);
+  const holes = (data.holes ?? []).map((spec) => new BlackHole(spec, { RAPIER, world, physics }));
+  for (const { group } of holes) root.add(group);
+
   return {
     /** All of the level's artwork. */
     root,
@@ -131,6 +142,11 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     exit,
     /** Balls that grow as they roll. */
     snowballs: balls.filter(({ snow }) => snow),
+    /** Rocket ships to ride in. */
+    ships,
+    /** Rocks that keep falling out of the sky, or null. */
+    meteors,
+    holes,
     /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */
@@ -161,16 +177,24 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     },
     /** Put everything that can move back where it started. */
     reset() {
+      for (const hole of holes) hole.reset();
       ground.reset();
-      for (const mover of [...movable, ...balls]) {
+      for (const mover of [...movable, ...balls, ...ships]) {
         if (mover.gone) burnUp(mover, false);
         mover.reset?.();
         physics.place(mover.body, mover.home);
       }
       for (const thing of [...seesaws, ...hanging, ...wheels]) thing.reset();
+      meteors?.reset();
       exit?.reset();
       for (const bookmark of bookmarks) bookmark.reset();
       locks.reset();
+    },
+    /** Move what lives on the page by itself. dt is game time. */
+    render(dt) {
+      for (const ship of ships) ship.render(dt);
+      meteors?.render(dt);
+      for (const hole of holes) hole.render(dt, movers);
     },
     /** Remove the artwork. The bodies go away with the physics world. */
     dispose() {

@@ -48,7 +48,7 @@ export class Playback {
     this.visuals = visuals;
     this.timeline = new Timeline(run);
     this.duration = this.timeline.duration;
-    this.physics = createPhysics();
+    this.physics = createPhysics(run.level);
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
     this.weather = run.level.water || run.level.winds || run.level.drafts || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
@@ -166,6 +166,7 @@ export class Playback {
     this.fire?.show(frame, jumped);
     this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
     this.level.look?.render(gameDt, this.ghost.position);
+    this.level.render(gameDt);
     this.#openDoor(frame, realDt);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
     else this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed), { still: Boolean(stop) });
