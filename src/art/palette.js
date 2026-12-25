@@ -10,3 +10,6 @@ export const THORN = 0xd8475b;
 export const DOOR = 0xf2b632;
 export const APPLE = 0xe5484d;
 export const COFFEE = 0xc9a273;
+export const SNOW = 0x8fc3ea; // ground under snow
+export const ICE = 0xbfe6fb;
+export const PINE = 0x3f9360;

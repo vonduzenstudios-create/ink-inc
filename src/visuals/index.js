@@ -51,8 +51,9 @@ export class Visuals {
     const { bounds } = level;
     this.reset();
     printPage(bounds);
+    page.night.value = level.night;
     this.knocks.world = physics.world;
-    this.doodles.place(physics, bounds);
+    this.doodles.place(physics, bounds, { festive: Boolean(level.holiday) });
     // The doodles are drawn along with the level.
     level.root.add(this.doodles.root);
     const { x, y } = this.#view.camera.position;
