@@ -12,7 +12,7 @@ const CANNON = { x: 11.2, y: 1, angle: 0.95, power: 20.7, bore: 1.15, long: 2.7,
 export const kraken = {
   id: 'kraken',
   name: 'The Kraken',
-  hint: ['Something with a lot of arms lives under this pier. The cannon is empty, but there are balls on the shelf.', 'Push one ball at a time off the shelf into the cannon, and lead a line from the fire to its fuse. Three hits on the head are enough. Then draw a bridge over the gap.'],
+  hint: ['Something with a lot of arms lives under this pier. The cannon needs a ball.', 'Push one ball at a time off the shelf into the cannon, and lead a line from the fire to its fuse. Three hits on the head are enough. Then draw a bridge over the gap.'],
   spawn: { x: -0.8, y: 0.85 },
   exit: { x: 48, y: 0 },
   ink: { black: 60 },

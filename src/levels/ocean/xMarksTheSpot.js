@@ -28,7 +28,7 @@ export const xMarksTheSpot = {
   cannons: [cannon],
   balls: [ball, ...heap(SPOT.left + 0.35, 3.85, 5, 3, 0.28, [0xf2b632]).map((coin) => ({ ...coin, kind: 'coin' }))],
   helmets: [{ x: 55, y: HIGH + 1.2 }],
-  blocks: [...bricks(FORT, HIGH, 3, 8, { w: 1.15, h: 0.78, density: 9, colors: PLANK })],
+  blocks: [...bricks(FORT, HIGH, 3, 8, { w: 1.15, h: 0.78, density: 9, colors: PLANK, costume: 'boards' })],
   solids: [
     { ...coast([
       [-1, 0], [15.4, 0], [15.4, -9], [28, -9], [28, HIGH], [57, HIGH], [57, -3], [61, -5], [72, -5], [76, -2], [76, HIGH],
