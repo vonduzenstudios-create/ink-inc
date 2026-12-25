@@ -1,6 +1,6 @@
 import { STONE } from '../../art/palette.js';
 import { glued, thornsOn } from '../shapes.js';
-import { curtain, field, FRUITS, horn, inHorn, kernels, lid, outside, pot, PUMPKIN, slotOf, stove, turkey } from './look.js';
+import { curtain, field, FRUITS, horn, kernels, lid, outside, pot, PUMPKIN, slotOf, stove, turkey } from './look.js';
 
 const PEN = { left: 13.2, right: 17.8, floor: -1 };
 const POT = { left: 43, right: 47, floor: -6 };
@@ -11,6 +11,13 @@ const PIE = { x: 61, y: 2.05, w: 9, h: 3.4, to: 84 };
 const TOP = PIE.y + PIE.h / 2 - 0.3;
 const CANYON = { left: 101, right: 110, floor: -1.2 };
 const MOUTH = { x: 103.6, y: 10.6, size: 1.3 };
+
+// Where the fruit in that horn lies still.
+const PLACES = [
+  [102.106, 11.52], [102.106, 12.556], [102.106, 13.592], [101.829, 14.592], [101.105, 11.777], [101.102, 12.814], [101.101, 13.852], [100.104, 12.035], [100.097, 13.072], [100.095, 14.11],
+  [99.102, 12.292], [99.093, 13.33], [99.09, 14.367], [98.099, 12.55], [98.089, 13.587], [98.085, 14.625], [97.096, 12.808], [97.086, 13.845], [97.08, 14.882], [96.092, 13.066],
+  [96.082, 14.103], [96.073, 15.14], [95.087, 13.325], [95.082, 14.371], [95.132, 15.576], [94.188, 13.844], [94.264, 15.008], [93.37, 14.483], [93.449, 15.647], [92.553, 15.124],
+];
 
 /** The whole feast on one page: turkeys to weigh, corn to pop, a pie to fly on over the gravy, and a horn of plenty at the end. */
 export const thanksgivingDinner = {
@@ -42,7 +49,7 @@ export const thanksgivingDinner = {
     lid(POT, 3),
     { ...PIE, density: 3, color: PUMPKIN, parade: 'pie', speed: 3.6, tie: [55, 1] },
   ],
-  balls: [...kernels(POT.left, POT.floor, 4, 21), ...inHorn(MOUTH.x, MOUTH.y, MOUTH.size, 38, 0.52).map((spot, i) => ({ ...spot, kind: 'gumball', color: FRUITS[(i * 3) % 5] }))],
+  balls: [...kernels(POT.left, POT.floor, 4, 21), ...PLACES.map(([x, y], i) => ({ x, y, r: 0.52, kind: 'gumball', color: FRUITS[(i * 3) % 5] }))],
   scales: [{ x: 15.5, y: PEN.floor, w: 3.8, needs: 85, lock: 'red', wire: [[18.4, -1.6], [27.8, -1.6]] }],
   gates: [{ x: 28.6, y: 0, h: 4, lock: 'red' }],
   fires: [{ x: 33.5, y: 0, w: 1.4 }, stove(POT, STOVE)],

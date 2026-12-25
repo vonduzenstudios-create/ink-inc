@@ -27,7 +27,7 @@ export class Recorder {
     on('pour', (pour) => this.#onPour(pour));
     on('paint', (paint) => this.#onPaint(paint));
     on('paintGone', (paint) => this.#onPaintGone(paint));
-    for (const type of ['snap', 'pop']) on(type, ({ x, y }) => this.#event(type, cm(x), cm(y)));
+    for (const type of ['snap', 'pop', 'crack']) on(type, ({ x, y }) => this.#event(type, cm(x), cm(y)));
   }
 
   /** Forget the last run and start a new one. Call it when the level is in place. */
@@ -42,7 +42,8 @@ export class Recorder {
       exit: 0,
       player: emptyTracks([...PLAYER_TRACKS, 'breath']),
       tilt: [],
-      movers: this.#game.level.movers.map(({ grows }) => emptyTracks(grows ? [...BODY_TRACKS, 'r'] : BODY_TRACKS)),
+        turn: [],
+      movers: this.#game.level.movers.map(({ snow, sized = snow }) => emptyTracks(sized ? [...BODY_TRACKS, 'r'] : BODY_TRACKS)),
       bodies: [],
       lines: [],
       pours: [],
@@ -99,6 +100,7 @@ export class Recorder {
     run.events = run.events.filter(([at]) => at < run.frames);
     if (Object.keys(worn()).length) run.look = { ...worn() };
     if (run.tilt.every((angle) => !angle)) delete run.tilt;
+    if (run.turn.every((angle) => !angle)) delete run.turn;
     if (!run.pace?.length) delete run.pace;
     if (run.player.breath.every((share) => share === 100)) delete run.player.breath;
     return run;
@@ -126,10 +128,10 @@ export class Recorder {
     news = this.#watchFire() || news;
     this.#readPlayer(row);
     row.push([run.tilt, Math.round((this.#game.tilt?.angle ?? 0) / TILT)]);
-    this.#game.level.movers.forEach(({ body, grows, r }, i) => {
+    this.#game.level.movers.forEach(({ body, snow, sized = snow, r }, i) => {
       run.movers[i] ??= restingTracks(body, run.frames);
       readBody(run.movers[i], body, row);
-      if (grows) row.push([run.movers[i].r, cm(r)]);
+      if (sized) row.push([run.movers[i].r, cm(r)]);
     });
     for (const event of this.#game.player.motor.events) {
       if (this.heard.has(event)) continue;
@@ -168,8 +170,9 @@ export class Recorder {
   #readPlayer(row) {
     const { player, state } = this.#game;
     const { motor, stepOffset } = player;
-    const body = motor.body.translation();
-    const at = { x: body.x, y: body.y + stepOffset };
+    const body = motor.toOwn(motor.body.translation());
+    const at = { x: body.x, y: body.y + stepOffset }; // as the player sees it, like all but x and y below
+    const seen = motor.toPage(at);
     const feet = { x: at.x, y: at.y - BODY.halfHeight };
     const grounded = motor.state === 'ground';
     const { rope } = motor;
@@ -177,8 +180,8 @@ export class Recorder {
     const point = rope?.point ?? held ?? (['hang', 'climb'].includes(motor.state) ? motor.ledge.point : at);
     const ground = (x) => (grounded ? cm(player.groundAt(feet, x)?.height ?? 0) : 0);
     const now = {
-      x: cm(at.x),
-      y: cm(at.y),
+      x: cm(seen.x),
+      y: cm(seen.y),
       pose: packPose(state === 'hurt' ? { ...motor, state: 'gone' } : motor),
       speed: rope ? Math.round(rope.lean * 100) : grounded ? Math.round(motor.surfaceSpeed * 10) : 0,
       ledgeX: cm(point.x - at.x),
@@ -189,6 +192,9 @@ export class Recorder {
     };
     for (const name of PLAYER_TRACKS) row.push([this.#run.player[name], now[name]]);
     row.push([this.#run.player.breath, Math.round(motor.breath * 100)]);
+    const last = (this.#run.turn.at(-1) ?? 0) * ANGLE; // whole turns count, so that it never jumps
+    const off = motor.turn - last;
+    row.push([this.#run.turn, Math.round((last + Math.atan2(Math.sin(off), Math.cos(off))) / ANGLE)]);
   }
 
   /** Follow every drawing. Returns true if one is new or gone. */

@@ -39,7 +39,7 @@ export function makeCorn({ x, y, r }, { RAPIER, world, physics }, i = 0) {
   };
 
   const corn = {
-    body, art, outline: around(SIDES, () => r), material: 'apple', corn: true, grows: true, home: { x, y },
+    body, art, outline: around(SIDES, () => r), material: 'apple', corn: true, sized: true, home: { x, y },
     get r() { return size; },
     get isPopped() { return since >= 0; },
     warm(by) { heat += by; },

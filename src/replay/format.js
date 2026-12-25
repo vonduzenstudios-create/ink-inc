@@ -33,7 +33,7 @@
  *                left, right     height of the ground FOOT_REACH to each side, from the feet
  *                breath          how much they have left, in percent. Left out if they never ran short
  *   movers     [{ x, y, angle }]  the level's crates, boulders and seesaws, a value for each frame, and
- *              r, how large it is, for snowballs and popcorn. Then the
+ *              r, how large it is, for snowballs, popcorn and chocolate. Then the
  *              pieces that were cut out of the ground, in the order in which they came loose
  *   bodies     [{ from, to, parts, hubs, x, y, angle, bends }]  drawings, seen on frames from <= f < to.
  *              A drawing that is added to, that snaps or that is cut ends, and new bodies start in its place
@@ -66,6 +66,9 @@
  *              pools held, in square centimetres. Can be left out
  *   tilt       how far the page is tipped, right side down, in TILT steps, a value for each frame. Left out
  *              if the player never tipped it
+ *   turn       which way up the player is, in ANGLE steps against the clock, a value for each frame. The player's places are where
+ *              the middle of the body is, however they are turned, and all else about them is as they see it, with
+ *              up being up. Left out if they were always upright
  *   events     [[frame, type, a, b]]  see EVENTS
  *   fire       what burned. Only there in levels with fire:
  *                page     [{ at, lit, out, fresh, hurry }]  the squares of burning paper that caught fire and that were put
@@ -86,6 +89,7 @@
  * a run is in lines, pours and paints: refused and cancelled ones are not there.
  */
 
+import { DYES, VATS } from '../core/easter/dye.js';
 import { basketsOf } from '../core/goal.js';
 
 export const VERSION = 1;
@@ -104,7 +108,7 @@ const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 // Add new ones at the end. Those named in src/deaths are deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop', 'crack'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -128,12 +132,13 @@ export const unpackPose = (pose) => ({
 
 /** Turn a run into bytes. Throws if it is too long. */
 export async function encode(run) {
-  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
+  const tracks = [run.player, ...(run.tilt ? [{ tilt: run.tilt }] : []), ...(run.turn ? [{ turn: run.turn }] : []), ...run.movers, ...run.bodies.flatMap(({ x, y, angle, bends }) => [{ x, y, angle }, ...Object.values(bends)]), ...(run.cords ?? []).flatMap(({ x, y }) => [x, y])];
   const samples = tracks.flatMap((group) => Object.values(group)).reduce((sum, track) => sum + track.length, 0);
   const saved = {
     ...run,
     player: mapValues(run.player, pack),
     ...(run.tilt && { tilt: pack(run.tilt) }),
+    ...(run.turn && { turn: pack(run.turn) }),
     movers: run.movers.map((mover) => mapValues(mover, pack)),
     bodies: run.bodies.map(({ x, y, angle, bends, parts, ...rest }) => ({
       ...rest,
@@ -226,6 +231,7 @@ function readRun(run) {
     exit: frame(run.exit),
     player: checkPlayer(tracks(run.player, 'breath' in run.player ? [...PLAYER_TRACKS, 'breath'] : PLAYER_TRACKS, frames)),
     ...(run.tilt === undefined ? {} : { tilt: checkTilt(track(run.tilt, frames)) }),
+    ...(run.turn === undefined ? {} : { turn: track(run.turn, frames) }),
     movers: list(run.movers, 100).map((mover) => checkSizes(tracks(mover, isObject(mover) && 'r' in mover ? [...BODY_TRACKS, 'r'] : BODY_TRACKS, frames))),
     bodies,
     lines: inOrder(list(run.lines, 2000).map((line) => ({
@@ -347,8 +353,8 @@ export function checkLevel(level) {
   visit(level, 0);
   const place = (p) => check(isObject(p) && Math.abs(p.x) <= 1000 && Math.abs(p.y) <= 1000, 'level');
   const { bounds } = level;
-  // A level that is only tipped has nothing to draw with.
-  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt), 'level');
+  // A level that is only tipped, or that is all rabbit holes, has nothing to draw with.
+  check(isObject(level.ink) && (Object.values(level.ink).some((units) => units > 0) || level.tilt || level.burrows), 'level');
   place(level.spawn);
   place(level.exit);
   check(isObject(bounds) && bounds.left < bounds.right && bounds.bottom < bounds.top, 'level');
@@ -402,6 +408,24 @@ export function checkLevel(level) {
   if (level.basket !== undefined) place(level.basket);
   check(basketsOf(level).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check([...(level.windows ?? []), ...(level.rooms ?? [])].every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');
+  check(basketsOf(level).every(({ dye }) => dye === undefined || DYES.includes(dye)), 'level');
+  for (const { x = 0, y = 0, inside = 0 } of list(level.eggs ?? [], 30)) {
+    place({ x, y });
+    check(Number.isInteger(inside) && inside >= 0 && inside < 100, 'level');
+  }
+  for (const { x, y, w, h, dye } of list(level.vats ?? [], 20)) {
+    place({ x, y });
+    check(w > 0 && w <= 100 && h > 0 && h <= 50 && VATS.includes(dye), 'level');
+  }
+  for (const { a, b } of list(level.burrows ?? [], 20)) {
+    place(a);
+    place(b);
+  }
+  for (const { x, y, w = 1, h, needs } of list(level.flowers ?? [], 20)) {
+    place({ x, y });
+    check(w >= 0.5 && w <= 20 && h >= 0.5 && h <= 60 && needs > 0 && needs <= 100, 'level');
+  }
+  for (const { path } of list(level.rabbits ?? [], 10)) list(path, 50, 1).forEach(([x, y]) => place({ x, y }));
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);
@@ -435,6 +459,28 @@ export function checkLevel(level) {
   const { tilt = false } = level;
   const steepest = isObject(tilt) ? (tilt.max ?? 1) : 1; // in degrees
   check((typeof tilt === 'boolean' || isObject(tilt)) && steepest > 0 && steepest <= 45, 'level');
+  const isPull = (pull) => typeof pull === 'number' && pull >= 0 && pull <= 3;
+  check(isPull(level.gravity ?? 1), 'level');
+  for (const { x, y, r, pull = 1 } of list(level.planets ?? [], 20)) {
+    place({ x, y });
+    check(r >= 1 && r <= 200 && isPull(pull), 'level');
+  }
+  for (const { x, y, w, h, way, pull = 1 } of list(level.zones ?? [], 30)) {
+    place({ x, y });
+    check(w > 0 && w <= 1000 && h > 0 && h <= 1000 && ['down', 'up', 'left', 'right'].includes(way) && isPull(pull), 'level');
+  }
+  for (const { x, y, r, pull, reach } of list(level.holes ?? [], 5)) {
+    place({ x, y });
+    check(r >= 0.5 && r <= 30 && isPull(pull / 3) && reach > 0 && reach <= 200, 'level');
+  }
+  for (const { x, y, r, vx, vy, every, after = 0 } of list(level.meteors ?? [], 20)) {
+    place({ x, y });
+    check(r >= 0.3 && r <= 5 && Math.hypot(vx, vy) <= 60 && every >= 1 && every <= 600 && after >= 0 && after <= 600, 'level');
+  }
+  for (const { x, y, w = 2.6, h = 4.4, climb = 4, top } of list(level.ships ?? [], 5)) {
+    place({ x, y });
+    check(w >= 1.5 && w <= 20 && h >= 3.5 && h <= 40 && climb >= 0.5 && climb <= 20 && Math.abs(top) <= 1000, 'level');
+  }
   const { rain = 0 } = level;
   check(typeof rain === 'number' && rain >= 0 && rain <= 1, 'level');
   text(level.id);

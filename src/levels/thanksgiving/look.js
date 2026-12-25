@@ -66,22 +66,6 @@ export const horn = (x, y, size) => {
   return [{ ...solid(WOOD, [...HORN.low, ...HORN.high, ...HORN.outside].map(at)), permanent: true }, solid(STONE, [[-0.75, 0.24], [-0.1, 0.07], [-0.1, 3.56], [-0.75, 3.64]].map(at))];
 };
 
-/** Up to `count` places for round things of radius r in that horn, in rows from its mouth. */
-export const inHorn = (x, y, size, count, r) => {
-  const ring = [...HORN.low, ...HORN.high].map(place(x, y, size));
-  const isIn = (px, py) => ring.every(([ax, ay], i) => {
-    const [bx, by] = ring[(i + 1) % ring.length];
-    const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
-    return Math.hypot(ax + (bx - ax) * t - px, ay + (by - ay) * t - py) > r + 0.02;
-  }) && ring.reduce((odd, [ax, ay], i) => {
-    const [bx, by] = ring[(i + 1) % ring.length];
-    return ay > py !== by > py && px < ax + ((bx - ax) * (py - ay)) / (by - ay) ? !odd : odd;
-  }, false);
-  const spots = [];
-  for (let px = x - 0.8 * size - r; px > x - 10 * size; px -= r * 2.04) for (let py = y; py < y + 6 * size; py += 0.05) if (isIn(px, py) && spots.every((s) => Math.hypot(s.x - px, s.y - py) > r * 2.03)) spots.push({ x: px, y: py });
-  return spots.slice(0, count).map((spot) => ({ ...spot, r }));
-};
-
 export const FRUITS = [PUMPKIN, APPLE, PLUM, GRASS, GOURD];
 
 /** A slice of toast that floats, with its middle at (x, y). */

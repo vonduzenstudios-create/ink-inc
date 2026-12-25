@@ -185,6 +185,7 @@
     var(--sheet, #fdf3d3);
 }
 
+.catalog .back-cover { --sheet: #fdf3d3; --band: #8fd66a; }
 .catalog .for-ink { --sheet: #fdf3d3; --band: #ffd23f; }
 .catalog .for-hat { --sheet: #dff1fb; --band: #ff8a5c; }
 .catalog .for-face { --sheet: #fdf3d3; --band: #ff9fc4; }

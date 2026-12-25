@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, INK } from '../art/palette.js';
+import { eggSign } from './easter/eggArt.js';
 import { emit } from './events.js';
 
 const WIDTH = 1.3;
@@ -20,9 +21,10 @@ export class ExitDoor {
 
   /**
    * @param locked whether it needs something before it opens. See `locked` below.
+   * @param wants what that is: an `apple` or an `egg`, for its padlock
    * @param look how the level is dressed, if it is (see art/themes)
    */
-  constructor({ x, y }, { locked = false, look = null } = {}) {
+  constructor({ x, y }, { locked = false, wants = 'apple', look = null } = {}) {
     this.locked = locked;
     this.x = x;
     this.y = y;
@@ -48,7 +50,7 @@ export class ExitDoor {
     this.#leaf.position.x = -WIDTH / 2;
     this.group.add(this.#leaf);
     if (locked) {
-      this.#lock = padlock();
+      this.#lock = padlock(wants);
       this.group.add(this.#lock);
     }
     this.#pose();
@@ -93,8 +95,8 @@ export class ExitDoor {
   }
 }
 
-/** It hangs on the middle of the door, with an apple on it to say what it wants. */
-function padlock() {
+/** It hangs on the middle of the door, with an apple or an egg on it to say what it wants. */
+function padlock(wants) {
   const group = new THREE.Group();
   const add = (geometry, color, z) => {
     const mesh = new THREE.Mesh(geometry, lineMaterial(color));
@@ -108,11 +110,17 @@ function padlock() {
     });
   add(lineGeometry([{ x: 0.24, y: 0.3 }, ...arc(0.24, 0, Math.PI, 0.42), { x: -0.24, y: 0.3 }], 0.09), INK, 0);
   group.add(outlinedShape(box(-0.4, -0.42, 0.8, 0.74), DOOR, { fill: 0xffffff, line: 0.1, inner: 0.03, gap: 0.09 }));
+  group.position.set(0, HEIGHT * 0.5, 0.5);
+  if (wants === 'egg') {
+    const egg = eggSign(0.16, 0xff8fc0);
+    egg.position.set(0, -0.06, 0.03);
+    group.add(egg);
+    return group;
+  }
   const apple = arc(0.17, 0, Math.PI * 2, -0.08).slice(1);
   add(fillGeometry(apple), APPLE, 0.03);
   add(lineGeometry(apple, 0.05, { closed: true }), INK, 0.04);
   add(lineGeometry([{ x: 0, y: 0.06 }, { x: 0.05, y: 0.18 }], 0.05), INK, 0.04);
-  group.position.set(0, HEIGHT * 0.5, 0.5);
   return group;
 }
 

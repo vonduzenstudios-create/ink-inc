@@ -95,8 +95,12 @@ const VIEWS = {
 };
 const CHEST = { x: 0.02, y: 1.42, scale: 105 };
 const BACK = { x: -0.14, y: 1.25, scale: 76 };
+const WINGS = { x: -0.3, y: 1.3, scale: 62 };
 // Things that show better on somebody who stands still.
-const CLOSE = { bowtie: CHEST, tie: CHEST, medal: CHEST, backpack: BACK, pencils: BACK, shell: BACK, guitar: BACK, wings: { x: -0.3, y: 1.3, scale: 62 }, rocket: BACK };
+const CLOSE = {
+  bowtie: CHEST, tie: CHEST, medal: CHEST, backpack: BACK, pencils: BACK, shell: BACK, guitar: BACK, wings: WINGS, rocket: BACK,
+  basket: BACK, bulbs: { x: 0.02, y: 1.28, scale: 95 }, sack: BACK, gobbler: { x: -0.2, y: 1.2, scale: 66 }, batwings: WINGS, fin: BACK, airtank: BACK, snail: BACK, floaty: { x: 0.1, y: 1.15, scale: 70 }, satellite: { x: -0.18, y: 1.2, scale: 58 },
+};
 const SPEED = 6.5;
 
 /** A picture of one thing from the catalog. */

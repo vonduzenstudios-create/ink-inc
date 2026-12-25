@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { INK } from '../art/palette.js';
 import { emit } from '../core/events.js';
+import { appleIndexes } from '../core/goal.js';
 import { buildLevel } from '../core/level.js';
 import { createPhysics } from '../core/physics.js';
 import { Bits } from '../ink/bits.js';
@@ -20,7 +21,8 @@ import { toPoints } from './shapes.js';
 import { Timeline } from './timeline.js';
 import { WaterTrack } from './waterTrack.js';
 
-const BREAKS = ['snap', 'pop'];
+const BREAKS = ['snap', 'pop', 'crack'];
+const SHELL = 0xb9ae97; // splinters of a cracked egg
 const CATCH_UP = 6; // steps of water and wind in one drawn frame at most, when playing fast
 const SLOSHING = 480; // frames of it before a moment that say how the water stands on a tipped page
 const DRAWING_TIME_SCALE = 0.04; // makes the page go gray, as it does while playing
@@ -48,7 +50,7 @@ export class Playback {
     this.visuals = visuals;
     this.timeline = new Timeline(run);
     this.duration = this.timeline.duration;
-    this.physics = createPhysics();
+    this.physics = createPhysics(run.level);
     const { RAPIER, world } = this.physics;
     this.level = buildLevel(run.level, { RAPIER, world, physics: this.physics, scene: this.#root });
     this.weather = run.level.water || run.level.winds || run.level.drafts || run.level.ink.watercolor ? new Weather(run.level, -world.gravity.y) : null;
@@ -166,8 +168,8 @@ export class Playback {
     this.fire?.show(frame, jumped);
     this.fireArt?.render(this.view, jumped ? 1 / 10 : gameDt);
     this.level.look?.render(gameDt, this.ghost.position);
-    this.level.animate(gameDt);
-    this.#openDoor(frame, realDt);
+    this.level.render(gameDt);
+    this.#openDoor(frame, realDt, jumped);
     if (jumped) this.view.snap(this.ghost.position, this.level.bounds);
     else this.view.follow(this.ghost.position, this.level.bounds, realDt * Math.max(1, this.speed), { still: Boolean(stop) });
     this.#frame = frame;
@@ -207,8 +209,9 @@ export class Playback {
       if (!BREAKS.includes(EVENTS[type])) this.ghost.handle(type, a, b);
       else {
         const at = { x: a / 100, y: b / 100 };
-        this.bits.spray(at, INK, 9, 5);
-        emit(EVENTS[type], { ...at, color: INK });
+        const isEgg = EVENTS[type] === 'crack';
+        this.bits.spray(at, isEgg ? SHELL : INK, 9, 5);
+        emit(EVENTS[type], isEgg ? at : { ...at, color: INK });
       }
     }
   }
@@ -248,7 +251,9 @@ export class Playback {
         const now = things.map((thing) => this.#onItsWay(thing, i / count));
         this.weather.lean(this.tiltAt(this.#frame + ((frame - this.#frame) * i) / count));
         this.weather.update(1 / FRAME_RATE, now);
-        if (this.water) this.weather.flow(1 / FRAME_RATE, now);
+        if (!this.water) continue;
+        this.weather.flow(1 / FRAME_RATE, now);
+        for (const flower of this.level.easter.flowers) flower.drink(this.weather.paint);
       }
       if (jumped) this.#slosh(frame);
       this.#poses = new Map(things.map(({ key, pose }) => [key, pose]));
@@ -311,8 +316,12 @@ export class Playback {
     return false;
   }
 
-  #openDoor(frame, realDt) {
+  #openDoor(frame, realDt, jumped) {
     const { exit } = this.level;
+    const { boulders = [], apples = [] } = this.run.level;
+    const first = appleIndexes(this.run.level)[0] ?? 0;
+    this.level.easter.replay(this.run, { apples: this.run.movers.slice(first, first + apples.length), giants: this.run.movers.slice(first - boulders.length, first) }, frame, jumped);
+    this.level.easter.render(realDt, { ...this.ghost.position, facing: this.ghost.motor.facing });
     this.level.checkApples(({ art }) => art.position);
     exit.update(realDt, this.ghost.position);
     for (const bookmark of this.level.bookmarks) {

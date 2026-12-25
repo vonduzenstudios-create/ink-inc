@@ -6,6 +6,8 @@
  * they wear don't touch anything, and trails and splats lie under the lines of the level.
  *
  * Ids are saved in browsers and in replays. Never rename one or give it to something else.
+ *
+ * The catalog shows a slot's things in this order, six to a page.
  */
 export const SLOTS = {
   ink: { name: 'Ink colors', drawn: 'colors.js' },
@@ -29,6 +31,12 @@ export const ITEMS = [
   { id: 'candy', slot: 'ink', name: 'Candy cane', price: 400, blurb: 'Minty all year.' },
   { id: 'sunset', slot: 'ink', name: 'Sunset', price: 600, blurb: 'School is out.' },
   { id: 'rainbow', slot: 'ink', name: 'Rainbow', price: 1000, blurb: 'All the pens at once!' },
+  { id: 'corn', slot: 'ink', name: 'Candy corn', price: 400, blurb: 'Nobody’s favorite. Until now.' },
+  { id: 'egg', slot: 'ink', name: 'Easter egg', price: 400, blurb: 'Hides well in the grass.' },
+  { id: 'slime', slot: 'ink', name: 'Slime', price: 450, blurb: 'It came from the art closet.' },
+  { id: 'deep', slot: 'ink', name: 'Deep sea', price: 550, blurb: 'The bottom of the blue pen.' },
+  { id: 'lights', slot: 'ink', name: 'Fairy lights', price: 700, blurb: 'Blinks until somebody trips.' },
+  { id: 'galaxy', slot: 'ink', name: 'Galaxy', price: 900, blurb: 'Space, but thinner.' },
 
   { id: 'newspaper', slot: 'hat', name: 'Newspaper hat', price: 120, blurb: 'Yesterday’s news. Today’s hat.' },
   { id: 'sprout', slot: 'hat', name: 'Sprout', price: 120, blurb: 'Somebody watered you.' },
@@ -48,6 +56,18 @@ export const ITEMS = [
   { id: 'crown', slot: 'hat', name: 'Paper crown', price: 600, blurb: 'King of the back row.' },
   { id: 'halo', slot: 'hat', name: 'Halo', price: 700, blurb: 'It wasn’t you. Obviously.' },
   { id: 'fishbowl', slot: 'hat', name: 'Space helmet', price: 800, blurb: 'Sorry about the fish.' },
+  { id: 'bunny', slot: 'hat', name: 'Bunny ears', price: 250, blurb: 'One of them is listening.' },
+  { id: 'santa', slot: 'hat', name: 'Santa hat', price: 300, blurb: 'Ho ho homework.' },
+  { id: 'antlers', slot: 'hat', name: 'Antlers', price: 320, blurb: 'Low doors are your enemy.' },
+  { id: 'witch', slot: 'hat', name: 'Witch hat', price: 400, blurb: 'The broom is in the closet.' },
+  { id: 'roast', slot: 'hat', name: 'Roast turkey', price: 450, blurb: 'Dinner is on you.' },
+  { id: 'tree', slot: 'hat', name: 'Christmas tree', price: 600, blurb: 'Please water your head.' },
+  { id: 'friedegg', slot: 'hat', name: 'Fried egg', price: 150, blurb: 'Sunny side up.' },
+  { id: 'cone', slot: 'hat', name: 'Traffic cone', price: 180, blurb: 'Finders keepers.' },
+  { id: 'antennae', slot: 'hat', name: 'Alien antennae', price: 250, blurb: 'Only gets one channel.' },
+  { id: 'duck', slot: 'hat', name: 'Rubber duck', price: 350, blurb: 'Quack. It’s been a long day.' },
+  { id: 'octopus', slot: 'hat', name: 'Octopus', price: 500, blurb: 'Free hugs. Eight of them.' },
+  { id: 'ufo', slot: 'hat', name: 'Tiny UFO', price: 900, blurb: 'It followed you home.' },
 
   { id: 'nose', slot: 'face', name: 'Clown nose', price: 100, blurb: 'Honk.' },
   { id: 'moustache', slot: 'face', name: 'Moustache', price: 150, blurb: 'You look forty.' },
@@ -55,6 +75,12 @@ export const ITEMS = [
   { id: 'shades', slot: 'face', name: 'Sunglasses', price: 250, blurb: 'Too cool for this school.' },
   { id: 'threed', slot: 'face', name: '3D glasses', price: 300, blurb: 'You are still flat.' },
   { id: 'googly', slot: 'face', name: 'Googly eye', price: 450, blurb: 'It never stops looking.' },
+  { id: 'whiskers', slot: 'face', name: 'Bunny nose', price: 150, blurb: 'Do not feed it the homework.' },
+  { id: 'fangs', slot: 'face', name: 'Vampire fangs', price: 200, blurb: 'Afraid of garlic bread.' },
+  { id: 'disguise', slot: 'face', name: 'Disguise', price: 250, blurb: 'Who said that? Not you.' },
+  { id: 'snorkel', slot: 'face', name: 'Snorkel', price: 300, blurb: 'For very deep puddles.' },
+  { id: 'beard', slot: 'face', name: 'Santa beard', price: 350, blurb: 'There is soup in it.' },
+  { id: 'jack', slot: 'face', name: 'Jack-o’-lantern', price: 600, blurb: 'Your whole head is a snack.' },
 
   { id: 'bowtie', slot: 'back', name: 'Bow tie', price: 100, blurb: 'For picture day.' },
   { id: 'tie', slot: 'back', name: 'Dad’s tie', price: 120, blurb: 'You have a meeting at recess.' },
@@ -68,6 +94,18 @@ export const ITEMS = [
   { id: 'cape', slot: 'back', name: 'Towel cape', price: 600, blurb: 'Do not get it wet.' },
   { id: 'wings', slot: 'back', name: 'Paper wings', price: 800, blurb: 'They flap. That’s all they do.' },
   { id: 'rocket', slot: 'back', name: 'Soda rockets', price: 900, blurb: 'Do not shake. Too late.' },
+  { id: 'basket', slot: 'back', name: 'Egg basket', price: 250, blurb: 'Two are still missing.' },
+  { id: 'bulbs', slot: 'back', name: 'String lights', price: 300, blurb: 'You took the whole porch.' },
+  { id: 'sack', slot: 'back', name: 'Santa’s sack', price: 350, blurb: 'One size fits all presents.' },
+  { id: 'gobbler', slot: 'back', name: 'Turkey feathers', price: 450, blurb: 'Hide it every November.' },
+  { id: 'vampire', slot: 'back', name: 'Vampire cape', price: 600, blurb: 'Only comes out after bedtime.' },
+  { id: 'batwings', slot: 'back', name: 'Bat wings', price: 750, blurb: 'Flies best upside down.' },
+  { id: 'toiletpaper', slot: 'back', name: 'Toilet paper', price: 200, blurb: 'Nobody is going to tell you.' },
+  { id: 'fin', slot: 'back', name: 'Shark fin', price: 300, blurb: 'Clears a pool in seconds.' },
+  { id: 'airtank', slot: 'back', name: 'Air tank', price: 400, blurb: 'Full of school air.' },
+  { id: 'snail', slot: 'back', name: 'Snail shell', price: 450, blurb: 'You live here now.' },
+  { id: 'floaty', slot: 'back', name: 'Pool flamingo', price: 500, blurb: 'Its name is Greg.' },
+  { id: 'satellite', slot: 'back', name: 'Satellite', price: 850, blurb: 'Now with four channels.' },
 
   { id: 'crumbs', slot: 'trail', name: 'Eraser crumbs', price: 150, blurb: 'Somebody made mistakes.' },
   { id: 'leaves', slot: 'trail', name: 'Leaves', price: 150, blurb: 'Rake them up later.' },
@@ -81,6 +119,18 @@ export const ITEMS = [
   { id: 'bolts', slot: 'trail', name: 'Lightning', price: 400, blurb: 'You are that fast.' },
   { id: 'planes', slot: 'trail', name: 'Paper planes', price: 450, blurb: 'Wait until the teacher turns.' },
   { id: 'butterflies', slot: 'trail', name: 'Butterflies', price: 600, blurb: 'They just like you.' },
+  { id: 'feathers', slot: 'trail', name: 'Feathers', price: 200, blurb: 'The turkey got away.' },
+  { id: 'candycorn', slot: 'trail', name: 'Candy corn', price: 250, blurb: 'A trail back to your house.' },
+  { id: 'cookies', slot: 'trail', name: 'Gingerbread men', price: 350, blurb: 'Run, run, as fast as you can.' },
+  { id: 'chicks', slot: 'trail', name: 'Chicks', price: 400, blurb: 'They think you are Mom.' },
+  { id: 'bats', slot: 'trail', name: 'Bats', price: 450, blurb: 'They live in your backpack.' },
+  { id: 'ghosts', slot: 'trail', name: 'Little ghosts', price: 600, blurb: 'Boo. Sorry. Boo.' },
+  { id: 'socks', slot: 'trail', name: 'Lost socks', price: 150, blurb: 'So that’s where they went.' },
+  { id: 'popcorn', slot: 'trail', name: 'Popcorn', price: 200, blurb: 'Extra butter on the floor.' },
+  { id: 'bones', slot: 'trail', name: 'Bones', price: 250, blurb: 'Hopefully not yours.' },
+  { id: 'fishes', slot: 'trail', name: 'Fish', price: 350, blurb: 'Out of water and fine with it.' },
+  { id: 'jellyfish', slot: 'trail', name: 'Jellyfish', price: 450, blurb: 'Look, don’t touch.' },
+  { id: 'planets', slot: 'trail', name: 'Planets', price: 650, blurb: 'Pluto counts here.' },
 
   { id: 'star', slot: 'splat', name: 'Star splat', price: 150, blurb: 'Land hard. Shine bright.' },
   { id: 'heart', slot: 'splat', name: 'Heart splat', price: 150, blurb: 'It hurts, but with love.' },
@@ -88,6 +138,12 @@ export const ITEMS = [
   { id: 'hand', slot: 'splat', name: 'Hand splat', price: 200, blurb: 'High five, floor!' },
   { id: 'cat', slot: 'splat', name: 'Cat splat', price: 250, blurb: 'Landed on its feet. Sort of.' },
   { id: 'paw', slot: 'splat', name: 'Paw splat', price: 250, blurb: 'Who’s a good boy? You are.' },
+  { id: 'bunnyhop', slot: 'splat', name: 'Bunny splat', price: 200, blurb: 'Hop. Hop. Splat.' },
+  { id: 'bat', slot: 'splat', name: 'Bat splat', price: 220, blurb: 'Should have used the wings.' },
+  { id: 'fish', slot: 'splat', name: 'Fish splat', price: 220, blurb: 'Flop.' },
+  { id: 'pine', slot: 'splat', name: 'Tree splat', price: 250, blurb: 'Timber!' },
+  { id: 'rocketship', slot: 'splat', name: 'Rocket splat', price: 300, blurb: 'Houston, you know the rest.' },
+  { id: 'squid', slot: 'splat', name: 'Octopus splat', price: 300, blurb: 'Finally, the ink makes sense.' },
 ];
 
 export const itemOf = (id) => ITEMS.find((item) => item.id === id);

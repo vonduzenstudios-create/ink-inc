@@ -88,9 +88,9 @@ test('a gate does not close on what stands in it', () => {
   end();
 });
 
-test('every gate has something that opens it, and every key and scale has a gate or a machine', () => {
-  for (const { name, gates: all = [], belts = [], trains = [], keys = [], scales = [] } of levels) {
-    const locks = new Set([...all, ...belts, ...trains].filter(({ lock }) => lock).map(({ lock }) => lock));
+test('every gate has something that opens it, and every key and scale has a gate, a machine or a balloon', () => {
+  for (const { name, gates: all = [], belts = [], trains = [], blocks = [], keys = [], scales = [] } of levels) {
+    const locks = new Set([...all, ...belts, ...trains, ...blocks].filter(({ lock }) => lock).map(({ lock }) => lock));
     const openers = new Set([...keys, ...scales].map(({ lock }) => lock));
     assert.deepEqual([...locks].sort(), [...openers].sort(), name);
   }

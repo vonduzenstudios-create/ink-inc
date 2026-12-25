@@ -3,6 +3,7 @@ import { resample } from '../src/ink/geometry.js';
 import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
 import { placePart, toPoints } from '../src/replay/shapes.js';
+import { foundIn, mixesOf, wentThrough } from '../src/core/easter/dye.js';
 import { appleIndexes, basketsOf, isDelivered } from '../src/core/goal.js';
 import { capacityOf, inkUsed, shareLeft } from '../src/scores/rules.js';
 
@@ -29,6 +30,7 @@ export function checkRun(run, level) {
   demand(Math.abs(run.share - shareLeft(used, level)) < 0.01, 'share');
   checkPath(run, level);
   checkApples(run, level);
+  checkEggs(run, level);
   demand(Number.isInteger(run.ticks) && run.ticks >= run.frames && run.ticks < 86_400 * 60, 'length');
   // Frames leave out long waits, and time slows down or stops while the player
   // draws and plans, so the clock can only be longer than what they show.
@@ -131,7 +133,7 @@ function checkPath({ frames, exit, player }, level) {
   demand(gap(at(exit), door) < NEAR, 'end');
   const starts = [level.spawn, ...(level.bookmarks ?? []).map(({ x, y }) => ({ x, y: y + CENTRE }))];
   for (let i = 1; i <= exit; i++) {
-    if (gap(at(i - 1), at(i)) < FASTEST) continue;
+    if (gap(at(i - 1), at(i)) < FASTEST || wentThrough(level.burrows ?? [], at(i - 1), at(i))) continue;
     // Getting hurt puts the player back at the start, or at a bookmark that they have been to.
     demand(starts.some((start) => gap(at(i), start) < NEAR && (start === level.spawn || player.x.slice(0, i).some((_, k) => gap(at(k), start) < 2 * NEAR))), 'a jump through space');
   }
@@ -142,9 +144,25 @@ function checkApples({ exit, movers }, level) {
   const baskets = basketsOf(level);
   if (!baskets.length) return;
   // Replays round places to centimetres.
-  const roomy = baskets.map(({ x, y, w, h }) => ({ x, y: y - 0.02, w: w + 0.04, h: h + 0.04 }));
-  const apples = appleIndexes(level).map((i, k) => ({ x: movers[i]?.x[exit] / 100, y: movers[i]?.y[exit] / 100, to: level.apples[k].to }));
+  const roomy = baskets.map(({ x, y, w, h, dye }) => ({ dye, x, y: y - 0.02, w: w + 0.04, h: h + 0.04 }));
+  const apples = appleIndexes(level).map((i, k) => ({ x: movers[i]?.x[exit] / 100, y: movers[i]?.y[exit] / 100, to: level.apples[k].to, mix: mixOnto(level, movers[i], level.apples[k], exit) }));
   demand(isDelivered(roomy, apples), 'an apple that is not in the basket');
+}
+
+/** The dye on an egg on a frame. */
+function mixOnto({ vats = [] }, track, home, frame) {
+  return vats.length && track ? mixesOf(vats, home, track).findLast(([at]) => at <= frame)[1] : 0;
+}
+
+/** The exit stays locked until the player has found every hidden egg. */
+function checkEggs({ exit, player, movers }, level) {
+  const { eggs = [], boulders = [], blocks = [], crates = [] } = level;
+  const first = blocks.length + crates.length;
+  const giants = movers.slice(first, first + boulders.length);
+  for (const egg of eggs) {
+    const frame = foundIn(egg, player, giants);
+    demand(frame >= 0 && frame <= exit, 'an egg that was not found');
+  }
 }
 
 /** Length in metres of [x, y, x, y...] in centimetres. */

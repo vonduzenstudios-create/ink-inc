@@ -25,7 +25,7 @@ export function makeSnowball({ x, y, r, most = MOST }, { RAPIER, world, physics,
   let drawnAt = r;
 
   const ball = {
-    body, art, outline: circle(r), material: 'apple', snow: true, grows: true, home: { x, y },
+    body, art, outline: circle(r), material: 'apple', snow: true, home: { x, y },
     get r() { return size; },
 
     /** Change its size in the physics as well as on the page. */

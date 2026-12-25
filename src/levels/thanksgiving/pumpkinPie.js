@@ -1,5 +1,5 @@
 import { APPLE, STONE, WOOD } from '../../art/palette.js';
-import { glued, thornsOn } from '../shapes.js';
+import { thornsOn } from '../shapes.js';
 import { cloth, GOURD, indoors, PUMPKIN } from './look.js';
 
 const HILL = { edge: 8.5, y: 7 };

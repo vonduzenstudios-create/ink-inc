@@ -78,7 +78,7 @@ function leafArt(w, h, color) {
 
 /**
  * A big balloon of a parade, a block with `parade: 'turkey'`, 'pumpkin' or 'pie': { x, y, w, h, color, speed, to, tie, lock }. It floats at its height
- * and gives way a little under the player. Once they stand on it, it flies off with `speed`, until its middle is at x = `to`.
+ * and gives way a little under the player. Once they stand on it, it flies off with `speed`. Once its middle is at x = `to` it slows down, which takes about 3 metres more at a speed of 4.
  * `tie` is where its rope is made fast, [x, y]. With a `lock` it needs the key of that color, or its scales have to be down.
  */
 export function makeParade({ x, y, w, h, parade, color = ORANGE, speed = 3, to = null, tie = null, lock = null }, tools) {

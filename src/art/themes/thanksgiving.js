@@ -189,7 +189,7 @@ export const thanksgiving = {
     leaf?.position.set(width / 2, height * 0.7, 0.05);
     return { leaf };
   },
-  scene({ indoors = false }, { bounds, spawn }) {
+  scene({ indoors = false }, { bounds, spawn = { x: 0, y: 0 } }) {
     return indoors ? { group: pennants({ left: bounds.left + 1, right: bounds.right - 1, top: bounds.top }) } : drift(spawn);
   },
   costumes: COSTUMES,

@@ -22,20 +22,21 @@ export const cornMaze = {
   bounds: { left: -2, right: END + 2, bottom: -2, top: TWO + 8 },
   solids: [
     field([[-1, 0], [END, 0]], TWO + 14),
-    hedge(-1, ONE - 1, 28, ONE), hedge(32, ONE - 1, END, ONE),
+    hedge(-1, ONE - 1, 28, ONE), hedge(33.4, ONE - 1, END, ONE),
     hedge(-1, TWO - 1, 25.4, TWO), hedge(30, TWO - 1, 44, TWO),
     hedge(12.6, TWO + 5, 19.6, TWO + 6), // so that the corn there can't be tipped over either
+    hedge(13.8, ONE, 14.4, ONE + 0.7), // keeps the kernels together
     // Steps in the two shafts.
     hedge(30.6, 1.9, 32, 2.4), hedge(28, 3.9, 29.4, 4.4),
     hedge(48.6, ONE + 1.9, END, ONE + 2.4), hedge(44, ONE + 3.9, 45.2, ONE + 4.4),
   ],
-  fires: [{ x: 8, y: 0, w: 1.4 }, { x: 25, y: ONE, w: 1.4 }, { x: 20.6, y: TWO, w: 1.4 }],
+  fires: [{ x: 8, y: 0, w: 1.4 }, { x: 23.4, y: ONE, w: 1.4 }, { x: 20.6, y: TWO, w: 1.4 }],
   blocks: [stalks(16, 0), stalks(19.6, ONE), stalks(16, TWO)],
-  balls: kernels(12.4, ONE, 6.4, 40),
+  balls: kernels(14.44, ONE, 4.6, 16),
   gates: [{ x: 37, y: 0, h: 4.98, lock: 'red' }, { x: 47.6, y: ONE, h: 4.98, lock: 'blue' }],
   keys: [{ x: 2, y: ONE + 1, lock: 'blue' }, { x: 4, y: TWO + 1, lock: 'red' }],
   thorns: [thornsOn(7.6, 11.2, TWO, 0.6)],
   stains: [{ x: 25.4, y: ONE + 1.6, w: 4.6, h: 4.3 }], // or a rope that hangs there would lead straight up
-  bookmarks: [{ x: 33.4, y: ONE }, { x: 42, y: TWO }],
+  bookmarks: [{ x: 35, y: ONE }, { x: 42, y: TWO }],
   ...outside(),
 };

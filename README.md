@@ -161,11 +161,11 @@ A run gets up to 1000 points for ink, less for every unit up to the level's `par
 Finishing pages earns good boy points, and the catalog (the open book in the bar, or the slip on the report) sells looks for them: ink colors, hats, faces, things to wear, trails and splats. There is no real money anywhere, and pens are not sold.
 
 - **Earning:** a page pays 50 for the first finish and 1 for every 10 points of the best score on it. A better run pays the difference, and any finished run pays at least 3. Best runs from before there were points are paid too. The numbers are at the top of `src/catalog/wallet.js`.
-- **Prices:** 66 things from 90 to 1,000 points, about 21,000 for everything. They are set for a game of about 100 pages, which pay 13,500 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
+- **Prices:** 120 things from 90 to 1,000 points, about 42,000 for everything. They are set for a game of about 225 pages, which pay 30,000 at a score of 850. A test checks that this many pages buy much of the catalog but not all of it, so look at the prices again when there are many more levels. Whoever bought something before a price went up keeps it for what they paid.
 - **Only for looks:** nothing worn touches anything. The player's outline is black in every ink, trails and splats lie under the lines of the level, and a low roof presses a hat flat.
 - **Saving:** everything is kept in the browser. After the first order the game asks the browser not to clear it. The last page of the catalog gives a copy as text, which also works in another browser. Bringing one back only ever adds things.
 - **In replays:** a replay carries the look, so the top 100 shows what others wore. Older replays show the plain figure, and items a version doesn't know are left out. The score server ignores looks.
-- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog starts another page after every six things in a slot. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
+- **Adding an item:** list it in `src/looks/items.js` and draw it in the file for its slot. The catalog shows a slot's things in the order of the list, and starts another page after every six. The heads of the pages are at the top of `src/catalog/catalog.js`. Keep a blurb to one line. Never reuse or rename an id, because browsers and replays have them.
 
 ## Racing a ghost
 
@@ -208,6 +208,39 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - There are toys, too, which the playground has all of: `balls: [{ x, y, r, kind }]`, where the kind is `rubber`, `beach`, `bowling` or `gumball`, which is light and slippery so that many of them pour (`color` gives any of them another colour); `swings: [{ x, y, length, angle }]`, hanging from a nail at (x, y), with `seat: 2.4` for a plank to stand on or `r: 0.9` for a wrecking ball; and `pinwheels: [{ x, y, r }]`, which wind and falling things turn. A ball's `density` makes it lighter or heavier than its kind.
 - `wheels: [{ x, y, r, seats }]` are Ferris wheels without a motor, with the axle at (x, y) (`src/core/ferris.js`). The gondolas hang from the rim and carry the player, drawings and boxes, and the heaviest side goes down. The lowest gondola needs 1.9 m under the rim.
 - `friction` on a block makes it slip more (0.08) or less than wood. Stacks of light, slippery blocks burst when something runs into them, where others would jam.
+
+### Other ways to fall
+
+- `gravity: 0.35` makes everything weigh that share of what it does on Earth. Jumps go as much higher, and everything else works as always.
+- `planets: [{ x, y, r, pull }]` are worlds that things fall toward from every side, always the nearest one, and the player walks all the way around them (`src/core/gravity.js`). Each needs a round solid as well, which `world()` in `src/levels/space/kit.js` makes along with it. A long line can rest on two worlds, because every part of it falls to its own.
+- `zones: [{ x, y, w, h, way, pull }]` are rooms in which things fall `'up'`, `'down'`, `'left'` or `'right'`. (x, y) is the lower left corner.
+- Pages with planets or zones have no ropes, glue, helium, water or tipping, which all go by one direction. The exit, bookmarks, gates, scales and fires stand upright, so on a planet they belong at its top.
+- `meteors: [{ x, y, r, vx, vy, every, after }]` are rocks that keep falling on the same path (`src/core/meteor.js`). They start at (x, y), which should be out of sight, `after` seconds into the run and then `every` so many. Whatever one hits, it goes off there like a firecracker.
+- `holes: [{ x, y, r, pull, reach }]` are black holes (`src/core/blackHole.js`): everything loose within `reach` is drawn in, the player too, and nothing comes out again.
+- `ships: [{ x, y, climb, top }]` are rocket ships to ride in, with (x, y) the middle of the foot (`src/core/ship.js`). Something burning at its foot lights the engine, so the page needs a fire and something for a fuse. It climbs until its foot is at `top`, and drifts to the side on which its rider stands. The door is on the left, or with `flip: true` on the right.
+
+### Eggs, rabbit holes and dye
+
+These come from Easter egg hunt (`src/core/easter/`), and every page can have them.
+
+- `eggs: [{ x, y, color }]` are hidden, and the exit stays locked until the player has touched each. With `inside: 0` one is in the first of the level's `boulders`, which has `egg: true`, and comes out when that cracks. `x` and `y` then say where it floats to.
+- `egg: true` makes an egg of one of the `apples` or `boulders`. Boulders are giant ones, which crack when they fall about 1.6 m or something heavy hits them. Apples with `fragile: true` break in a fall of 1.2 m or on thorns, and a fresh one lies in the nest. `crack` is the blow that one can stand, in metres per second.
+- `vats: [{ x, y, w, h, dye }]` dye the eggs that roll through them `'red'`, `'yellow'` or `'blue'`, and dyes mix. `'water'` washes them. A basket with a `dye` takes only eggs of that color and throws others back out.
+- `burrows: [{ a, b, color }]` are pairs of rabbit holes at `{ x, y }`, the middle of the rim. Whatever falls into one comes out of the other just as fast. `way: 1` throws it a little to the right, and `down: true` is a hole in a ceiling. The ground needs a pit there, see `pit()` in `src/levels/easter/garden.js`.
+- `flowers: [{ x, y, h, needs }]` grow to a height of `h` when `needs` units of painted water reach their roots, and lift what stands on them.
+- `rabbits: [{ path }]` run ahead of the player along `[[x, y], ...]` and show the way.
+- `choco: true` on one of the `blocks` makes chocolate of it, which melts over a fire and smothers that. With `bunny: true` it is a hollow bunny.
+
+### Turkeys, popcorn and things to ride
+
+These come from Thanksgiving feast (`src/core/turkey.js`, `corn.js` and `ride.js`), and every page can have them. Except for corn they are `blocks`, and a turkey can also be one of the `apples`, to be herded into a `basket`.
+
+- `turkey: true` is a live turkey of 45 kg, which needs `r: 0.65`, or `w: 1.24, h: 1.3` as a block, and stands 0.66 m over its ground. It runs from the player, hops up steps of 0.85 m and stops at thorns and at edges deeper than 1.15 m. Whoever stands on its back rides it, also through thorns, until it turns around at a wall. If its rider dies it is back at its place, or at x = `also`, if that is nearer to where they start again.
+- `kind: 'corn'` among the `balls` is a kernel, best with `r: 0.27`. Up to 3.6 m over a burning fire, also through the bottom of a pot, or right beside anything that burns, it pops, and is more than twice as large from then on. It sets off its neighbours, and a heap of it can be walked on. `fires` with `out: true` make cold stoves, which a rope can light.
+- `leaf: true` with `w` is an autumn leaf that hangs still until the player stands on it. Then it sinks slowly, and glides to the lower side of a page that is tipped.
+- `parade: 'turkey'`, `'pumpkin'` or `'pie'`, with `w`, `h`, `speed` and `to`, is a balloon that flies off once the player stands on it. `tie: [x, y]` is where its rope is made fast, and with a `lock` it waits for the key or the scales of that colour.
+
+`src/levels/thanksgiving/look.js` has helpers for pots, stoves, lids and the horn of plenty.
 
 ### Holiday pages
 
