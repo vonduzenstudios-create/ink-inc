@@ -221,6 +221,10 @@ A level with `holiday: {}` is dressed for winter, which is only for looks and ne
 
 `SNOW`, `ICE` and `PINE` in `src/art/palette.js` are colors for the ground, ice and trees. The art is in `src/art/holiday.js` and `src/core/snowCover.js`.
 
+### Themes
+
+A level with `theme: { name: 'halloween' }` is dressed for something else than winter, which is only for looks as well. The themes are in `src/art/themes/`, one file each, and `index.js` there says what a theme can change: the colours of the sky and of water, what grows on the ground, the exit, the doodles, everything behind and in front of the game, and the music. A level can change some of it with `theme: { name, sky: { amount: 0.4 }, water: 0x7a5230, bare: true }`, and a theme can have settings of its own. `costume: 'pumpkin'` on a crate, block, ball, boulder or apple dresses it as one of the theme's `costumes`. The themed chapters are listed in `src/levels/themed.js`.
+
 ## Top 100 boards
 
 Each level has a board of the runs with the best scores, and every run on it can be watched. The boards need a server, because GitHub Pages can't store anything. It is a Cloudflare Worker with a D1 database, in `server/`. The game's side is in `src/scores/`, and `src/scores/rules.js` has the rules they share.
