@@ -24,7 +24,7 @@ export class HolidayArt {
   group = new THREE.Group();
   #snowfall = null;
 
-  constructor({ snow = 0.5, lights = [], moon = null }) {
+  constructor({ indoors = false, snow = indoors ? 0 : 0.5, lights = [], moon = null }) {
     if (snow) {
       this.#snowfall = new Snowfall(snow);
       this.group.add(this.#snowfall.mesh);
