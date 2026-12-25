@@ -5,7 +5,7 @@ import { APPLE, DOOR, INK, PAPER } from '../art/palette.js';
 const DENSITY = 28; // kg per square metre, like an apple, so it floats
 const FRICTION = 0.12; // wrapping paper is smooth, so that it slides down slopes of about 8 degrees and more
 const LINE = 0.12;
-const ROUND = 0.06; // of its corners, as a share of its size, so that it slips over small edges
+const ROUND = 0.14; // of its corners, as a share of its size, so that it slips over the end of a drawn line
 
 /** What tells apart the baskets that presents belong in, together with one dot more for each. */
 const TAGS = [APPLE, 0x4f8fd8, 0x3f9d4a, DOOR, 0xff8fc0];
@@ -29,7 +29,7 @@ export function tagArt(to, size) {
 
 /** The outline of a present w by h, with cut corners. */
 export function giftOutline(w, h, thinner = 0) {
-  const cut = Math.min(w, h) * ROUND;
+  const cut = Math.min(w, h, 1.2) * ROUND;
   const [a, b] = [w / 2 - thinner, h / 2 - thinner];
   return [[-a + cut, -b], [a - cut, -b], [a, -b + cut], [a, b - cut], [a - cut, b], [-a + cut, b], [-a, b - cut], [-a, -b + cut]].map(([x, y]) => ({ x, y }));
 }

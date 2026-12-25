@@ -354,7 +354,7 @@ export function checkLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'baskets', 'windows', 'trees']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'baskets', 'windows', 'rooms', 'trees']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check(list(level.trees ?? [], 10).every(({ h, tiers = 3 }) => h >= 2 && h <= 60 && Number.isInteger(tiers) && tiers >= 1 && tiers <= 20), 'level');
   check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
@@ -393,7 +393,7 @@ export function checkLevel(level) {
   }
   if (level.basket !== undefined) place(level.basket);
   check(basketsOf(level).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
-  check((level.windows ?? []).every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');
+  check([...(level.windows ?? []), ...(level.rooms ?? [])].every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');
   let water = 0; // and so would a huge pool, or wind over a huge area
   for (const pool of list(level.water ?? [], 10)) {
     place(pool);

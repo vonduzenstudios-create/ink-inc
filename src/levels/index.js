@@ -84,6 +84,7 @@ import { roadTrip } from './roadTrip.js';
 import { roadWorks } from './roadWorks.js';
 import { rollingStone } from './rollingStone.js';
 import { rollOut } from './rollOut.js';
+import { rooftops } from './rooftops/index.js';
 import { roundTheCorner } from './roundTheCorner.js';
 import { secondDraft } from './secondDraft.js';
 import { shelfLife } from './shelfLife.js';
@@ -159,6 +160,7 @@ export const chapters = [
     levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
+  rooftops,
 ];
 
 export const levels = chapters.flatMap((chapter) => chapter.levels);

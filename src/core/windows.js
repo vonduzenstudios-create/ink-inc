@@ -26,3 +26,21 @@ export function windowArt({ x, y, w = 1.1, h = 1.4, dark = false }) {
   group.position.set(x, y, 0.4);
   return group;
 }
+
+const WALLPAPER = 0xffefcf;
+const STRIPE = 0xfae3b6;
+
+/** The lit inside of a house that is cut open: { x, y, w, h, color }, from its lower left corner. It is only drawn, behind everything but the sky. */
+export function roomArt({ x, y, w, h, color = WALLPAPER }) {
+  const group = new THREE.Group();
+  const add = (left, right, tint, z) => {
+    const mesh = new THREE.Mesh(fillGeometry([{ x: left, y: 0 }, { x: right, y: 0 }, { x: right, y: h }, { x: left, y: h }]), lineMaterial(tint));
+    mesh.position.z = z;
+    group.add(mesh);
+  };
+  add(0, w, color, 0);
+  const count = Math.max(1, Math.round(w / 1.1));
+  for (let i = 0; i < count; i++) add(((i + 0.42) * w) / count, ((i + 0.58) * w) / count, STRIPE, 0.01);
+  group.position.set(x, y, -5.2);
+  return group;
+}
