@@ -16,9 +16,9 @@ const KINDS = {
 const turn = (r, t) => ({ x: Math.cos(t) * r, y: Math.sin(t) * r });
 const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => turn(r, from + ((to - from) * i) / n));
 
-/** A ball to play with: { x, y, r, kind, color }, where the kind is one of KINDS, which says the color if there is none. */
-export function makeBall({ x, y, r, kind = 'rubber', color = KINDS[kind].color }, { RAPIER, world, physics }) {
-  const { density, bounce, friction, slick = false, material, draw } = KINDS[kind];
+/** A ball to play with: { x, y, r, kind, color, density }, where the kind is one of KINDS, which says the color and the density if there are none. */
+export function makeBall({ x, y, r, kind = 'rubber', color = KINDS[kind].color, density = KINDS[kind].density }, { RAPIER, world, physics }) {
+  const { bounce, friction, slick = false, material, draw } = KINDS[kind];
   const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));
   world.createCollider(
