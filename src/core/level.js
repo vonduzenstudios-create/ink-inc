@@ -23,7 +23,7 @@ import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
 import { railsArt } from './train.js';
-import { windowArt } from './windows.js';
+import { roomArt, windowArt } from './windows.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
@@ -75,6 +75,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const firs = (data.trees ?? []).map((spec) => new Fir(spec));
   for (const { group } of firs) root.add(group);
 
+  for (const spec of data.rooms ?? []) root.add(roomArt(spec));
   for (const spec of data.windows ?? []) root.add(windowArt(spec));
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));

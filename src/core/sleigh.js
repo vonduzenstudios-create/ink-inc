@@ -12,11 +12,12 @@ const DENSITY = 16;
 const LINE = 0.13;
 
 /**
- * A sleigh to ride in: a block with `sleigh: true`, { x, y, w, h, density, color, angle, flip }. (x, y) is the middle
+ * A sleigh to ride in: a block with `sleigh: true`, { x, y, w, h, density, color, angle, flip, steady }. (x, y) is the middle
  * of the box around it. Its runners slide on everything, and its high back and its front keep in who stands in it
  * and what lies in it. It looks to the right, and with `flip: true` to the left.
+ * `steady` is how hard it is to turn over in the air, 0 or up to about 5.
  */
-export function makeSleigh({ x, y, w, h, density = DENSITY, color = APPLE, angle = 0, flip = false }, { RAPIER, world, physics }) {
+export function makeSleigh({ x, y, w, h, density = DENSITY, color = APPLE, angle = 0, flip = false, steady = 0 }, { RAPIER, world, physics }) {
   const [a, b] = [w / 2, h / 2];
   const side = flip ? -1 : 1;
   const shape = (points) => (flip ? points.map(([px, py]) => ({ x: -px, y: py })).reverse() : points.map(([px, py]) => ({ x: px, y: py })));
@@ -30,7 +31,7 @@ export function makeSleigh({ x, y, w, h, density = DENSITY, color = APPLE, angle
     { slides: false, points: shape([[a - FRONT, top - 0.05], [a, top - 0.05], [a, nose], [a - FRONT * 0.5, nose]]) },
     { slides: false, points: shape([[-a, top - 0.05], [-a + BACK, top - 0.05], [-a + BACK * 0.7, b], [-a, b]]) },
   ];
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setRotation(angle).setCcdEnabled(true).setAngularDamping(steady));
   for (const { slides, points } of parts) {
     world.createCollider(
       RAPIER.ColliderDesc.convexHull(new Float32Array(points.flatMap((p) => [p.x, p.y])))

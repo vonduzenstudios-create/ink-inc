@@ -61,14 +61,17 @@ test('a sleigh slides on, and keeps in what lies on it', () => {
 
 test('a draft blows for as long as its fire burns, and is weaker the higher it is over the flue', () => {
   const drafts = new Drafts([{ x: 0, y: 0, w: 2, h: 5, speed: 20, fire: 0, over: 4 }]);
+  drafts.update(DT);
   assert.equal(drafts.at(1, 2).y, 20);
   assert.ok(drafts.at(1, 7).y > 5 && drafts.at(1, 7).y < 15);
   assert.deepEqual(drafts.at(1, 9.5), { x: 0, y: 0 });
   drafts.isLit = () => false;
   for (let i = 0; i < 120; i++) drafts.update(DT);
   assert.equal(drafts.at(1, 2).y, 0);
+  drafts.isLit = () => true;
   drafts.reset();
-  assert.equal(drafts.at(1, 2).y, 20);
+  drafts.update(DT);
+  assert.equal(drafts.at(1, 2).y, 20, 'at once after a restart');
 });
 
 test('a present hovers over a chimney while the fire burns', () => {

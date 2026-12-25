@@ -22,7 +22,7 @@ const STILL = { x: 0, y: 0 };
 
 /**
  * Fire in a level: `fires: [{ x, y, w }]` are fires on the ground that go on until water puts them
- * out, and `paper` is a part of the page that burns (see paperFire.js). What is drawn, and crates,
+ * out, or with `out: true` ones that something burning has to light first, and `paper` is a part of the page that burns (see paperFire.js). What is drawn, and crates,
  * catch fire from both and from each other (kindling.js). It is drawn by fireArt.js.
  */
 export class Fire {
@@ -30,7 +30,7 @@ export class Fire {
   singe = 0;
 
   constructor({ fires = [], paper = null }, { drawing, movers, getWeather, burnUp }) {
-    this.hearths = fires.map(({ x, y, w = 1 }) => ({ x, y, w, out: false, change: 0 }));
+    this.hearths = fires.map(({ x, y, w = 1, out = false }) => ({ x, y, w, cold: out, out, change: 0 }));
     this.paper = paper ? new PaperFire(paper) : null;
     this.drawing = drawing;
     this.getWeather = getWeather;
@@ -58,7 +58,7 @@ export class Fire {
   #soft; // how much each patch of glue has melted, up to 1
 
   reset() {
-    for (const hearth of this.hearths) Object.assign(hearth, { out: false, change: 0 });
+    for (const hearth of this.hearths) Object.assign(hearth, { out: hearth.cold, change: 0 });
     this.paper?.reset();
     this.kindling.reset();
     this.#soft = new WeakMap();
