@@ -7,6 +7,7 @@ import {
 } from './clip.js';
 import { emit } from './events.js';
 import { GroundArt, looseArt, permanentArt } from './groundArt.js';
+import { openSky } from './snowCover.js';
 import { SuperglueArt } from './superglueArt.js';
 import { CRUMB, Terrain } from './terrain.js';
 
@@ -39,8 +40,9 @@ export class Ground {
     this.#movers = movers;
     this.#bottom = data.bounds.bottom - LOST;
     this.#terrain = new Terrain(data);
+    const isOpen = data.holiday ? openSky(data.solids) : null;
     this.#built = new Map(this.#terrain.parts.map((part) => {
-      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns);
+      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, isOpen);
       root.add(art.group);
       const glue = part.superglue ? new SuperglueArt(part.points) : null;
       if (glue) root.add(glue.group);

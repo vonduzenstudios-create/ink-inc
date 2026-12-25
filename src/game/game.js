@@ -447,6 +447,7 @@ export class Game {
     if (this.fold?.isBusy) this.loop.targetTimeScale = 0;
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.fireArt?.render(this.view, realDt * this.loop.timeScale);
+    this.level.holiday?.render(realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit, bookmarks } = this.level;
     for (const bookmark of bookmarks) bookmark.update(realDt);

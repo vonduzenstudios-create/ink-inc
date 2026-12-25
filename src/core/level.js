@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HolidayArt } from '../art/holiday.js';
 import { outlinedShape } from '../art/lines.js';
 import { makeApple } from './apple.js';
 import { makeBall } from './ball.js';
@@ -27,6 +28,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
   const movers = [];
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
+
+  const holiday = data.holiday ? new HolidayArt(data.holiday) : null;
+  if (holiday) root.add(holiday.group);
 
   const movable = [];
   const addMovable = (thing) => {
@@ -76,7 +80,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket) }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket), festive: Boolean(data.holiday) }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -113,6 +117,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** Take a crate that burned out of the world. It keeps its place in the list of movers, which replays go by. */
     burnUp,
     rain: data.rain ?? 0,
+    /** Snow and lights, or null. The night is how dark its sky is, from 0 to 1. */
+    holiday,
+    night: Number(data.holiday?.night ?? 0),
     /**
      * The exit of a level with a basket is locked until every apple is in there, and again if one
      * comes out. whereIs gives the place of something that can move.

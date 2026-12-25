@@ -199,6 +199,16 @@ Runs save their pace since December 22, 2026 (`pace` in `src/replay/format.js`).
 - The way on can open from somewhere else on the page (`src/core/locks.js`). `gates: [{ x, y, w, h, lock }]` stand with the middle of their foot at (x, y) and sink into the ground, which has to be about as thick as they are high. `lock` is `'red'`, `'blue'` or `'green'`. `keys: [{ x, y, lock }]` are picked up by touching them, kept after a death, and open every gate of their color that the player comes near. `scales: [{ x, y, w, needs, lock, wire }]` open the gates of their color for as long as `needs` kilograms rest on them, all of them together if there are several of one color. The player weighs 60. `wire` is a dotted line to the gate: `[[x, y], ...]`. A gate never closes on something that stands in it. Leave no way for a rock, crate or apple to get stuck against a wall: let the ground rise there, or leave a step to get behind it.
 - There are toys, too, which the playground has all of: `balls: [{ x, y, r, kind }]`, where the kind is `rubber`, `beach`, `bowling` or `gumball`, which is light and slippery so that many of them pour (`color` gives any of them another colour); `swings: [{ x, y, length, angle }]`, hanging from a nail at (x, y), with `seat: 2.4` for a plank to stand on or `r: 0.9` for a wrecking ball; and `pinwheels: [{ x, y, r }]`, which wind and falling things turn.
 
+### Holiday pages
+
+A level with `holiday: {}` is dressed for winter, which is only for looks and never changes its board. Snow lies on all ground that has nothing above it, in the place of grass, so not indoors or in caves, and correction fluid takes it away with the ground. The exit has a wreath, and the doodles in the background are snowmen, presents and candy canes. These say more:
+
+- `snow: 0.5` is how hard it snows, from 0 to 1. Leave it at 0 for a page that is indoors.
+- `lights: [[[x, y], [x, y], ...], ...]` are strings of coloured lights in the background, each hung between its nails.
+- `night: true`, or how dark from 0 to 1, paints an evening sky with stars, and `moon: { x, y, r }` hangs a moon in it.
+
+`SNOW`, `ICE` and `PINE` in `src/art/palette.js` are colors for the ground, ice and trees. The art is in `src/art/holiday.js` and `src/core/snowCover.js`.
+
 ## Top 100 boards
 
 Each level has a board of the runs with the best scores, and every run on it can be watched. The boards need a server, because GitHub Pages can't store anything. It is a Cloudflare Worker with a D1 database, in `server/`. The game's side is in `src/scores/`, and `src/scores/rules.js` has the rules they share.
