@@ -11,6 +11,7 @@ const HEARTH_HEAT = 1.8; // how quickly it burns things, in shares a second
 const PAPER_HEAT = 2.6; // the same for burning paper
 const DROWNS = 0.25; // seconds of water on it until a fire on the ground is out
 const RELIGHTS = 1; // seconds beside something burning until it is lit again
+const WICK = { side: 0.7, low: -0.5, high: 1.2, wait: 0.7 }; // how near to a lamp something has to burn, in metres, and for how long, so that it is lit
 const MELTS = 0.9; // seconds in a fire until glue lets go
 const GLUE_REACH = 0.35; // metres from glue to a burning line that melts it
 const FULL = 0.3; // how much water there has to be at a place to put out a fire
@@ -23,7 +24,8 @@ const STILL = { x: 0, y: 0 };
 
 /**
  * Fire in a level: `fires: [{ x, y, w }]` are fires on the ground that go on until water puts them
- * out, or with `out: true` ones that something burning has to light first, and `paper` is a part of the page that burns (see paperFire.js). What is drawn, and crates,
+ * out, or with `out: true` ones that something burning has to light first. A `lamp` is what one looks like: 'candle' or 'pumpkin'. It doesn't hurt anyone, and with a `lock`
+ * it opens gates while it burns (locks.js). `paper` is a part of the page that burns (see paperFire.js). What is drawn, and crates,
  * catch fire from both and from each other (kindling.js). It is drawn by fireArt.js.
  */
 export class Fire {
@@ -31,7 +33,7 @@ export class Fire {
   singe = 0;
 
   constructor({ fires = [], paper = null }, { drawing, movers, getWeather, burnUp }) {
-    this.hearths = fires.map(({ x, y, w = 1, out = false }) => ({ x, y, w, cold: out, out, change: 0 }));
+    this.hearths = fires.map(({ x, y, w = 1, out = false, lamp, lock }) => ({ x, y, w, cold: out, out, change: 0, lamp, lock }));
     this.paper = paper ? new PaperFire(paper) : null;
     this.drawing = drawing;
     this.getWeather = getWeather;
@@ -172,13 +174,15 @@ export class Fire {
 
   /** Put out a fire on the ground, or light it again. */
   #tend(hearth, lit, dt) {
-    const { x, y, w, out, isSmothered } = hearth;
+    const { x, y, w, out, lamp, isSmothered } = hearth;
     if (isSmothered) return;
     const changes = out
-      ? lit.some((spot) => Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5)
+      ? lit.some((spot) => (lamp
+        ? Math.abs(spot.x - x) < w / 2 + WICK.side && spot.y > y + WICK.low && spot.y < y + WICK.high
+        : Math.abs(spot.x - x) < w / 2 + 0.2 && Math.abs(spot.y - y - 0.2) < 0.5))
       : [-0.3, 0, 0.3].some((off) => this.#isWet(x + off * w, y + 0.15));
     hearth.change = changes ? hearth.change + dt : 0;
-    if (hearth.change < (out ? RELIGHTS : DROWNS)) return;
+    if (hearth.change < (out ? (lamp ? WICK.wait : RELIGHTS) : DROWNS)) return;
     Object.assign(hearth, { out: !out, change: 0 });
     if (out) return;
     for (const { x: fx, y: fy } of flamesOf(hearth)) this.#hiss({ x: fx, y: fy });
@@ -213,7 +217,7 @@ export class Fire {
     if (isBlown) return true;
     let rate = 0;
     if (this.kindling.spots.some((spot) => spot.age > 0.15 && isIn(spot, FLAME_HIGH, FLAME_WIDE))) rate = 1 / SINGED.drawing;
-    if (this.hearths.some((h) => !h.out && isIn(h, HEARTH_HIGH * 0.7, h.w / 2 - 0.1))) rate = 1 / SINGED.hearth;
+    if (this.hearths.some((h) => !h.out && !h.lamp && isIn(h, HEARTH_HIGH * 0.7, h.w / 2 - 0.1))) rate = 1 / SINGED.hearth;
     if (this.paper && [low + 0.15, y, high - 0.15].some((at) => this.paper.depthAt(x, at) > EDGE * 0.35)) rate = 1 / SINGED.paper;
     this.singe = Math.max(0, this.singe + (rate || -1 / COOLS) * dt);
     return this.singe >= 1;
@@ -222,8 +226,17 @@ export class Fire {
 
 const isOver = ({ x, y, w }, px, py) => Math.abs(px - x) < w / 2 && py > y - 0.1 && py < y + HEARTH_HIGH;
 
+/** Whether a level has anything that Fire looks after. That is also what has burst, which is gone just like what burned. */
+export const needsFire = ({ fires, paper, ...level }) => Boolean(fires || paper || THINGS.some((kind) => level[kind]?.some(({ smash }) => smash)));
+const THINGS = ['blocks', 'crates', 'boulders', 'apples', 'balls'];
+
+/** How high up the flame of a lantern or a candle is. */
+const wickOf = (lamp, w) => (lamp === 'candle' ? 0.55 : Math.min(1, w * 0.96) + 0.05);
+
 /** Where the flames of a fire on the ground come from. */
-export function flamesOf({ x, y, w }) {
+export function flamesOf({ x, y, w, lamp }) {
+  // In a lantern the fire burns on the wick, so that its face can be seen.
+  if (lamp) return [-1, 0, 1].map((t) => ({ x: x + t * 0.05, y: y + wickOf(lamp, w), size: 0.5 + 0.15 * (1 - t * t) }));
   const count = Math.max(3, Math.round(w / 0.16));
   return Array.from({ length: count }, (_, i) => {
     const t = (i / (count - 1)) * 2 - 1;

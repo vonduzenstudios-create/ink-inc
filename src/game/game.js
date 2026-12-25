@@ -1,3 +1,4 @@
+import { lightsOf } from '../art/darkness.js';
 import { createCatalog } from '../catalog/index.js';
 import { buildLevel } from '../core/level.js';
 import { FIXED_DT } from '../core/loop.js';
@@ -8,10 +9,11 @@ import { DEATHS, SKIP_AFTER } from '../deaths/index.js';
 import { crossing } from '../deaths/drops.js';
 import { createPhysics } from '../core/physics.js';
 import { showTilt, Tilt } from '../core/tilt.js';
-import { Fire } from '../fire/fire.js';
 import { lightsFor } from '../fire/blast.js';
+import { Fire, needsFire } from '../fire/fire.js';
 import { FireArt } from '../fire/fireArt.js';
 import { Drawing } from '../ink/drawing.js';
+import { readContacts } from '../ink/contacts.js';
 import { brushesOf } from '../ink/inks.js';
 import { whiteout } from '../ink/whiteout.js';
 import { PlayerInput } from '../player/input.js';
@@ -173,9 +175,10 @@ export class Game {
       stepPlayerOver: (points, radius) => this.player.stepOver(points, radius),
       onSelect: (tool) => this.visuals.cursor.set(tool),
     });
-    this.fire = data.fires || data.paper
+    this.fire = needsFire(data)
       ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate) })
       : null;
+    this.level.locks.hearths = this.fire?.hearths ?? [];
     if (this.fire && this.weather?.drafts) this.weather.drafts.isLit = (i) => !this.fire.hearths[i]?.out;
     this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.#start();
@@ -394,7 +397,15 @@ export class Game {
     this.level.easter.brace(dt);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     for (const { ship } of this.level.ships) ship.fly(dt, this.state === 'play' ? this.player.motor : null);
+    this.level.spooks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null, {
+      hasBegun: this.hasBegun,
+      lights: this.level.spooks.list.length && this.fire ? lightsOf(this.fire) : [],
+      eat: (paths, width) => this.drawing.eraseAlong(paths, width),
+      things: () => [...this.level.movers, ...this.drawing.strokes],
+    });
+    const speeds = this.level.smashable.map(({ body }) => ({ ...body.linvel() }));
     this.physics.step(dt);
+    this.#smash(speeds);
     this.level.locks.settle();
     this.level.easter.settle(dt, this.state === 'play' ? this.player : null, () => [...this.drawing.strokes, ...this.level.movers].map(({ body }) => body));
     this.level.ground.settle();
@@ -420,7 +431,7 @@ export class Game {
     const { ground, ledge, state } = this.player.motor;
     const under = this.player.body.isEnabled() && (state === 'ground' ? ground : ledge)?.body?.handle;
     const drawn = this.drawing.strokes.map((stroke) => ({ ...drawnThing(stroke), carries: stroke.body.handle === under }));
-    return [...drawn, ...this.level.movers.filter(({ gone, body }) => !gone && body.isEnabled()).map(levelThing)];
+    return [...drawn, ...this.level.movers.filter(({ gone, spook, body }) => !gone && !spook && body.isEnabled()).map(levelThing)];
   }
 
   /** A meteor came down. */
@@ -465,7 +476,8 @@ export class Game {
     if (this.fold?.isBusy) this.loop.targetTimeScale = 0;
     this.weatherArt?.render(alpha, realDt * this.loop.timeScale, this.view.camera.position, this.view);
     this.fireArt?.render(this.view, realDt * this.loop.timeScale);
-    this.level.look?.render(realDt * this.loop.timeScale, this.player.position);
+    this.level.spooks.render(realDt * this.loop.timeScale, this.player.position);
+    this.level.look?.render(realDt * this.loop.timeScale, this.player.position, this.fire ? lightsOf(this.fire) : [], !this.level.exit?.locked);
     this.level.render(realDt * this.loop.timeScale);
     this.visuals.render(alpha, realDt);
     const { exit, bookmarks } = this.level;
@@ -501,6 +513,25 @@ export class Game {
     if (motor.ledge?.body?.handle === crate.body.handle) motor.letGo();
     this.level.burnUp(crate);
     this.recorder.markBurnUp(crate);
+  }
+
+  /** Whatever was stopped, pushed or squeezed too hard in the last step bursts. */
+  #smash(speeds) {
+    this.level.smashable.forEach((thing, i) => {
+      if (thing.gone || thing.body.isSleeping()) return;
+      const { x: vx, y: vy } = thing.body.linvel();
+      let push = Math.hypot(vx - speeds[i].x, vy - speeds[i].y);
+      if (push < thing.smash) {
+        // Something heavy that lands on it hardly moves it, but it is hit all the same.
+        let force = 0;
+        readContacts(this.physics.world, thing.body.collider(0), 1, (at, fx, fy) => { force += Math.hypot(fx, fy); });
+        push = force / 2 / thing.body.mass();
+      }
+      if (push < thing.smash) return;
+      const { x, y } = thing.body.translation();
+      this.#burnUp(thing);
+      emit('burnUp', { x, y, smash: thing.size, color: thing.color });
+    });
   }
 
   /** Where a place was printed on the page, which can be folded. */
@@ -559,6 +590,7 @@ export class Game {
     const burned = this.fire?.burnsPlayer(motor.box, dt);
     const crushed = this.crush.after(this.player.motor, dt);
     if (feet.y < bounds.bottom - FALL_ROOM || thorns.some((bed) => bed.hurts(this.#onPage(feet)))) this.#hurt('burst');
+    else if (this.level.spooks.touches(motor.box)) this.#hurt('haunt', motor.facing);
     else if (this.level.holes.some((hole) => hole.holds(this.player.body.translation()))) this.#hurt('burst');
     else if (burned) this.#hurt('burn');
     else if (crushed) this.#flatten(crushed);
@@ -624,6 +656,7 @@ export class Game {
     this.fire?.startOver();
     this.player.body.setEnabled(true);
     this.player.reset();
+    this.level.spooks.reset(this.player.spawn);
     this.player.figure.mesh.visible = true;
   }
 
