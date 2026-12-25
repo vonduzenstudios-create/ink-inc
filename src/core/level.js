@@ -15,6 +15,7 @@ import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
+import { railsArt } from './train.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
@@ -57,6 +58,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const basket = data.basket ? new Basket(data.basket, { RAPIER, world }) : null;
   if (basket) root.add(basket.group);
 
+  for (const rails of data.rails ?? []) root.add(railsArt(rails));
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
@@ -101,7 +103,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** What is left of them now, as [{ points, color }]. */
     solids: ground.solids,
     exit,
-    /** Keys, gates and scales. */
+    /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */
     bookmarks,

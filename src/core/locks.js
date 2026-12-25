@@ -3,7 +3,9 @@ import { fillGeometry, inset, lineGeometry, lineMaterial, outlinedShape } from '
 import { INK } from '../art/palette.js';
 import { readContacts } from '../ink/contacts.js';
 import { BODY } from '../player/tuning.js';
+import { Belt } from './belt.js';
 import { emit } from './events.js';
+import { Train } from './train.js';
 
 /*
  * Keys, gates and scales, for levels in which the way on opens from somewhere else. They belong together by
@@ -14,6 +16,7 @@ import { emit } from './events.js';
  *   scales: [{ x, y, w, needs, lock, wire }]   opens the gates of its lock for as long as `needs` kilograms rest on it. With
  *                                          several of the same lock, all have to be down. `wire` is a dotted line that shows
  *                                          where it leads: [[x, y], ...]
+ *   belts, trains                          machines that they switch on, see belt.js and train.js
  */
 export const LOCKS = {
   red: { color: 0xe5484d, shape: circle(1) },
@@ -206,23 +209,30 @@ class Key {
   }
 }
 
-/** All keys, gates and scales of a level. */
+/** All keys, gates and scales of a level, and the machines that run on their own or are switched on by them. */
 export class Locks {
-  constructor({ gates = [], keys = [], scales = [] }, kit) {
+  constructor({ gates = [], keys = [], scales = [], belts = [], trains = [] }, kit) {
     this.gates = gates.map((spec) => new Gate(spec, kit));
     this.scales = scales.map((spec) => new Scale(spec, kit));
     this.keys = keys.map((spec) => new Key(spec));
-    /** What the level adds to its list of things that move. They are moved by this, never by the physics. */
+    this.belts = belts.map((spec) => new Belt(spec, { ...kit, color: spec.lock ? LOCKS[spec.lock].color : undefined }));
+    this.trains = trains.map((spec) => new Train(spec, kit));
+    /** What the level adds to its list of things that move. Only trains are moved by the physics. */
     this.movers = [
       ...this.gates.map(({ body, outline, art }) => ({ body, outline, art, material: 'steel' })),
       ...this.scales.map(({ body, outline, art }) => ({ body, outline, art, material: 'steel' })),
+      ...this.machines.flatMap(({ movers }) => movers),
     ];
-    this.scenery = [...this.keys.map(({ group }) => group), ...this.scales.flatMap(({ label, wire }) => (wire ? [label, wire] : [label]))];
+    this.scenery = [...this.machines.flatMap(({ scenery }) => scenery), ...this.keys.map(({ group }) => group), ...this.scales.flatMap(({ label, wire }) => (wire ? [label, wire] : [label]))];
+  }
+
+  get machines() {
+    return [...this.belts, ...this.trains];
   }
 
   /** Call before each physics step. The motor is the player's, or null while there is none. */
   fixedUpdate(dt, motor) {
-    if (!this.gates.length) return;
+    if (!this.gates.length && !this.machines.length) return;
     const at = motor?.body.translation();
     const stands = motor?.state === 'ground' && motor.ground?.body?.handle;
     if (at) for (const key of this.keys) if (key.isNear(at)) key.take();
@@ -230,21 +240,40 @@ export class Locks {
     for (const gate of this.gates) {
       const isNear = at && Math.abs(at.x - gate.x) < GATE.near && at.y > gate.y - 1 && at.y < gate.y + gate.h + 1;
       gate.used ||= Boolean(isNear) && this.keys.some(({ lock, isTaken }) => isTaken && lock === gate.lock);
-      const scales = this.scales.filter(({ lock }) => lock === gate.lock);
-      gate.move(dt, gate.used || (scales.length > 0 && scales.every(({ isDown }) => isDown)));
+      gate.move(dt, gate.used || this.#isWeighedDown(gate.lock));
+    }
+    for (const belt of this.belts) belt.move(dt, this.#isWeighedDown(belt.lock));
+    for (const train of this.trains) {
+      const winds = !train.used && at && train.isNear(at) && this.keys.some(({ lock, isTaken }) => isTaken && lock === train.lock);
+      if (winds) emit('sound', { name: 'toot', x: at.x, y: at.y });
+      train.used ||= Boolean(winds);
+      train.move(dt, !train.lock || train.used || this.#isWeighedDown(train.lock));
     }
   }
 
-  /** Draw the keys. A key is used up once each of its gates has sunk. That is read off the artwork, which replays move too. */
+  /** Call after each physics step. */
+  settle() {
+    for (const machine of this.machines) machine.settle();
+  }
+
+  #isWeighedDown(lock) {
+    const scales = this.scales.filter((scale) => scale.lock === lock);
+    return scales.length > 0 && scales.every(({ isDown }) => isDown);
+  }
+
+  /** Draw the keys. A key is used up once each of its gates has sunk and each of its trains has left. That is read off the artwork, which replays move too. */
   render(dt, player) {
+    for (const machine of this.machines) machine.render(dt);
     for (const key of this.keys) {
       const own = this.gates.filter(({ lock }) => lock === key.lock);
-      key.update(dt, player, own.length > 0 && own.every((gate) => gate.art.position.y < gate.home.y - gate.h / 2));
+      const trains = this.trains.filter(({ lock }) => lock === key.lock);
+      const isUsed = own.every((gate) => gate.art.position.y < gate.home.y - gate.h / 2) && trains.every(({ hasLeft }) => hasLeft);
+      key.update(dt, player, own.length + trains.length > 0 && isUsed);
     }
   }
 
   reset() {
-    for (const thing of [...this.gates, ...this.scales, ...this.keys]) thing.reset();
+    for (const thing of [...this.gates, ...this.scales, ...this.keys, ...this.machines]) thing.reset();
   }
 }
 

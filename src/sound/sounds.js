@@ -158,6 +158,11 @@ export const SOUNDS = {
   bang: { peak: 0.72, versions: 3, gap: 0.03, crowded: true, make: (v) => mix([shape(noise(0.12, 150 + v), pluck(0.0003, 0.012)), 1], [shape(filter(noise(0.9, 153 + v), 'low', 520), pluck(0.002, 0.13)), 1.6], [shape(glide(0.5, (t) => 130 * Math.exp(-t * 7) + 38), pluck(0.002, 0.11)), 1.1], [scatter(12, 156 + v, (random) => [shape(noise(0.02, random() * 900), pluck(0.0004, 0.004)), 0.25 * random() + 0.05, 0.12 + 0.6 * random()]), 0.8]) },
   rocket: { peak: 0.3, versions: 2, gap: 0.08, make: (v) => mix([shape(filter(noise(1.3, 160 + v), 'band', 2300, 0.7), swell(1.3, 0.5)), 1], [shape(glide(1.2, (t) => 520 + 900 * t + 40 * Math.sin(t * 70), 0.2), swell(1.2, 0.6)), 0.4, 0.1]) },
 
+  // Machines: the motor of a conveyor belt, and a toy train with its whistle.
+  belt: { loop: true, peak: 0.13, make: () => blend([scratch(170, 2, 0.75, 170, 2), 1], [scratch(1300, 3, 0.9, 171, 2), 0.2], [scatter(16, 172, (random, i) => [ring(0.05, [[620, 0.01, 1], [240, 0.014, 0.8]]), 0.5, i * 0.12]), 0.5]) },
+  train: { loop: true, peak: 0.24, make: () => scatter(8, 174, (random, i) => [shape(filter(noise(0.16, 175 + i), 'band', i % 4 ? 900 : 1300, 0.7), pluck(0.012, 0.045)), i % 4 ? 0.6 : 1, i * 0.22]) },
+  toot: { peak: 0.34, most: 1, gap: 0.5, make: () => { const whistle = (seconds) => shape(blend([glide(seconds, (t) => 740 + 6 * Math.sin(t * 40), 0.3), 1], [glide(seconds, (t) => 932 + 6 * Math.sin(t * 40), 0.3), 0.8]), swell(seconds, 0.2)); return mix([whistle(0.2), 1], [whistle(0.55), 1, 0.27]); } },
+
   // The classroom, in the scenes between the levels (see src/story).
   tick: { bus: 'desk', peak: 0.3, gap: 0.1, make: () => knock([[2300, 0.012, 1], [3900, 0.007, 0.5]], { click: 0.9, seconds: 0.12, hiss: 7000 })(0) },
   tock: { bus: 'desk', peak: 0.36, gap: 0.1, make: () => mix([knock([[880, 0.05, 1], [1420, 0.02, 0.5]], { click: 0.8, seconds: 0.25, hiss: 4000 })(0), 1], [shape(glide(0.3, (t) => 900 - 1700 * t, 0.3), pluck(0.004, 0.06)), 0.4, 0.03]) },
