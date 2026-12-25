@@ -21,9 +21,9 @@ export class ExitDoor {
 
   /**
    * @param locked whether it needs something before it opens. See `locked` below.
-   * @param festive whether it has a wreath, and snow on top
+   * @param festive whether it has a wreath, and snow on top if it is `snowy`
    */
-  constructor({ x, y }, { locked = false, festive = false } = {}) {
+  constructor({ x, y }, { locked = false, festive = false, snowy = true } = {}) {
     this.locked = locked;
     this.x = x;
     this.y = y;
@@ -46,7 +46,7 @@ export class ExitDoor {
       const wreath = wreathArt();
       wreath.position.set(WIDTH / 2, HEIGHT * 0.7, 0.05);
       if (!locked) leaf.add(wreath);
-      this.group.add(capArt(-WIDTH / 2 - 0.12, WIDTH / 2 + 0.12, HEIGHT + 0.05));
+      if (snowy) this.group.add(capArt(-WIDTH / 2 - 0.12, WIDTH / 2 + 0.12, HEIGHT + 0.05));
     }
     this.#leaf.add(leaf);
     this.#leaf.position.x = -WIDTH / 2;

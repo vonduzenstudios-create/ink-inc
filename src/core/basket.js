@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
-import { APPLE, INK, PAPER, WOOD } from '../art/palette.js';
+import { APPLE, DOOR, INK, PAPER, WOOD } from '../art/palette.js';
 import { tagArt } from './gift.js';
 
 const WALL = 0.2;
@@ -8,13 +8,18 @@ const LEAN = 0.18; // how much further out the rim is than the floor, on each si
 
 /**
  * A basket that never moves. (x, y) is the middle of its floor, and w by h the room inside. With `sack: true` it is
- * a red sack with a white rim.
+ * a red sack with a white rim. With `hang: true` it is only a dotted frame in the air, in
+ * which ornaments have to hang.
  */
 export class Basket {
   group = new THREE.Group();
 
   /** @param tag its number, if there are presents that only belong in this one */
   constructor(spec, { RAPIER, world }, tag = null) {
+    if (spec.hang) {
+      this.#frame(spec);
+      return;
+    }
     const { x, y, w, h, sack = false } = spec;
     const color = sack ? APPLE : WOOD;
     const [a, b] = [w / 2, w / 2 + LEAN];
@@ -62,5 +67,22 @@ export class Basket {
       art.position.set(x - b - WALL / 2, y + h * 0.45, 2.4);
       this.group.add(art);
     }
+  }
+
+  /** Dashes around the room for ornaments. */
+  #frame({ x, y, w, h }) {
+    const dash = (from, to) => {
+      const count = Math.max(2, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 0.6));
+      for (let i = 0; i < count; i++) {
+        const points = [0.2, 0.8].map((k) => (i + k) / count).map((t) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }));
+        for (const [width, color, z] of [[0.2, INK, -1.02], [0.1, DOOR, -1]]) {
+          const mesh = new THREE.Mesh(lineGeometry(points, width), lineMaterial(color));
+          mesh.position.z = z;
+          this.group.add(mesh);
+        }
+      }
+    };
+    const corners = [{ x: x - w / 2, y }, { x: x + w / 2, y }, { x: x + w / 2, y: y + h }, { x: x - w / 2, y: y + h }];
+    corners.forEach((corner, i) => dash(corner, corners[(i + 1) % 4]));
   }
 }
