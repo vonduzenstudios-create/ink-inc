@@ -7,6 +7,7 @@ import {
 } from './clip.js';
 import { emit } from './events.js';
 import { GroundArt, looseArt, permanentArt } from './groundArt.js';
+import { ICY } from './slippery.js';
 import { openSky } from './snowCover.js';
 import { SuperglueArt } from './superglueArt.js';
 import { CRUMB, Terrain } from './terrain.js';
@@ -14,6 +15,7 @@ import { CRUMB, Terrain } from './terrain.js';
 const FRICTION = 0.9;
 const LOOSE_FRICTION = 0.7;
 const LOOSE_DENSITY = 45; // kg per square metre, which sinks in water
+const ICE_DENSITY = 22; // and ice floats, high enough to carry the player
 const LOST = 25; // metres below the page at which a loose piece stops falling
 
 /**
@@ -29,7 +31,7 @@ export class Ground {
   #movers;
   #terrain;
   #built; // for each part of the terrain: { art, glue, body, colliders }, with glue only on superglued walls
-  #loose = []; // { mover, piece, color, falls }, where the piece is an area around its body
+  #loose = []; // { mover, piece, color, ice, falls }, where the piece is an area around its body
   #stale = []; // colliders to take away after the next step
   #bottom;
 
@@ -40,14 +42,14 @@ export class Ground {
     this.#movers = movers;
     this.#bottom = data.bounds.bottom - LOST;
     this.#terrain = new Terrain(data);
-    const isOpen = data.holiday ? openSky(data.solids) : null;
+    const isOpen = data.holiday?.indoors ? () => false : data.holiday ? openSky(data.solids) : null;
     this.#built = new Map(this.#terrain.parts.map((part) => {
-      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, isOpen);
+      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, { isOpen, ice: part.ice });
       root.add(art.group);
       const glue = part.superglue ? new SuperglueArt(part.points) : null;
       if (glue) root.add(glue.group);
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      return [part, { art, glue, body, colliders: this.#collide(body, [[part.points]]) }];
+      return [part, { art, glue, body, colliders: this.#collide(body, [[part.points]], part) }];
     }));
     for (const { area, color } of this.#terrain.permanent) root.add(permanentArt(area, color));
     this.#list();
@@ -84,8 +86,8 @@ export class Ground {
       built.art.cut(part.pieces, gone);
       built.glue?.cut(part.pieces);
       this.#stale.push(...built.colliders);
-      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
-      for (const piece of loose) this.#drop(piece, part.color);
+      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf), part);
+      for (const piece of loose) this.#drop(piece, part);
     }
     this.#changed(boundsOf([...brushArea(points, width), ...changes.flatMap(({ gone }) => gone)]));
   }
@@ -112,7 +114,7 @@ export class Ground {
   /** Cut a loose piece. The biggest part that is left stays the same body, and others come off it. */
   #cut(loose, erased) {
     const { world } = this.#physics;
-    const { mover, color, falls } = loose;
+    const { mover, falls } = loose;
     const { body } = mover;
     const pieces = piecesLeft(loose.piece, erased).filter((piece) => sizeOf(piece) > CRUMB).sort((a, b) => sizeOf(b) - sizeOf(a));
     const colliders = Array.from({ length: body.numColliders() }, (_, i) => body.collider(i));
@@ -129,7 +131,7 @@ export class Ground {
     const [biggest, ...others] = pieces;
     const spin = body.angvel();
     for (const piece of others) {
-      const other = this.#makeLoose(piece, color, { ...body.translation(), angle: body.rotation() }, falls);
+      const other = this.#makeLoose(piece, loose, { ...body.translation(), angle: body.rotation() }, falls);
       if (!falls) continue;
       const at = other.worldCom();
       other.setLinvel(body.velocityAtPoint(at), true);
@@ -139,19 +141,19 @@ export class Ground {
   }
 
   /** Make a piece that came loose fall. */
-  #drop(piece, color) {
+  #drop(piece, part) {
     const box = boundsOf(piece);
     const home = { x: (box.left + box.right) / 2, y: (box.bottom + box.top) / 2 };
     const rings = ringsOf(piece).map((ring) => ring.map(({ x, y }) => ({ x: x - home.x, y: y - home.y })));
     // It still lies inside the old ground, so it only starts to fall once that is gone.
-    this.#makeLoose(rings.flatMap(areaFrom), color, home, false);
+    this.#makeLoose(rings.flatMap(areaFrom), part, home, false);
   }
 
-  #makeLoose(piece, color, { x, y, angle = 0 }, falls) {
+  #makeLoose(piece, { color, ice }, { x, y, angle = 0 }, falls) {
     const { RAPIER, world } = this.#physics;
     const { fixed, dynamic } = RAPIER.RigidBodyDesc;
     const body = world.createRigidBody((falls ? dynamic() : fixed()).setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
-    const loose = { mover: { body, material: 'stone' }, color, falls };
+    const loose = { mover: { body, material: 'stone' }, color, ice, falls };
     this.#shape(loose, piece);
     this.#loose.push(loose);
     this.#movers.push(loose.mover);
@@ -160,9 +162,9 @@ export class Ground {
 
   /** Give a loose piece its shape, as an area around its body. */
   #shape(loose, piece) {
-    const { mover, color } = loose;
+    const { mover, color, ice } = loose;
     const rings = ringsOf(piece);
-    this.#collide(mover.body, [rings], { density: LOOSE_DENSITY, friction: LOOSE_FRICTION });
+    this.#collide(mover.body, [rings], { density: ice ? ICE_DENSITY : LOOSE_DENSITY, friction: LOOSE_FRICTION, ice });
     mover.body.recomputeMassPropertiesFromColliders();
     const art = looseArt(piece, color);
     art.position.z = 1;
@@ -209,7 +211,7 @@ export class Ground {
       const built = this.#built.get(part);
       this.#stale.push(...built.colliders);
       part.pieces = fold ? fold(part.whole) : [part.whole];
-      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf));
+      built.colliders = this.#collide(built.body, part.pieces.map(ringsOf), part);
     }
     this.#clearStale();
     this.#changed(boundsOf(this.#terrain.parts.flatMap(({ whole }) => whole)));
@@ -229,7 +231,7 @@ export class Ground {
     for (const part of changed) {
       const built = this.#built.get(part);
       this.#stale.push(...built.colliders);
-      built.colliders = this.#collide(built.body, [[part.points]]);
+      built.colliders = this.#collide(built.body, [[part.points]], part);
       built.art.reset();
       built.glue?.reset();
     }
@@ -255,8 +257,9 @@ export class Ground {
   }
 
   /** Solid triangles rather than a hollow outline, so nothing can get stuck inside a wall. */
-  #collide(body, pieces, { density = 1, friction = FRICTION } = {}) {
+  #collide(body, pieces, { density = 1, friction = FRICTION, ice = false } = {}) {
     const { RAPIER, world } = this.#physics;
+    const { Min, Average } = RAPIER.CoefficientCombineRule;
     return pieces.flatMap((rings) => {
       const [outline, ...holes] = rings.map((ring) => ring.map((p) => new THREE.Vector2(p.x, p.y)));
       const corners = rings.flat();
@@ -264,7 +267,7 @@ export class Ground {
         const [a, b, c] = triangle.map((i) => corners[i]);
         // Corners in a straight line can give a triangle with no area.
         if (Math.abs(signedArea([a, b, c])) < 1e-4) return [];
-        return world.createCollider(RAPIER.ColliderDesc.triangle(a, b, c).setFriction(friction).setDensity(density), body);
+        return world.createCollider(RAPIER.ColliderDesc.triangle(a, b, c).setFriction(ice ? ICY : friction).setFrictionCombineRule(ice ? Min : Average).setDensity(density), body);
       });
     });
   }

@@ -92,6 +92,7 @@ import { skyIslands } from './skyIslands.js';
 import { skylight } from './skylight.js';
 import { slowFuse } from './slowFuse.js';
 import { snowDay } from './snowDay.js';
+import { snowyDays } from './snowyDays.js';
 import { softLanding } from './softLanding.js';
 import { springboard } from './springboard.js';
 import { springCleaning } from './springCleaning.js';
@@ -107,6 +108,7 @@ import { tippingPoint } from './tippingPoint.js';
 import { topShelf } from './topShelf.js';
 import { treehouse } from './treehouse.js';
 import { trickShot } from './trickShot.js';
+import { trimmings } from './trimmings.js';
 import { twoKeys } from './twoKeys.js';
 import { upstairsDownstairs } from './upstairsDownstairs.js';
 import { washDay } from './washDay.js';
@@ -115,6 +117,7 @@ import { weighStation } from './weighStation.js';
 import { windowSeat } from './windowSeat.js';
 import { wishingWell } from './wishingWell.js';
 import { wreckingCrew } from './wreckingCrew.js';
+import { workshop } from './workshop/index.js';
 
 /**
  * The levels in the order they are played, in chapters for the table of contents. A chapter starts
@@ -160,6 +163,9 @@ export const chapters = [
     levels: [fieldDay, skylight, sprinkler, outOfInk, breakwater, appleCart, roadWorks, fireDoor, hotFeet, fuseBox, antFarm, finalExam, grandFinale],
   },
   ...extraCredit,
+  trimmings,
+  workshop,
+  snowyDays,
   rooftops,
 ];
 

@@ -2,7 +2,7 @@ import { APPLE, DOOR, GRASS, ICE } from '../../art/palette.js';
 import { bed } from '../land.js';
 import { yard } from '../shapes.js';
 import { rocket } from '../toys.js';
-import { BRICK, PLASTER, SLATE, eve, mortar, present, wall, windows } from './houses.js';
+import { BRICK, SLATE, eve, mortar, present, wall, windows } from './houses.js';
 
 const STREET = -5;
 const LIP = { w: 0.7, h: 0.24 }; // next to a gap the roof is a little lower, so that a line lies level with it

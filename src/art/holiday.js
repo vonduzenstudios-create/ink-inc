@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from './lines.js';
 import { DRAIN_GLSL, page } from './page.js';
-import { APPLE, DOOR, GRASS, INK, PINE } from './palette.js';
+import { APPLE, DOOR, GRASS, INK, PINE, SNOW } from './palette.js';
 
 /*
  * What a level with `holiday` looks like: falling snow, strings of lights and a moon, and a wreath on
@@ -18,19 +18,21 @@ const BULB_SPACING = 0.95;
 const SAG = 0.13; // of a string's length between two nails
 const LIGHTS_DEPTH = -2;
 const MOON_DEPTH = -7;
+const SNOWMAN_DEPTH = -1.5;
 
-/** Everything of a level's `holiday` that hangs or falls behind the game: { snow, lights, moon }. */
+/** Everything of a level's `holiday` that hangs or falls behind the game: { snow, lights, moon, snowmen }. */
 export class HolidayArt {
   group = new THREE.Group();
   #snowfall = null;
 
-  constructor({ snow = 0.5, lights = [], moon = null }) {
+  constructor({ indoors = false, snow = indoors ? 0 : 0.5, lights = [], moon = null, snowmen = [] }) {
     if (snow) {
       this.#snowfall = new Snowfall(snow);
       this.group.add(this.#snowfall.mesh);
     }
     for (const string of lights) this.group.add(stringOfLights(string));
     if (moon) this.group.add(moonArt(moon));
+    for (const snowman of snowmen) this.group.add(snowmanArt(snowman));
   }
 
   /** dt is game time, so the snow hangs still while time does. */
@@ -215,6 +217,34 @@ function moonArt({ x, y, r = 1.6 }) {
   group.add(glow, outlinedShape([...outer, ...inner], DOOR, { movable: true, line: 0.13, inner: 0.05, gap: 0.16 }));
   group.rotation.z = 0.35;
   group.position.set(x, y, MOON_DEPTH);
+  return group;
+}
+
+/** A snowman that stands on the ground at (x, y), h high up to the brim of its hat. With `way: -1` it looks to the left. */
+function snowmanArt({ x, y, h = 2.4, way = 1, scarf = APPLE }) {
+  const group = new THREE.Group();
+  const circle = (cx, cy, r) => Array.from({ length: 30 }, (_, i) => (i / 30) * Math.PI * 2).map((t) => ({ x: cx + Math.cos(t) * r, y: cy + Math.sin(t) * r * 0.94 }));
+  const part = (shape, z) => {
+    shape.position.z = z;
+    group.add(shape);
+  };
+  const line = (points, width, color, z) => {
+    const mesh = new THREE.Mesh(lineGeometry(points.map(([px, py]) => ({ x: px * h, y: py * h })), width * h), lineMaterial(color));
+    part(mesh, z);
+  };
+  for (const side of [-1, 1]) line([[side * 0.15, 0.52], [side * 0.36, 0.68], [side * 0.42, 0.8]], 0.035, INK, 0);
+  for (const side of [-1, 1]) line([[side * 0.36, 0.68], [side * 0.48, 0.69]], 0.028, INK, 0);
+  [[0.21, 0.27], [0.51, 0.19], [0.8, 0.145]].forEach(([at, r], i) => part(outlinedShape(circle(0, at * h, r * h), SNOW, { fill: 0xffffff, line: 0.05 * h, inner: 0.02 * h, gap: 0.05 * h }), 0.05 + i * 0.05));
+  line([[-0.13, 0.665], [0, 0.635], [0.13, 0.665]], 0.075, INK, 0.2);
+  line([[way * -0.07, 0.65], [way * -0.13, 0.5]], 0.07, INK, 0.2);
+  line([[-0.13, 0.665], [0, 0.635], [0.13, 0.665]], 0.045, scarf, 0.21);
+  line([[way * -0.07, 0.65], [way * -0.13, 0.5]], 0.04, scarf, 0.21);
+  for (const [px, py] of [[way * 0.0, 0.85], [way * 0.085, 0.85], [0, 0.55], [0, 0.44]]) line([[px, py], [px, py + 0.002]], 0.035, INK, 0.22);
+  line([[way * 0.045, 0.805], [way * 0.2, 0.785]], 0.05, INK, 0.23);
+  line([[way * 0.045, 0.805], [way * 0.19, 0.786]], 0.027, 0xf08a32, 0.24);
+  line([[-0.17, 0.935], [0.17, 0.935]], 0.045, INK, 0.25);
+  part(outlinedShape([[-0.105, 0.94], [0.105, 0.94], [0.115, 1.14], [-0.115, 1.14]].map(([px, py]) => ({ x: px * h, y: py * h })), scarf, { fill: 0x3a3d48, line: 0.035 * h, inner: 0.015 * h, gap: 0.04 * h }), 0.26);
+  group.position.set(x, y, SNOWMAN_DEPTH);
   return group;
 }
 

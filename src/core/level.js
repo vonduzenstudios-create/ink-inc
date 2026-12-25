@@ -16,6 +16,7 @@ import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
 import { makeSleigh } from './sleigh.js';
+import { openSky } from './snowCover.js';
 import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
@@ -80,7 +81,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
 
   // Toys, which come after everything else that a level starts with.
-  const balls = (data.balls ?? []).map((spec) => makeBall(spec, { RAPIER, world, physics }));
+  const isOpen = openSky(data.solids);
+  const balls = (data.balls ?? []).map((spec) => makeBall(spec, { RAPIER, world, physics, isOpen }));
   const hanging = [
     ...(data.swings ?? []).map((spec) => new Swing(spec, { RAPIER, world, physics })),
     ...(data.pinwheels ?? []).map((spec) => new Pinwheel(spec, { RAPIER, world, physics })),
@@ -93,7 +95,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday) }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday), snowy: !data.holiday?.indoors }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -118,6 +120,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** What is left of them now, as [{ points, color }]. */
     solids: ground.solids,
     exit,
+    /** Balls that grow as they roll. */
+    snowballs: balls.filter(({ snow }) => snow),
     /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */
@@ -152,6 +156,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       ground.reset();
       for (const mover of [...movable, ...balls]) {
         if (mover.gone) burnUp(mover, false);
+        mover.reset?.();
         physics.place(mover.body, mover.home);
       }
       for (const thing of [...seesaws, ...hanging]) thing.reset();

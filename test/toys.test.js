@@ -131,3 +131,16 @@ test('Christmas trees light up once the exit is open, and holiday things fall li
   assert.notEqual(colors(), dark);
   physics.dispose();
 });
+
+test('a hanging frame counts ornaments inside it, and has no floor to hold them', () => {
+  const { physics, level, step } = build({ exit: { x: 8, y: 0 }, basket: { x: 0, y: 3, w: 3, h: 2, hang: true }, apples: [{ x: 0, y: 4, r: 0.4, bauble: true }] });
+  const { body } = level.movers[0];
+  const at = ({ body }) => body.translation();
+  level.checkApples(at);
+  assert.ok(!level.exit.locked);
+  step(2);
+  assert.ok(Math.abs(body.translation().y - 0.4) < 0.05);
+  level.checkApples(at);
+  assert.ok(level.exit.locked);
+  physics.dispose();
+});

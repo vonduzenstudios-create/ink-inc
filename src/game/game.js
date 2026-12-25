@@ -394,6 +394,7 @@ export class Game {
     this.physics.step(dt);
     this.level.locks.settle();
     this.level.ground.settle();
+    for (const ball of this.level.snowballs) ball.roll(dt);
     if (this.weather?.paint) this.#flow(dt);
     const { stains } = this.level;
     if (stains.length) {

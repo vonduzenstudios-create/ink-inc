@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { checkRun } from '../server/check.js';
+import { areaFrom, piecesLeft, sizeOf } from '../src/core/clip.js';
 import { on } from '../src/core/events.js';
 import { buildLevel } from '../src/core/level.js';
 import { createPhysics, loadPhysics } from '../src/core/physics.js';
@@ -127,4 +128,14 @@ test('a replay erases the same ground, and the score server checks what it took'
   assert.deepEqual(outlines(playback.level), [data.solids[0].points]);
   assert.equal(playback.level.movers.length, 0);
   playback.dispose();
+});
+
+test('a brush that just reaches both sides of a neck cuts right through it', () => {
+  const neck = [{ x: 0, y: 0 }, { x: 0.9, y: 0 }, { x: 0.9, y: 2 }, { x: 0, y: 2 }];
+  const whole = areaFrom(neck);
+  // Hairs of a millimetre are left on both sides.
+  const cut = areaFrom([{ x: 0.001, y: 0.8 }, { x: 0.899, y: 0.8 }, { x: 0.899, y: 1.3 }, { x: 0.001, y: 1.3 }]);
+  const pieces = piecesLeft(whole, cut);
+  assert.equal(pieces.length, 2);
+  assert.ok(Math.abs(pieces.reduce((sum, piece) => sum + sizeOf(piece), 0) - (sizeOf(whole) - sizeOf(cut))) < 0.01);
 });

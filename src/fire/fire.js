@@ -36,6 +36,7 @@ export class Fire {
     this.getWeather = getWeather;
     this.movers = movers;
     this.crackers = movers.filter(({ bang }) => bang);
+    this.snowballs = movers.filter(({ snow }) => snow);
     this.burnUp = burnUp;
     this.kindling = new Kindling({
       getStrokes: () => drawing.strokes,
@@ -100,6 +101,10 @@ export class Fire {
       isWet: (x, y) => this.#isWet(x, y),
       windAt: (x, y) => weather?.air?.at(x, y) ?? STILL,
     });
+    for (const ball of this.snowballs) {
+      const { x, y } = ball.body.translation();
+      if ([[0, 0], [0, -0.7], [-0.7, -0.5], [0.7, -0.5]].some(([dx, dy]) => this.#heatAt(x + dx * ball.r, y + dy * ball.r))) ball.melt(dt);
+    }
     const lit = this.kindling.spots.filter(({ age }) => age >= 0);
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
@@ -135,6 +140,7 @@ export class Fire {
   }
 
   #isWet(x, y) {
+    if (this.snowballs.some((ball) => ball.douses({ x, y }))) return true;
     const weather = this.getWeather();
     if (!weather) return false;
     return (weather.paint?.fullnessAt(x, y) ?? 0) > FULL || weather.isWet({ x, y });
