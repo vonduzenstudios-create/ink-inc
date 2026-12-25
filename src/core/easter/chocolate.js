@@ -4,6 +4,7 @@ import { lineGeometry, lineMaterial, outlinedShape } from '../../art/lines.js';
 export const CHOCOLATE = 0x8a5a3c;
 const DENSITY = 60;
 const MELTS = 3.2; // seconds in the heat until a piece is gone, however big it is
+const STEP = 0.06; // metres that melt at a time
 const LEAST = 0.22; // metres; a puddle that is flatter than that is gone
 
 /** Points of a bunny that sits and looks to the right, in a box from -1 to 1. */
@@ -12,7 +13,13 @@ const BUNNY = [[-0.7, -1], [0.8, -1], [0.95, -0.86], [0.6, -0.72], [0.66, -0.2],
 /** A block of chocolate that melts in a fire: { x, y, w, h, choco, bunny, density }. With `bunny: true` it is a hollow bunny. */
 export function makeChocolate({ x, y, w, h, bunny = false, density = DENSITY }, { RAPIER, world, physics }) {
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true));
-  const collider = world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2).setDensity(density).setFriction(0.5), body);
+  let collider = null;
+  // A new one each time, because contacts don't follow when the shape of one changes.
+  const harden = (high) => {
+    if (collider) world.removeCollider(collider, true);
+    collider = world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, high / 2).setDensity(density).setFriction(0.5), body);
+  };
+  harden(h);
   const art = new Group();
   const inner = new Group();
   art.add(inner);
@@ -37,6 +44,7 @@ export function makeChocolate({ x, y, w, h, bunny = false, density = DENSITY }, 
   art.position.z = 1;
   physics.track(body, art);
   let high = h;
+  let soft = 0; // metres that melted since its shape was last worked out
   const thing = {
     body, art, outline: corners(w / 2, h / 2), material: 'crate', home: { x, y }, sized: true, choco: true,
     /** Half its height, which replays keep. */
@@ -48,19 +56,23 @@ export function makeChocolate({ x, y, w, h, bunny = false, density = DENSITY }, 
     },
     /** It is hot for a moment. True once nothing is left. */
     melt(dt) {
-      const next = Math.max(0, high - (h / MELTS) * dt);
+      soft += (h / MELTS) * dt;
+      if (soft < STEP) return false;
+      const next = high - soft;
+      soft = 0;
       if (next < LEAST) return true;
       const at = body.translation();
       const angle = body.rotation();
       const down = (high - next) / 2;
       body.setTranslation({ x: at.x + Math.sin(angle) * down, y: at.y - Math.cos(angle) * down }, true);
       thing.show(next / 2);
-      collider.setHalfExtents({ x: w / 2, y: next / 2 });
+      harden(next);
       return false;
     },
     reset() {
       thing.show(h / 2);
-      collider.setHalfExtents({ x: w / 2, y: h / 2 });
+      soft = 0;
+      harden(h);
     },
   };
   return thing;

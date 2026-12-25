@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { emit } from '../events.js';
+import { basketsOf, isInBasket } from '../goal.js';
 import { Burrow } from './burrow.js';
 import { crackIn, dipped, dyeOf, finds, foundIn, mixesOf } from './dye.js';
 import { nestOf } from './egg.js';
@@ -11,6 +12,7 @@ import { vatArt } from './vat.js';
 const SMALL = 0.32; // half the width of a hidden egg
 const FOLLOWS = 9; // how fast found eggs come along
 const CHAIN = 0.62; // metres between them
+const WRONG = { waits: 0.8, x: -3.2, y: 8.6 }; // a basket throws out an egg of another color after so many seconds, this fast
 const DOOR = { y: 2.95, gap: 0.5 }; // where the exit counts them
 
 /**
@@ -30,7 +32,9 @@ export class Easter {
   scenery = new Group();
 
   /** @param apples, boulders what the level made of its lists of them */
-  constructor({ eggs = [], vats = [], burrows = [], flowers = [], rabbits = [] }, { apples, boulders }, kit) {
+  constructor(data, { apples, boulders }, kit) {
+    const { eggs = [], vats = [], burrows = [], flowers = [], rabbits = [] } = data;
+    this.picky = basketsOf(data).filter(({ dye }) => dye);
     this.physics = kit.physics;
     this.vats = vats;
     this.giants = boulders;
@@ -49,7 +53,6 @@ export class Easter {
       ...this.hidden.map(({ art }) => art), ...vats.map(vatArt), ...this.burrows.flatMap(({ arts }) => arts), ...this.flowers.map(({ scenery }) => scenery),
       ...this.rabbits.map(({ art }) => art), ...this.cracks.filter(({ giant }) => !giant).map(nestOf),
     );
-    for (const egg of this.loose) if (egg.dye) this.#dye(egg, 0);
     this.#hide();
   }
 
@@ -87,7 +90,10 @@ export class Easter {
   settle(dt, player, loose) {
     const { gravity } = this.physics.world;
     for (const egg of this.cracks) if (!egg.gone && egg.blow(gravity, dt) > egg.crack) this.#crack(egg);
-    for (const egg of this.loose) this.#dip(egg, egg.body.translation());
+    for (const egg of this.loose) {
+      this.#dip(egg, egg.body.translation());
+      this.#sort(egg, dt);
+    }
     for (const burrow of this.burrows) {
       for (const body of loose()) {
         const shift = body.isDynamic() && body.isEnabled() && burrow.pass(body);
@@ -121,6 +127,17 @@ export class Easter {
     if (mix === egg.mix) return;
     this.#dye(egg, mix);
     emit('splash', { x: at.x, y: at.y, speed: 4, size: 0.5 });
+  }
+
+  /** A basket that wants another color throws an egg back out, or it would lie there for good. */
+  #sort(egg, dt) {
+    const at = { ...egg.body.translation(), mix: egg.mix };
+    const isWrong = this.picky.some((basket) => isInBasket({ ...basket, dye: undefined }, at) && !isInBasket(basket, at));
+    egg.waits = isWrong ? (egg.waits ?? 0) + dt : 0;
+    if (egg.waits < WRONG.waits) return;
+    egg.waits = 0;
+    egg.body.setLinvel({ x: WRONG.x, y: WRONG.y }, true);
+    emit('burrow', at);
   }
 
   #dye(egg, mix) {

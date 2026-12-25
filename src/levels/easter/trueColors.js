@@ -1,0 +1,28 @@
+import { clouds } from '../parts.js';
+import { SPRING, egg, hollow, meadow, slot, sunk, vat } from './garden.js';
+
+const BLUE = [14, 19];
+const YELLOW = [26, 31];
+const AT = { blue: 22.4, green: 34.4, yellow: 38.2 };
+
+/** Three white eggs, two vats of dye and three baskets. What goes through both vats comes out green. */
+export const trueColors = {
+  id: 'true-colors',
+  name: 'True Colors',
+  hint: ['The eggs take on the color of the dye they roll through, and dyes mix. Each basket shows which color it wants.', 'First a blue one, then a green one that rolls through both dyes. For the yellow one, draw a line over the blue dye. A full basket is no obstacle.'],
+  spawn: { x: 8.2, y: 0.85 },
+  exit: { x: 44, y: 0 },
+  ink: { black: 40 },
+  par: 12,
+  brushes: ['pen'],
+  time: 130,
+  bounds: { left: -2, right: 48.5, bottom: -2.6, top: 12.5 },
+  theme: SPRING,
+  solids: [
+    meadow([[-1, 5.2], [3.2, 5.2], [3.2, 2.6], [7, 2.6], [7, 0], ...hollow(...BLUE), ...slot(AT.blue), ...hollow(...YELLOW), ...slot(AT.green), ...slot(AT.yellow), [47.5, 0]], { sky: 22 }),
+  ],
+  apples: [egg(10.5, 0), egg(5.2, 2.6), egg(1.7, 5.2)],
+  baskets: [sunk(AT.blue, 'blue'), sunk(AT.green, 'green'), sunk(AT.yellow, 'yellow')],
+  vats: [vat(...BLUE, 'blue'), vat(...YELLOW, 'yellow')],
+  clouds: clouds([11, 8.6, 1.2], [26, 10, 1.1], [40, 8.4, 1.3]),
+};

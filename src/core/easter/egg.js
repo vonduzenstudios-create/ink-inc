@@ -11,7 +11,7 @@ const LIMITS = { fragile: 7, giant: 8 }; // metres per second lost in one blow t
  * Among a level's `apples` it has to get into a basket. With `fragile: true` a blow breaks it, and a fresh one lies in its nest.
  * Among the `boulders` it is a giant one that a harder blow cracks open. `crack` is the speed that it can stand.
  */
-export function makeEgg({ x, y, r, angle = Math.PI / 2, color = null, fragile = false, giant = false, crack = giant ? LIMITS.giant : fragile ? LIMITS.fragile : Infinity, density = giant ? GIANT : DENSITY, dye }, { RAPIER, world, physics }, i = 0) {
+export function makeEgg({ x, y, r, angle = Math.PI / 2, color = null, fragile = false, giant = false, crack = giant ? LIMITS.giant : fragile ? LIMITS.fragile : Infinity, density = giant ? GIANT : DENSITY }, { RAPIER, world, physics }, i = 0) {
   const outline = eggOutline(r);
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setRotation(angle).setCcdEnabled(true).setAngularDamping(0.4));
   world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y]))).setDensity(density).setFriction(0.8), body);
@@ -20,7 +20,7 @@ export function makeEgg({ x, y, r, angle = Math.PI / 2, color = null, fragile = 
   physics.track(body, art);
   const home = { x, y, angle };
   const egg = {
-    body, outline, art, home, r, crack, giant, color, dye, kind: i, mix: 0,
+    body, outline, art, home, r, crack, giant, color, kind: i, mix: 0,
     material: 'apple',
     /** What it gave way to in the last step, as a speed. Call `brace` before the physics step and `blow` after it. */
     brace() {
