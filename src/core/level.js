@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HolidayArt } from '../art/holiday.js';
 import { outlinedShape } from '../art/lines.js';
 import { makeApple } from './apple.js';
 import { makeBall } from './ball.js';
@@ -7,6 +8,7 @@ import { makeBlock } from './block.js';
 import { Bookmark } from './bookmark.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
+import { Fir } from './fir.js';
 import { makeGift } from './gift.js';
 import { basketsOf, isDelivered } from './goal.js';
 import { Ground } from './ground.js';
@@ -18,6 +20,7 @@ import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
+import { railsArt } from './train.js';
 import { windowArt } from './windows.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
@@ -31,6 +34,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
   const movers = [];
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
+
+  const holiday = data.holiday ? new HolidayArt(data.holiday) : null;
+  if (holiday) root.add(holiday.group);
 
   const movable = [];
   const addMovable = (thing) => {
@@ -62,7 +68,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const isSorted = apples.some(({ to }) => to !== undefined);
   baskets.forEach((spec, i) => root.add(new Basket(spec, { RAPIER, world }, isSorted ? i : null).group));
 
+  for (const rails of data.rails ?? []) root.add(railsArt(rails));
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
+  const firs = (data.trees ?? []).map((spec) => new Fir(spec));
+  for (const { group } of firs) root.add(group);
 
   for (const spec of data.windows ?? []) root.add(windowArt(spec));
 
@@ -83,7 +92,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0 }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday) }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -108,7 +117,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** What is left of them now, as [{ points, color }]. */
     solids: ground.solids,
     exit,
-    /** Keys, gates and scales. */
+    /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */
     bookmarks,
@@ -120,17 +129,22 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** Take a crate that burned out of the world. It keeps its place in the list of movers, which replays go by. */
     burnUp,
     rain: data.rain ?? 0,
+    /** Snow and lights, or null. The night is how dark its sky is, from 0 to 1. */
+    holiday,
+    night: Number(data.holiday?.night ?? 0),
     /**
      * The exit of a level with baskets is locked until every apple is in one, and again if one
      * comes out (goal.js). whereIs gives the place of something that can move.
      */
     checkApples(whereIs) {
-      if (!baskets.length || !exit) return;
-      const places = apples.map((apple) => {
-        const { x, y } = whereIs(apple);
-        return { x, y, to: apple.to };
-      });
-      exit.locked = !isDelivered(baskets, places);
+      if (baskets.length && exit) {
+        const places = apples.map((apple) => {
+          const { x, y } = whereIs(apple);
+          return { x, y, to: apple.to };
+        });
+        exit.locked = !isDelivered(baskets, places);
+      }
+      for (const fir of firs) fir.light(!exit?.locked);
     },
     /** Put everything that can move back where it started. */
     reset() {

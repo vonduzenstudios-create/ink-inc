@@ -1,4 +1,5 @@
 import { Mesh } from 'three';
+import { icing, stripes } from '../art/festive.js';
 import { lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { DOOR, INK, PAPER } from '../art/palette.js';
 import { giftArt } from './gift.js';
@@ -24,10 +25,11 @@ const PIPS = [
  * stands upright. With `burns: true` it catches fire like a crate. `angle` turns it, in radians.
  * With `ice: true` it slides away under anything.
  * With `bang: 1` it is a firecracker, which goes off a moment after it catches fire. The number is how big the
- * bang is. With `rocket: true` as well it first flies off, the way that its top points. With `gift: true` it is
- * wrapped, with a `ribbon` of another color (gift.js). A `sleigh: true` is made in sleigh.js.
+ * bang is. With `rocket: true` as well it first flies off, the way that its top points.
+ * With `candy: true` it is a stick of candy cane, and with `ginger: true` gingerbread. With `gift: true`
+ * it is wrapped, with a `ribbon` of another color (gift.js). A `sleigh: true` is made in sleigh.js.
  */
-export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false, angle = 0, ice = false, bang = 0, rocket = false, gift = false, ribbon }, { RAPIER, world, physics }) {
+export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false, angle = 0, ice = false, bang = 0, rocket = false, candy = false, ginger = false, gift = false, ribbon }, { RAPIER, world, physics }) {
   const corners = (a, b) => [{ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b }];
   // Cans slip off each other, and dominoes tip over instead of sliding.
   const friction = ice ? 0.02 : can ? 0.2 : pips ? 1.4 : 0.6;
@@ -65,6 +67,8 @@ export function makeBlock({ x, y, w, h, density, color, book = false, can = fals
       for (const [px, py] of PIPS[count]) line([{ x: px * size * 0.52, y: (k ? -b / 2 : b / 2) + py * size * 0.52 }], size * 0.34, INK);
     });
   }
+  if (candy) stripes(art, a - LINE * fine * 0.4, b - LINE * fine * 0.4);
+  if (ginger) icing(art, a, b);
   if (ice) for (const [x0, y0, long] of [[-0.55, 0.15, 0.5], [-0.3, 0.05, 0.3], [0.15, -0.6, 0.35]]) line([{ x: x0 * a, y: y0 * b }, { x: (x0 + long) * a, y: y0 * b + long * a }], 0.06, 0xffffff);
   if (bang) {
     // Paper bands around it, and the fuse: on top, or below a rocket together with its fins.

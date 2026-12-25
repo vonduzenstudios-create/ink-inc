@@ -4,6 +4,7 @@ import { inset, lineGeometry, lineMaterial, outlinedShape, subdivide } from '../
 import { INK } from '../art/palette.js';
 import { hatch } from '../ink/geometry.js';
 import { areaFrom, grow, holdsPoint, piecesOf, ringsOf, seamed } from './clip.js';
+import { SnowCover } from './snowCover.js';
 
 const LINE = 0.16;
 const INNER = 0.055;
@@ -15,9 +16,13 @@ export class GroundArt {
   #whole; // its geometries before anything was erased
   #shape;
   #tufts;
+  #snow = null; // lies there instead of grass, in a level with `holiday`
 
-  /** @param rings its outline, and then any holes, which run the other way round */
-  constructor(rings, color, thorns) {
+  /**
+   * @param rings its outline, and then any holes, which run the other way round
+   * @param isOpen in a level with snow, tells whether nothing is above a place
+   */
+  constructor(rings, color, thorns, isOpen = null) {
     const [points, ...holes] = rings;
     // The drawn line straddles its path, so pull it in to end at the collider's edge.
     this.#shape = outlinedShape(inset(points, LINE / 2), color, { line: LINE, inner: INNER, gap: GAP });
@@ -29,8 +34,9 @@ export class GroundArt {
       for (const geometry of solid) geometry.dispose();
       for (const hole of holes) this.#shape.children[0].material.userData.soakFrom(hole, { asDrawn: true });
     }
-    this.#tufts = grassTufts(rings, color, thorns);
-    this.group.add(this.#shape, this.#tufts);
+    this.#snow = isOpen && new SnowCover(rings, thorns, isOpen);
+    this.#tufts = isOpen ? new THREE.Group() : grassTufts(rings, color, thorns);
+    this.group.add(this.#shape, this.#snow?.group ?? this.#tufts);
   }
 
   /** Draw what is left, given as pieces, after `erased` was taken away. Both are areas, see clip.js. */
@@ -38,6 +44,7 @@ export class GroundArt {
     const [paper] = this.#shape.children;
     for (const ring of ringsOf(erased)) paper.material.userData.soakFrom(ring);
     this.#swap(this.#geometriesOf(pieces));
+    this.#snow?.cut(erased);
     for (const blade of this.#tufts.children) {
       const { x, y } = blade.position;
       if (holdsPoint(erased, { x, y: y - 0.02 })) blade.scale.setScalar(0);
@@ -59,11 +66,13 @@ export class GroundArt {
   reset() {
     this.#shape.children[0].material.userData.soakAsDrawn();
     this.#swap(this.#whole);
+    this.#snow?.reset();
     for (const blade of this.#tufts.children) blade.scale.setScalar(1);
   }
 
   dispose() {
     for (const geometry of this.#whole) geometry.dispose();
+    this.#snow?.dispose();
   }
 
   #swap(geometries) {
