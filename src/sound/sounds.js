@@ -158,9 +158,17 @@ export const SOUNDS = {
   bang: { peak: 0.72, versions: 3, gap: 0.03, crowded: true, make: (v) => mix([shape(noise(0.12, 150 + v), pluck(0.0003, 0.012)), 1], [shape(filter(noise(0.9, 153 + v), 'low', 520), pluck(0.002, 0.13)), 1.6], [shape(glide(0.5, (t) => 130 * Math.exp(-t * 7) + 38), pluck(0.002, 0.11)), 1.1], [scatter(12, 156 + v, (random) => [shape(noise(0.02, random() * 900), pluck(0.0004, 0.004)), 0.25 * random() + 0.05, 0.12 + 0.6 * random()]), 0.8]) },
   rocket: { peak: 0.3, versions: 2, gap: 0.08, make: (v) => mix([shape(filter(noise(1.3, 160 + v), 'band', 2300, 0.7), swell(1.3, 0.5)), 1], [shape(glide(1.2, (t) => 520 + 900 * t + 40 * Math.sin(t * 70), 0.2), swell(1.2, 0.6)), 0.4, 0.1]) },
 
+  // What haunts a page, and pumpkins that burst.
+  boo: { peak: 0.26, versions: 2, most: 2, gap: 1.2, make: (v) => shape(blend([glide(1.3, (t) => 330 + 150 * Math.sin(Math.PI * Math.min(1, t * 0.9)) + 9 * Math.sin(t * 34) + v * 30, 0.25), 1], [filter(noise(1.3, 190 + v), 'band', 700, 2), 0.35]), swell(1.3, 0.4)) },
+  roar: { peak: 0.6, most: 1, gap: 2, make: () => shape(blend([filter(make(1.5, (t) => ((t * (62 + 26 * Math.sin(t * 2.1) + 5 * Math.sin(t * 61))) % 1) * 2 - 1), 'low', 900), 1], [filter(noise(1.5, 193), 'band', 420, 1.1), 0.8]), swell(1.5, 0.3)) },
+  stomp: { peak: 0.6, versions: 2, gap: 0.2, make: (v) => mix([knock([[41, 0.12, 1], [74, 0.07, 0.6]], { click: 0.5, seconds: 0.5, hiss: 700 })(v), 1], [shape(filter(noise(0.18, 196 + v), 'band', 1900, 1.5), pluck(0.001, 0.03)), 0.35, 0.05]) },
+  smash: { peak: 0.62, versions: 3, gap: 0.03, crowded: true, make: (v) => mix([knock([[116, 0.05, 1], [240, 0.03, 0.7]], { click: 0.8, seconds: 0.3, hiss: 1700 })(v), 1], [shape(filter(noise(0.45, 198 + v), 'band', 950, 0.8), pluck(0.004, 0.08)), 1], [scatter(8, 201 + v, (random) => [bubble(420 + 300 * random(), 170, 0.06), 0.4 * random() + 0.15, 0.05 + 0.3 * random()]), 0.7]) },
+  haunt: { peak: 0.46, make: () => mix([shape(glide(1.2, (t) => 880 - 420 * t + 26 * Math.sin(t * 40), 0.2), swell(1.2, 0.15)), 1], [shape(filter(noise(1, 205), 'band', 1300, 1), swell(1, 0.3)), 0.5]) },
+
   // Machines: the motor of a conveyor belt, and a toy train with its whistle.
   belt: { loop: true, peak: 0.13, make: () => blend([scratch(170, 2, 0.75, 170, 2), 1], [scratch(1300, 3, 0.9, 171, 2), 0.2], [scatter(16, 172, (random, i) => [ring(0.05, [[620, 0.01, 1], [240, 0.014, 0.8]]), 0.5, i * 0.12]), 0.5]) },
   train: { loop: true, peak: 0.24, make: () => scatter(8, 174, (random, i) => [shape(filter(noise(0.16, 175 + i), 'band', i % 4 ? 900 : 1300, 0.7), pluck(0.012, 0.045)), i % 4 ? 0.6 : 1, i * 0.22]) },
+  gobble: { peak: 0.26, versions: 2, gap: 0.4, make: (v) => shape(glide(0.55, (t) => 520 + v * 60 + 170 * Math.sin(t * 74) - 260 * t, 0.45), (t) => swell(0.55, 0.15)(t) * (0.45 + 0.55 * Math.abs(Math.sin(t * 37)))) },
   toot: { peak: 0.34, most: 1, gap: 0.5, make: () => { const whistle = (seconds) => shape(blend([glide(seconds, (t) => 740 + 6 * Math.sin(t * 40), 0.3), 1], [glide(seconds, (t) => 932 + 6 * Math.sin(t * 40), 0.3), 0.8]), swell(seconds, 0.2)); return mix([whistle(0.2), 1], [whistle(0.55), 1, 0.27]); } },
 
   // The classroom, in the scenes between the levels (see src/story).
@@ -192,6 +200,9 @@ export const SOUNDS = {
   kalimba: { bus: 'music', peak: 0.3, note: 76, most: 8, gap: 0, make: () => mix([ring(1.6, [[659.26, 0.38, 1], [1318.5, 0.12, 0.12], [659.26 * 5.4, 0.03, 0.14]]), 1], [shape(filter(noise(0.03, 120), 'low', 1800), pluck(0.001, 0.006)), 0.3]) },
   ukulele: { bus: 'music', peak: 0.3, note: 62, most: 10, gap: 0, make: () => filter(string(1.5, 293.66, { soft: 0.75, ringing: 0.9935, seed: 5 }), 'low', 2600) },
   bass: { bus: 'music', peak: 0.26, note: 40, most: 3, gap: 0, make: () => shape(ring(1.2, [[82.41, 0.38, 1], [164.8, 0.2, 0.35], [247.2, 0.08, 0.1]]), (t) => Math.min(1, t / 0.008)) },
+  // For the spooky tune: a saw that sings, and a small organ.
+  theremin: { bus: 'music', peak: 0.17, note: 69, most: 4, gap: 0, make: () => shape(glide(1.5, (t) => 440 * (1 + 0.012 * Math.min(1, t * 3) * Math.sin(t * 37)) - 30 * Math.exp(-t * 22), 0.12), (t) => Math.min(1, t / 0.07) * Math.min(1, (1.5 - t) / 0.7)) },
+  organ: { bus: 'music', peak: 0.13, note: 57, most: 10, gap: 0, make: () => shape(blend([ring(0.9, [[220, 3, 1], [440, 3, 0.55], [660, 3, 0.35], [880, 3, 0.2]]), 1]), (t) => Math.min(1, t / 0.012) * Math.exp(-t * 3.4)) },
   tap: { bus: 'music', peak: 0.2, versions: 3, note: 60, most: 3, gap: 0, make: knock([[930, 0.012, 1], [1480, 0.008, 0.5]], { click: 0.5, seconds: 0.07 }) },
   brush: { bus: 'music', peak: 0.14, note: 60, most: 3, gap: 0, make: () => shape(filter(noise(0.14, 125), 'band', 3300, 0.7), swell(0.14, 0.4)) },
 };

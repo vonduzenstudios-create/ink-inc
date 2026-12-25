@@ -1,7 +1,9 @@
 import { Mesh } from 'three';
+import { carve, ribs } from '../art/lampArt.js';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
 import { coinArt } from '../sea/treasure.js';
+import { makeCorn } from './corn.js';
 import { makeSnowball } from './snowball.js';
 
 const SIDES = 48;
@@ -14,6 +16,7 @@ const KINDS = {
   gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
   coin: { density: 45, bounce: 0.25, friction: 0.08, slick: true, color: DOOR, material: 'steel', draw: coinArt },
   cannonball: { density: 130, bounce: 0.1, friction: 0.5, drag: 3, color: 0x5d6678, material: 'stone', draw: gumballArt },
+  pumpkin: { density: 26, bounce: 0.08, friction: 0.7, color: 0xf08a24, material: 'apple', draw: pumpkinArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 
@@ -22,10 +25,11 @@ const arc = (r, from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => tur
 
 /**
  * A ball to play with: { x, y, r, kind, color, density }, where the kind is one of KINDS, which says the color and the density
- * if there are none, or `snow` (see snowball.js).
+ * if there are none, or `snow` (see snowball.js) or `corn` (see corn.js). i is its number.
  */
-export function makeBall(spec, tools) {
+export function makeBall(spec, tools, i = 0) {
   if (spec.kind === 'snow') return makeSnowball(spec, tools);
+  if (spec.kind === 'corn') return makeCorn(spec, tools, i);
   const { x, y, r, kind = 'rubber', color = KINDS[kind].color, density = KINDS[kind].density } = spec;
   const { RAPIER, world, physics } = tools;
   const { bounce, friction, slick = false, drag = 0.15, material, draw } = KINDS[kind];
@@ -77,6 +81,14 @@ function rubberArt(art, r) {
 /** Small and light, for heaps of them: only the light on it. */
 function gumballArt(art, r) {
   add(art, lineGeometry(arc(r * 0.6, 1.9, 2.7, 5), r * 0.16), 0xffffff, 0.017);
+}
+
+/** Ribs, a stem and a carved face, which turns with it. */
+function pumpkinArt(art, r) {
+  ribs(art, r, r);
+  carve(art, r * 0.95, r * 0.95, 0.03, 0x4a2417);
+  add(art, lineGeometry([{ x: -0.02, y: r * 0.98 }, { x: r * 0.1, y: r * 1.22 }], r * 0.24 + 0.08), INK, 0.021);
+  add(art, lineGeometry([{ x: -0.02, y: r * 0.98 }, { x: r * 0.09, y: r * 1.2 }], r * 0.24), 0x5f8a3a, 0.024);
 }
 
 /** Three holes for the fingers. */

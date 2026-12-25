@@ -28,7 +28,7 @@ export function liveThings({ drawing, level }, cache) {
     const material = drawnMaterial(stroke.parts.map(({ closed, fill }) => ({ closed, share: fill?.share ?? 0, weighs: !fill?.ink?.lift })));
     return { key: stroke, body: stroke.body, material, mass: stroke.body.mass(), size: cache.get(stroke), frame: frames.has(stroke) };
   });
-  const own = level.movers.filter(({ gone }) => !gone).map((mover) => ({
+  const own = level.movers.filter(({ gone, spook }) => !gone && !spook).map((mover) => ({
     key: mover, body: mover.body, material: mover.material ?? 'stone', mass: mover.body.mass(), size: reachOf(mover.outline), frame: false,
   }));
   return [...drawn, ...own];
