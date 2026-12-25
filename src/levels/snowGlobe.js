@@ -4,7 +4,7 @@ import { heap } from './toys.js';
 
 const R = 9;
 const MIDDLE = { x: 9, y: R };
-const LEFT = { y: 7, far: -5.4 };
+const LEFT = { y: 7, far: -5.4, pit: 4 }; // the snow that comes into the hall falls into the pit at its end
 const RIGHT = { y: 7, far: 21.6, rise: 1.5 };
 const TOP = 18.5;
 const SNOW = [0xffffff, 0xeaf3fb, 0xd9eaf7];
@@ -26,12 +26,14 @@ export const snowGlobe = {
   par: 1,
   brushes: [],
   tilt: { max: 40 },
-  time: 90,
-  bounds: { left: LEFT.far - 1, right: RIGHT.far + 1, bottom: -1.2, top: TOP + 0.5 },
+  time: 60,
+  bounds: { left: LEFT.far - LEFT.pit - 1, right: RIGHT.far + 1, bottom: -1.2, top: TOP + 0.5 },
+  holiday: { snow: 0.6 },
+  trees: [{ x: MIDDLE.x, y: 0.1, h: 11 }],
   solids: [
-    yard([[LEFT.far, LEFT.y + 1], [LEFT.far + 4, LEFT.y + 1], ...bowl, [RIGHT.far, RIGHT.y + RIGHT.rise]], 26),
-    { color: STONE, superglue: true, points: [[LEFT.far, TOP], [RIGHT.far, TOP], [RIGHT.far, 26], [LEFT.far, 26]].map(([x, y]) => ({ x, y })) },
-    glued(LEFT.far, LEFT.y + 3.8, LEFT.far + 4, TOP),
+    yard([[LEFT.far - LEFT.pit, LEFT.y - 1.6], [LEFT.far, LEFT.y - 1.6], [LEFT.far, LEFT.y + 1], [LEFT.far + 4, LEFT.y + 1], ...bowl, [RIGHT.far, RIGHT.y + RIGHT.rise]], 26),
+    { color: STONE, superglue: true, points: [[LEFT.far - LEFT.pit, TOP], [RIGHT.far, TOP], [RIGHT.far, 26], [LEFT.far - LEFT.pit, 26]].map(([x, y]) => ({ x, y })) },
+    glued(LEFT.far - LEFT.pit, LEFT.y + 3.8, LEFT.far + 4, TOP),
   ],
   gates: [{ x: LEFT.far + 3.4, y: LEFT.y + 1, h: 2.8, lock: 'red' }],
   keys: [{ x: RIGHT.far - 1.6, y: RIGHT.y + 2.2, lock: 'red' }],

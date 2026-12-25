@@ -32,8 +32,10 @@ export const theBigNight = {
   ink: { black: 90, whiteout: 15 },
   par: 30,
   brushes: ['fineTip', 'pen', 'marker'],
-  time: 180,
+  time: 170,
   bounds: { left: -2, right: RIGHT + 1, bottom: DISH.floor - 1.5, top: 21 },
+  holiday: { snow: 0.25, night: true, moon: { x: 28, y: 17.4, r: 1.6 }, lights: [[[GATE + 0.8, 8.4], [31, 7.4], [WALL.left, 9], [44, 7.6], [50, 9]]] },
+  trees: [{ x: 78, y: 0, h: 6 }, { x: 87.4, y: 0, h: 7.4 }],
   bookmarks: [{ x: 28, y: 0 }, { x: 40.5, y: 0 }],
   fires: [{ x: FIRE, y: 0, w: 1.5 }],
   solids: [

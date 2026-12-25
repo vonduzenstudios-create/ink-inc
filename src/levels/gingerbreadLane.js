@@ -32,8 +32,10 @@ export const gingerbreadLane = {
   ink: { black: 45 },
   par: 14,
   brushes: ['fineTip', 'pen'],
-  time: 80,
+  time: 140,
   bounds: { left: -2, right: GATE + 9, bottom: DISH.floor - 1.5, top: TOP + 7 },
+  holiday: { snow: 0.3, night: true, moon: { x: 27, y: 18, r: 1.5 }, lights: [[[31, 10.6], [38.5, 11.6], [46, 9.6], [54, 7.6], [GATE - 0.8, 6]]] },
+  trees: [{ x: 31.6, y: 3, h: 5 }, { x: 41, y: 2.2, h: 5.6 }, { x: 51.4, y: 1, h: 5 }],
   fires: [{ x: 4.4, y: TOP, w: 1.4 }],
   solids: [
     yard([

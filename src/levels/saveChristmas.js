@@ -21,11 +21,13 @@ export const saveChristmas = {
   ],
   spawn: { x: 16, y: 0.85 },
   exit: { x: 28, y: 0 },
-  ink: { black: 210, glue: 45, whiteout: 12, watercolor: 9 },
-  par: 80,
+  ink: { black: 390, glue: 45, whiteout: 12, watercolor: 9 },
+  par: 150,
   brushes: ['fineTip', 'pen', 'marker'],
-  time: 240,
+  time: 190,
   bounds: { left: -2, right: PILLAR.right + 1, bottom: PIT.floor - 1, top: 14 },
+  holiday: { snow: 0.35, night: true, moon: { x: 34, y: 11.6, r: 1.3 }, lights: [[[CLIFF.right, 8], [12, 7], [18, 8.4], [24, 7.4], [30, 8.2]]] },
+  trees: [{ x: 10.4, y: 0, h: 5.2 }, { x: 1.6, y: CLIFF.y, h: 4 }, { x: 53.4, y: PILLAR.y, h: 3.8 }],
   fires: [{ x: 38, y: 0, w: 1.4 }],
   solids: [
     {

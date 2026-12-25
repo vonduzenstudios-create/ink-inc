@@ -22,10 +22,12 @@ export const runawaySleigh = {
   spawn: { x: 1, y: HIGH + 0.85 },
   exit: { x: 98, y: LOW },
   ink: { black: 45, whiteout: 9 },
-  par: 12,
+  par: 6,
   brushes: ['pen', 'marker'],
   time: 60,
   bounds: { left: -2, right: RIGHT + 1, bottom: CANYON.floor - 1, top: HIGH + 8 },
+  holiday: { snow: 0.6, night: 0.5, moon: { x: 36, y: 17.6, r: 1.6 } },
+  trees: [[4, 16.8, 5], [17, 13, 4.6], [27, 6.4, 5.4], [38.6, 4.8, 4.4], [54, -0.6, 5], [67, LOW, 5.6], [80, LOW, 6.4], [90, LOW, 5]].map(([x, y, h]) => ({ x, y, h })),
   solids: [
     { ...yard([
       ...HILL, [CANYON.left, CANYON.floor], [CANYON.right, CANYON.floor], ...FAR,
