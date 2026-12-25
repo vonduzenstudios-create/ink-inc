@@ -7,13 +7,13 @@ import { makeSnowball } from './snowball.js';
 const SIDES = 48;
 const LINE = 0.13;
 
-/** What a ball can be, which src/replay/format.js knows too. The density is in kg per square metre, and water is 38. bounce is the share of its speed it keeps. */
+/** What a ball can be, which src/replay/format.js knows too. The density is in kg per square metre, and water is 38. bounce is the share of its speed it keeps, and drag how soon it stops rolling. */
 const KINDS = {
   beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
   rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
   gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
   coin: { density: 45, bounce: 0.25, friction: 0.08, slick: true, color: DOOR, material: 'steel', draw: coinArt },
-  cannonball: { density: 130, bounce: 0.1, friction: 0.5, color: 0x5d6678, material: 'stone', draw: gumballArt },
+  cannonball: { density: 130, bounce: 0.1, friction: 0.5, drag: 3, color: 0x5d6678, material: 'stone', draw: gumballArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 
@@ -28,9 +28,9 @@ export function makeBall(spec, tools) {
   if (spec.kind === 'snow') return makeSnowball(spec, tools);
   const { x, y, r, kind = 'rubber', color = KINDS[kind].color, density = KINDS[kind].density } = spec;
   const { RAPIER, world, physics } = tools;
-  const { bounce, friction, slick = false, material, draw } = KINDS[kind];
+  const { bounce, friction, slick = false, drag = 0.15, material, draw } = KINDS[kind];
   const outline = Array.from({ length: SIDES }, (_, i) => turn(r, (i / SIDES) * Math.PI * 2));
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(0.15));
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setCcdEnabled(true).setAngularDamping(drag));
   world.createCollider(
     RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap((p) => [p.x, p.y])))
       .setDensity(density)

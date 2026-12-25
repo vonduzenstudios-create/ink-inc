@@ -110,6 +110,7 @@ export class Motor {
     this.lastWallSide = 0;
     this.lastWallJump = null; // { side, x } of the wall last jumped from
     this.steerLock = 0;
+    this.flung = 0; // seconds in which they can't stand on anything, because they are being shot out of it
     this.grabCooldown = 0;
     this.fallSpeed = 0;
     this.stepLift = 0; // how far the last step-up moved the body
@@ -187,6 +188,7 @@ export class Motor {
     this.sinceWall += dt;
     this.sinceJumpPress = input.jumpPressed ? 0 : this.sinceJumpPress + dt;
     this.steerLock = Math.max(0, this.steerLock - dt);
+    this.flung = Math.max(0, this.flung - dt);
     this.grabCooldown = Math.max(0, this.grabCooldown - dt);
     this.ropeCooldown = Math.max(0, this.ropeCooldown - dt);
     this.sinceBand += dt;
@@ -255,7 +257,7 @@ export class Motor {
     const leaving = hit ? (vel.x - under.x) * hit.normal.x + (vel.y - under.y) * hit.normal.y : 0;
     // Something that threw the player up has stopped, such as a seesaw: fly, don't stick.
     const thrown = wasGrounded && hit?.body?.isDynamic() && vel.y > MOVE.throwSpeed && leaving > MOVE.throwSpeed / 2;
-    const grounded = hit && !thrown && !(this.jumping && vel.y > under.y + 0.5) && (wasGrounded || leaving < 1);
+    const grounded = hit && !thrown && !this.flung && !(this.jumping && vel.y > under.y + 0.5) && (wasGrounded || leaving < 1);
 
     if (grounded) {
       this.ground = { ...hit, velocity: under };
@@ -541,6 +543,7 @@ export class Motor {
     this.jumping = false;
     this.gliding = !steers;
     this.steerLock = steers ? 0 : 0.35;
+    this.flung = 0.15;
     this.grabCooldown = MOVE.grabCooldown;
     this.sinceJumpPress = Infinity;
     this.body.setLinvel({ x, y }, true);

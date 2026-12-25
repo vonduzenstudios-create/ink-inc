@@ -161,7 +161,11 @@ export class Squid {
 
   /** It is heard when it is hit, and when an arm comes down. That is read off the artwork, as in a replay. */
   render() {
-    const { x } = this.art.position;
+    const { x, y } = this.art.position;
+    // They get smaller on their way down, or they would show in the ground under the water.
+    const shrink = (art, sunk, most) => art.scale.setScalar(Math.max(0.01, 1 - Math.max(0, sunk) / most));
+    shrink(this.art, this.y - y - 0.13, this.r * 5);
+    for (const { art, y: foot, h } of this.arms) shrink(art, foot - art.position.y, h + 1.5);
     const isHit = Math.abs(x - this.x) > 0.06;
     if (isHit && !this.wasHit) emit('splash', { x, y: this.y + this.r, speed: 12, size: 1.5 });
     this.wasHit = isHit;

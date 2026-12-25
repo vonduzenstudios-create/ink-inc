@@ -10,7 +10,7 @@ const SHELF = { left: 13.6, right: 17.4, y: -3 };
 export const deepBreath = {
   id: 'deep-breath',
   name: 'Deep Breath',
-  hint: ['Water is no trouble at all with the right hat. Three jewels lie down there, and so does their chest.', 'With the diving helmet, hold jump to swim up. Push the jewels into their chest. If one is stuck, get behind it, or draw it a ramp.'],
+  hint: ['Water is no trouble at all with the right hat. Three jewels lie down there, and so does their chest.', 'With the diving helmet, hold jump to swim up. Push the jewels into their chest. If one is stuck in the hole, get behind it, or draw it a ramp.'],
   spawn: { x: 1.2, y: 0.85 },
   exit: { x: 46, y: 0 },
   ink: { black: 45 },

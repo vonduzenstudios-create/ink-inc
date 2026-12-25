@@ -39,13 +39,14 @@ export const WATER_DENSITY = 38; // kg per square metre; the pen's ink is 42, so
  */
 export class Pool {
   /**
-   * @param specs [{ x, y, w, current }], where there is water at first: from the left end x to
+   * @param specs [{ x, y, w, current, full }], where there is water at first: from the left end x to
    * x + w, with the calm surface at y. current is the speed of a steady stream in metres per second.
+   * With `full: true` the rooms under it are full as well, as in a wreck. Usually they are dry, and water runs into them.
    * @param solids the level's ground
    * @param bounds of the page, if water should be able to get out of its place
    */
   constructor(specs, solids, gravity = 20, bounds = {}) {
-    this.specs = specs.map(({ x, y, w, current = 0 }) => ({ x, y, right: x + w, current }));
+    this.specs = specs.map(({ x, y, w, current = 0, full = false }) => ({ x, y, right: x + w, current, full }));
     this.level = Math.max(...specs.map(({ y }) => y));
     this.gravity = gravity;
     const [{ x, w }] = specs;
@@ -249,6 +250,7 @@ export class Pool {
       let c = this.firsts[i + 1] - 1;
       while (c >= this.firsts[i] && this.cells[c].floor >= spec.y) c--;
       if (c >= this.firsts[i]) seeds.push(c);
+      if (spec.full) while (--c >= this.firsts[i]) seeds.push(c);
     }
     return seeds;
   }

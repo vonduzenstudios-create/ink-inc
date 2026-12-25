@@ -22,6 +22,12 @@ export const plank = (left, bottom, right, top) => reef(left, bottom, right, top
 /** A jewel that lies on y. Water carries nothing this heavy. */
 export const gem = (x, y, i = 0, r = 0.5) => ({ x, y: y + r + 0.01, r, treasure: 'gem', color: GEMS[i % GEMS.length], density: 55 });
 
+/** Part of a wreck that is too tough to erase. */
+export const hull = (left, bottom, right, top) => ({ color: WOOD, permanent: true, points: box(left, bottom, right, top) });
+
+/** A cannon that is wide enough for the player, on the ground at y, with its back at x. */
+export const mortar = (x, y, angle, power) => ({ x, y: y + 1.3, angle, power, bore: 2, long: 2.4 });
+
 const LONG = 2.6;
 
 /** A cannon on the ground at y, with (x, y) under its back wheel, and where a ball in it lies. */
