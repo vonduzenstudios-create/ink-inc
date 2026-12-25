@@ -4,7 +4,7 @@ import { box, clouds, glued, yard } from './shapes.js';
 const CHURCH = { left: -1, right: 10.2, door: 2.8 };
 const HOUSE = { left: 19, right: 27, floor: 5.2, thick: 0.7 };
 const SHED = { left: 40, right: 45.4, roof: 3, wall: 0.7 };
-const WELL = { left: 52, right: 54.25, floor: -6 };
+const WELL = { left: 52, right: 54.25, floor: -4.8 };
 const RIGHT = 61;
 
 /** A village at night, to explore. Its church is locked three times, and there is a key in the attic, in the shed and in the well. */

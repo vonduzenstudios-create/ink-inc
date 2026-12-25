@@ -3,7 +3,7 @@ import { box, clouds, glued, yard } from './shapes.js';
 import { bricks, cracker, heap, rocket } from './toys.js';
 
 const ROOF = { left: 5, right: 14, high: 9.6, low: 7.4, thick: 0.6, top: 13 };
-const DISH = { x: 18, half: 2, floor: -1.4 };
+const DISH = { x: 18, half: 2, floor: -2 };
 const GATE = 24;
 const WALL = { left: 36, right: 38, y: 6.4 };
 const FIRE = 44;
@@ -41,12 +41,12 @@ export const theBigNight = {
     { color: STONE, superglue: true, permanent: true, points: poly([ROOF.left, ROOF.high - ROOF.thick], [ROOF.right, ROOF.low - ROOF.thick], [ROOF.right, ROOF.low], [ROOF.left + 0.6, ROOF.high], [ROOF.left + 0.6, ROOF.top + 1], [ROOF.left, ROOF.top + 1]) },
     glued(ROOF.right, ROOF.low - ROOF.thick, ROOF.right + 0.45, ROOF.top),
     { color: STONE, superglue: true, permanent: true, points: box(GATE - 0.8, 2.8, GATE + 0.8, 30) },
-    glued(29.6, 2.5, 30, 2.9),
-    glued(33.8, 2.5, 34.2, 2.9),
+    glued(29.6, 1.8, 30, 2.2),
+    glued(33.8, 1.8, 34.2, 2.2),
     ...TREE.tiers.map(tier),
     { color: STONE, superglue: true, permanent: true, points: box(END - 0.2, 4.2, END + 2.2, 30) },
   ],
-  scales: [{ x: DISH.x, y: DISH.floor, w: 3, needs: 90, lock: 'red', wire: [[DISH.x + 1.7, DISH.floor - 0.4], [GATE, DISH.floor - 0.4], [GATE, -0.2]] }],
+  scales: [{ x: DISH.x, y: DISH.floor, w: 3, needs: 75, lock: 'red', wire: [[DISH.x + 1.7, DISH.floor - 0.4], [GATE, DISH.floor - 0.4], [GATE, -0.2]] }],
   gates: [{ x: GATE, y: 0, h: 2.8, lock: 'red' }],
   blocks: [
     ...[0, 1, 2, 3, 4, 5].map((i) => cracker(53.5 + i * 1.8, 0, { h: 0.9, density: i ? 14 : 150, bang: 1.2, color: COLORS[i % 5] })),
