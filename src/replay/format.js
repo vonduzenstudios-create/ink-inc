@@ -367,7 +367,7 @@ export function checkLevel(level) {
   check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
-  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'bowling', 'snow'].includes(kind)), 'level');
+  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'coin', 'cannonball', 'bowling', 'snow'].includes(kind)), 'level');
   check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
   check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.wheels ?? []).every(({ r, seats = 6 }) => r >= 1 && r <= 50 && Number.isInteger(seats) && seats >= 1 && seats <= 24), 'level');
@@ -399,6 +399,21 @@ export function checkLevel(level) {
     place({ x, y });
     check(w >= 1 && w <= 200, 'level');
   }
+  for (const { x, y, angle = 0, power = 1, bore = 1, long = 1 } of list(level.cannons ?? [], 20)) {
+    place({ x, y });
+    check(Math.abs(angle) <= 7 && power > 0 && power <= 60 && bore >= 0.4 && bore <= 20 && long >= 0.5 && long <= 30, 'level');
+  }
+  for (const { x, y, w = 9, deep = 1, up = 5, down = 1, spout = 1, phase = 0 } of list(level.whales ?? [], 10)) {
+    place({ x, y });
+    check(w >= 2 && w <= 60 && deep >= 0 && deep <= 50 && up >= 2 && up <= 600 && down >= 0 && down <= 600 && phase >= 0 && phase <= 2000 && spout > 0 && spout <= 60, 'level');
+  }
+  for (const { x, y, r = 1, hits = 1, arms = [] } of list(level.squids ?? [], 5)) {
+    place({ x, y });
+    check(r >= 0.5 && r <= 10 && Number.isInteger(hits) && hits >= 1 && hits <= 50, 'level');
+    list(arms, 12).forEach(place);
+    check(arms.every(({ h, every = 5, phase = 0, slams = 0 }) => h >= 1 && h <= 40 && every >= 0.5 && every <= 600 && phase >= 0 && phase <= 2000 && [-1, 0, 1].includes(slams)), 'level');
+  }
+  list(level.helmets ?? [], 20).forEach(place);
   if (level.basket !== undefined) place(level.basket);
   check(basketsOf(level).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check([...(level.windows ?? []), ...(level.rooms ?? [])].every(({ w = 1, h = 1 }) => w > 0 && w <= 100 && h > 0 && h <= 100), 'level');

@@ -1,6 +1,7 @@
 import { Mesh } from 'three';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, GRASS, INK, STONE } from '../art/palette.js';
+import { coinArt } from '../sea/treasure.js';
 import { makeSnowball } from './snowball.js';
 
 const SIDES = 48;
@@ -11,6 +12,8 @@ const KINDS = {
   beach: { density: 5, bounce: 0.75, friction: 0.7, color: DOOR, material: 'hollow', draw: beachArt },
   rubber: { density: 18, bounce: 0.86, friction: 0.9, color: APPLE, material: 'apple', draw: rubberArt },
   gumball: { density: 25, bounce: 0.2, friction: 0.08, slick: true, color: APPLE, material: 'apple', draw: gumballArt },
+  coin: { density: 45, bounce: 0.25, friction: 0.08, slick: true, color: DOOR, material: 'steel', draw: coinArt },
+  cannonball: { density: 130, bounce: 0.1, friction: 0.5, color: 0x5d6678, material: 'stone', draw: gumballArt },
   bowling: { density: 85, bounce: 0.05, friction: 0.6, color: STONE, material: 'stone', draw: bowlingArt },
 };
 

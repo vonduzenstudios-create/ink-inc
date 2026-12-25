@@ -27,7 +27,7 @@ const PIPS = [
  * With `bang: 1` it is a firecracker, which goes off a moment after it catches fire. The number is how big the
  * bang is. With `rocket: true` as well it first flies off, the way that its top points.
  * With `candy: true` it is a stick of candy cane, and with `ginger: true` gingerbread. With `gift: true`
- * it is wrapped, with a `ribbon` of another color (gift.js). A `sleigh: true` is made in sleigh.js.
+ * it is wrapped, with a `ribbon` of another color (gift.js). A `sleigh: true` is made in sleigh.js, and a `ship: true` or `mast: true` in src/sea/ship.js.
  * Cans slip off each other, and dominoes tip over instead of sliding. `friction` says otherwise.
  */
 export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false, angle = 0, ice = false, bang = 0, rocket = false, candy = false, ginger = false, gift = false, ribbon, friction = ice ? 0.02 : can ? 0.2 : pips ? 1.4 : 0.6 }, { RAPIER, world, physics }) {

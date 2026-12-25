@@ -196,6 +196,7 @@ export class Playback {
     if (frame < this.run.exit) this.level.exit.reset();
     for (const bookmark of this.level.bookmarks) bookmark.reset();
     for (const key of this.level.locks.keys) key.reset();
+    for (const helmet of this.level.sea.helmets) helmet.reset();
   }
 
   #playEvents(frame, jumped) {
@@ -320,6 +321,10 @@ export class Playback {
     }
     const { locks } = this.level;
     for (const key of locks.keys) if (!key.isTaken && this.#wasAt(key, frame)) key.take();
+    const { sea } = this.level;
+    for (const helmet of sea.helmets) if (!helmet.isTaken && this.#wasAt(helmet, frame)) helmet.take();
+    this.ghost.diver = sea.isDiver;
+    sea.render(this.isRunning ? realDt * this.speed : 0);
     locks.render(realDt, { ...this.ghost.position, facing: this.ghost.motor.facing });
     const leaving = frame >= this.run.exit && Math.abs(this.ghost.position.x - exit.x) < 0.12;
     if (leaving) exit.shut();

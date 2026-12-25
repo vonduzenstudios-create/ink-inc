@@ -11,6 +11,8 @@ import { ExitDoor } from './exitDoor.js';
 import { Fir } from './fir.js';
 import { makeGift } from './gift.js';
 import { basketsOf, isDelivered } from './goal.js';
+import { Sea } from '../sea/index.js';
+import { makeMast, makeShip } from '../sea/ship.js';
 import { FerrisWheel } from './ferris.js';
 import { Ground } from './ground.js';
 import { Locks } from './locks.js';
@@ -27,6 +29,8 @@ import { roomArt, windowArt } from './windows.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
+/** What makes the blocks that are something special. */
+const MADE_BY = [['sleigh', makeSleigh], ['ship', makeShip], ['mast', makeMast]];
 
 /** Build a level's colliders and artwork from its description (see src/levels). */
 export function buildLevel(data, { RAPIER, world, physics, scene }) {
@@ -45,7 +49,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(thing.art);
     movable.push(thing);
   };
-  for (const spec of data.blocks ?? []) addMovable((spec.sleigh ? makeSleigh : makeBlock)(spec, { RAPIER, world, physics }));
+  for (const spec of data.blocks ?? []) addMovable((MADE_BY.find(([key]) => spec[key])?.[1] ?? makeBlock)(spec, { RAPIER, world, physics }));
   for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
@@ -113,6 +117,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const art of [...locks.movers.map((mover) => mover.art), ...locks.scenery]) root.add(art);
   movers.push(...locks.movers);
 
+  const sea = new Sea(data, { RAPIER, world, physics });
+  for (const art of [...sea.movers.map((mover) => mover.art), ...sea.scenery]) root.add(art);
+  movers.push(...sea.movers);
+
   return {
     /** All of the level's artwork. */
     root,
@@ -130,6 +138,8 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     snowballs: balls.filter(({ snow }) => snow),
     /** Keys, gates and scales, belts and trains. */
     locks,
+    /** Cannons, whales, squids and diving helmets. */
+    sea,
     /** Where the player starts over once they have been there. */
     bookmarks,
     thorns,
@@ -169,6 +179,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
       exit?.reset();
       for (const bookmark of bookmarks) bookmark.reset();
       locks.reset();
+      sea.reset();
     },
     /** Remove the artwork. The bodies go away with the physics world. */
     dispose() {

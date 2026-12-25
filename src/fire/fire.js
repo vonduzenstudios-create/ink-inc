@@ -29,7 +29,9 @@ export class Fire {
   /** How badly the player is burned, from 0 to 1. */
   singe = 0;
 
-  constructor({ fires = [], paper = null }, { drawing, movers, getWeather, burnUp }) {
+  /** @param cannons those whose fuses can burn, see src/sea/cannon.js */
+  constructor({ fires = [], paper = null }, { drawing, movers, getWeather, burnUp, cannons = [] }) {
+    this.cannons = cannons;
     this.hearths = fires.map(({ x, y, w = 1, out = false }) => ({ x, y, w, cold: out, out, change: 0 }));
     this.paper = paper ? new PaperFire(paper) : null;
     this.drawing = drawing;
@@ -84,6 +86,7 @@ export class Fire {
     return [
       ...this.hearths.filter(({ out }) => !out).flatMap(flamesOf),
       ...this.kindling.spots.filter(({ age }) => age >= 0).map(({ x, y, age, lasts }) => ({ x, y, size: sizeAt(age, lasts) })),
+      ...this.cannons.filter(({ isLit }) => isLit).map(({ fuse }) => ({ ...fuse, size: 0.6 })),
     ];
   }
 
@@ -109,6 +112,7 @@ export class Fire {
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
     this.#melt(lit, dt);
+    for (const cannon of this.cannons) cannon.warm(lit);
     for (const cracker of this.crackers) {
       if (cracker.gone) continue;
       const stage = stageOf(cracker, this.kindling.ageOf(cracker));

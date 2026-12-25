@@ -9,7 +9,7 @@ const LEAN = 0.18; // how much further out the rim is than the floor, on each si
 /**
  * A basket that never moves. (x, y) is the middle of its floor, and w by h the room inside. With `sack: true` it is
  * a red sack with a white rim. With `hang: true` it is only a dotted frame in the air, in
- * which ornaments have to hang.
+ * which ornaments have to hang. With `chest: true` it is an open treasure chest.
  */
 export class Basket {
   group = new THREE.Group();
@@ -20,7 +20,7 @@ export class Basket {
       this.#frame(spec);
       return;
     }
-    const { x, y, w, h, sack = false } = spec;
+    const { x, y, w, h, sack = false, chest = false } = spec;
     const color = sack ? APPLE : WOOD;
     const [a, b] = [w / 2, w / 2 + LEAN];
     const side = (k) => {
@@ -62,11 +62,28 @@ export class Basket {
         }
       }
     }
+    if (chest) this.#lid(x, y + h, b + WALL, h);
     if (tag !== null) {
       const art = tagArt(tag, 0.34);
       art.position.set(x - b - WALL / 2, y + h * 0.45, 2.4);
       this.group.add(art);
     }
+  }
+
+  /** The lid of a chest, open behind it, and golden bands on its sides. */
+  #lid(x, top, half, h) {
+    const lid = outlinedShape([{ x: x - half, y: top - 0.1 }, { x: x + half, y: top - 0.1 }, { x: x + half, y: top + 0.5 }, { x: x + half - 0.3, y: top + 0.85 }, { x: x - half + 0.3, y: top + 0.85 }, { x: x - half, y: top + 0.5 }], WOOD, { line: 0.12, inner: 0.04, gap: 0.12 });
+    lid.position.z = -1.2;
+    this.group.add(lid);
+    const band = (points, width, z) => {
+      for (const [more, tint, up] of [[0.08, INK, 0], [0, DOOR, 0.01]]) {
+        const mesh = new THREE.Mesh(lineGeometry(points, width + more), lineMaterial(tint));
+        mesh.position.z = z + up;
+        this.group.add(mesh);
+      }
+    };
+    for (const k of [-0.5, 0.5]) band([{ x: x + k * half, y: top }, { x: x + k * half, y: top + 0.76 }], 0.13, -1.1);
+    for (const k of [-1, 1]) band([{ x: x + k * (half - 0.1), y: top }, { x: x + k * (half - 0.1), y: top - Math.min(0.3, h * 0.3) }], 0.14, 2.1);
   }
 
   /** Dashes around the room for ornaments. */

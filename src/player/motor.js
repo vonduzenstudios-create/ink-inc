@@ -1,5 +1,5 @@
 import { BONES } from './poses.js';
-import { BODY, MOVE, PUSH } from './tuning.js';
+import { BODY, MOVE, PUSH, SWIM } from './tuning.js';
 import { ICY } from '../core/slippery.js';
 import { Senses } from './senses.js';
 
@@ -47,9 +47,11 @@ function toWorld(body, local) {
  * gets lower but keeps its feet and its position, which stays where the middle of a standing one is.
  */
 export class Motor {
-  constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null }) {
+  constructor({ RAPIER, world, spawn, isAfloat = () => false, findRope = () => null, isUnderWater = () => false }) {
     this.findRope = findRope; // looks for a rope near the hands, see Cords.within
     this.isAfloat = isAfloat; // tells whether water holds up a body
+    this.isUnderWater = isUnderWater;
+    this.diver = false; // whether they wear a diving helmet. The game sets it
     this.world = world;
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
@@ -101,6 +103,7 @@ export class Motor {
     this.surfaceSpeed = 0; // along the ground, relative to it
     this.jumping = false; // rising from a jump that can still be cut short
     this.gliding = false; // on ice, or in the air since then
+    this.swimming = false; // under water, with a diving helmet
     this.sinceGround = Infinity;
     this.sinceJumpPress = Infinity;
     this.sinceWall = Infinity;
@@ -191,6 +194,13 @@ export class Motor {
     this.stepLift = 0;
     this.pushing = false;
     this.hold = null;
+    const wasSwimming = this.swimming;
+    this.swimming = this.diver && this.isUnderWater(pos);
+    if (this.swimming) this.lastWallJump = null;
+    else if (wasSwimming && this.state !== 'ground' && vel.y > 0 && (input.jumpHeld || input.up)) {
+      vel.y = MOVE.jumpSpeed * SWIM.leap;
+      this.jumping = false;
+    }
     if (!input.x) this.stuckTime = 0;
 
     if (this.state === 'hang') this.updateHang(dt, input, pos, vel);
@@ -205,7 +215,8 @@ export class Motor {
   updateFree(dt, input, pos, vel) {
     if (this.crouching && !input.down && this.senses.canStand(pos)) this.setCrouch(false);
     if (this.tryRope(input, pos, vel)) return;
-    this.senseGround(pos, vel);
+    if (this.swimming && (input.jumpHeld || input.up)) this.pushOff();
+    else this.senseGround(pos, vel);
     if (this.state === 'ground' && input.down && !this.crouching) this.setCrouch(true);
     if (this.crouching) {
       const ahead = this.facing * 0.4 + vel.x * 0.07;
@@ -278,7 +289,7 @@ export class Motor {
     this.surfaceSpeed = before;
     const carry = this.carry(tangent);
 
-    let target = input.x * (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed);
+    let target = input.x * (this.crouching ? MOVE.crouchSpeed : this.swimming ? SWIM.walkSpeed : MOVE.runSpeed);
     let rate = MOVE.groundAccel;
     if (this.crouching) rate = this.crouchRate(before, input);
     else if (!input.x) rate = MOVE.groundBrake;
@@ -498,7 +509,49 @@ export class Motor {
     this.emit('jump');
   }
 
+  /** A diver swims up from the ground. */
+  pushOff() {
+    if (this.state === 'ground') {
+      this.enter('air');
+      this.emit('jump');
+    }
+    this.ground = this.carrier = null;
+    this.skidding = false;
+    this.sinceGround = this.sinceJumpPress = Infinity;
+  }
+
+  /** A diver swims: up while jump or up is held, down while down is, and otherwise they sink slowly. */
+  swim(dt, input, pos, vel) {
+    if (input.x) this.facing = input.x;
+    vel.x = approach(vel.x, input.x * SWIM.speed, SWIM.accel * dt);
+    const goal = input.jumpHeld || input.up ? SWIM.rises : input.down ? -SWIM.dives : -SWIM.sinks;
+    vel.y = approach(vel.y, goal, SWIM.liftAccel * dt * (Math.abs(vel.y) > SWIM.dives ? 2 : 1));
+    this.jumping = this.gliding = false;
+    this.wall = null;
+    if (this.state === 'wall') this.enter('air');
+    this.fallSpeed = 0;
+    this.tryGrab(input, pos, vel);
+  }
+
+  /** Something throws them, such as a cannon. With `steers` they can steer right away. */
+  launch({ x, y }, { steers = false } = {}) {
+    this.leaveRope();
+    if (this.crouching && this.senses.canStand(this.body.translation())) this.setCrouch(false);
+    this.ledge = this.wall = this.ground = this.carrier = null;
+    this.jumping = false;
+    this.gliding = !steers;
+    this.steerLock = steers ? 0 : 0.35;
+    this.grabCooldown = MOVE.grabCooldown;
+    this.sinceJumpPress = Infinity;
+    this.body.setLinvel({ x, y }, true);
+    this.emit('jump');
+  }
+
   moveInAir(dt, input, pos, vel) {
+    if (this.swimming) {
+      this.swim(dt, input, pos, vel);
+      return;
+    }
     // Steering
     if (!this.steerLock) {
       const target = input.x * MOVE.runSpeed;
