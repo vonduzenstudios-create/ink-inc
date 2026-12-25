@@ -1,3 +1,4 @@
+import { CHOCOLATE } from '../core/easter/chocolate.js';
 import { emit } from '../core/events.js';
 import { dist } from '../ink/geometry.js';
 import { BODY } from '../player/tuning.js';
@@ -37,6 +38,7 @@ export class Fire {
     this.movers = movers;
     this.crackers = movers.filter(({ bang }) => bang);
     this.snowballs = movers.filter(({ snow }) => snow);
+    this.chocolate = movers.filter(({ choco }) => choco);
     this.burnUp = burnUp;
     this.kindling = new Kindling({
       getStrokes: () => drawing.strokes,
@@ -106,6 +108,7 @@ export class Fire {
       if ([[0, 0], [0, -0.7], [-0.7, -0.5], [0.7, -0.5]].some(([dx, dy]) => this.#heatAt(x + dx * ball.r, y + dy * ball.r))) ball.melt(dt);
     }
     const lit = this.kindling.spots.filter(({ age }) => age >= 0);
+    for (const piece of this.chocolate) this.#soften(piece, lit, dt);
     if (this.paper) for (const { x, y } of lit) this.paper.warm(x, y, dt);
     for (const hearth of this.hearths) this.#tend(hearth, lit, dt);
     this.#melt(lit, dt);
@@ -115,6 +118,18 @@ export class Fire {
       if (stage === 'fly') thrust(cracker.body, dt);
       if (stage === 'bang') this.#goOff(cracker);
     }
+  }
+
+  /** Chocolate melts over a fire, and beside what burns. */
+  #soften(piece, lit, dt) {
+    if (piece.gone) return;
+    const { x, y } = piece.body.translation();
+    const [a, b] = [piece.outline[1].x, piece.r];
+    const isHot = [-1, -0.5, 0, 0.5, 1].some((u) => this.#heatAt(x + u * (a + 0.1), y - b)) || lit.some((spot) => Math.abs(spot.x - x) < a + 0.4 && Math.abs(spot.y - y) < b + 0.4);
+    if (!isHot || !piece.melt(dt)) return;
+    this.burnUp(piece);
+    emit('splat', { x, y: y - b, size: 1.6, color: CHOCOLATE });
+    emit('sound', { name: 'dissolve', x, y });
   }
 
   /** A firecracker or a rocket goes off. */

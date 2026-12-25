@@ -27,7 +27,7 @@ export class Recorder {
     on('pour', (pour) => this.#onPour(pour));
     on('paint', (paint) => this.#onPaint(paint));
     on('paintGone', (paint) => this.#onPaintGone(paint));
-    for (const type of ['snap', 'pop']) on(type, ({ x, y }) => this.#event(type, cm(x), cm(y)));
+    for (const type of ['snap', 'pop', 'crack']) on(type, ({ x, y }) => this.#event(type, cm(x), cm(y)));
   }
 
   /** Forget the last run and start a new one. Call it when the level is in place. */
@@ -42,7 +42,7 @@ export class Recorder {
       exit: 0,
       player: emptyTracks([...PLAYER_TRACKS, 'breath']),
       tilt: [],
-      movers: this.#game.level.movers.map(({ snow }) => emptyTracks(snow ? [...BODY_TRACKS, 'r'] : BODY_TRACKS)),
+      movers: this.#game.level.movers.map(({ snow, sized = snow }) => emptyTracks(sized ? [...BODY_TRACKS, 'r'] : BODY_TRACKS)),
       bodies: [],
       lines: [],
       pours: [],
@@ -126,10 +126,10 @@ export class Recorder {
     news = this.#watchFire() || news;
     this.#readPlayer(row);
     row.push([run.tilt, Math.round((this.#game.tilt?.angle ?? 0) / TILT)]);
-    this.#game.level.movers.forEach(({ body, snow, r }, i) => {
+    this.#game.level.movers.forEach(({ body, snow, sized = snow, r }, i) => {
       run.movers[i] ??= restingTracks(body, run.frames);
       readBody(run.movers[i], body, row);
-      if (snow) row.push([run.movers[i].r, cm(r)]);
+      if (sized) row.push([run.movers[i].r, cm(r)]);
     });
     for (const event of this.#game.player.motor.events) {
       if (this.heard.has(event)) continue;

@@ -115,6 +115,15 @@ export class Motor {
     this.events = [];
   }
 
+  /** Something threw them: let go of everything and fly on as fast as the body moves. */
+  fly() {
+    if (this.grip) this.leaveRope();
+    if (this.crouching) this.setCrouch(false);
+    this.enter('air');
+    this.velocity = { ...this.body.linvel() };
+    Object.assign(this, { ground: null, carrier: null, wall: null, ledge: null, jumping: false, sinceGround: Infinity, sinceWall: Infinity, grabCooldown: MOVE.grabCooldown });
+  }
+
   setCrouch(crouched) {
     this.crouching = crouched;
     this.sliding = false; // on after crouching at a run

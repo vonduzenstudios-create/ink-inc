@@ -13,6 +13,7 @@ import { Splats } from './splats.js';
 // A jump on flat ground lands at just under 16, so only real drops leave a splat.
 const SPLAT_LANDING = 16.8;
 const SPLAT_KNOCK = 10;
+const YOLK = 0xf2b632;
 
 /**
  * Everything that makes the world look like a living notebook page.
@@ -43,6 +44,7 @@ export class Visuals {
     this.cursor = new Cursor(view);
     on('land', (e) => this.#onLand(e));
     on('splat', ({ x, y, size, color }) => this.#onSplat(x, y, size, color));
+    on('crack', ({ x, y, size = 0.5 }) => this.splats.add(x, y, 1 + size, YOLK));
     for (const type of ['snap', 'pop']) on(type, ({ x, y, color }) => this.splats.add(x, y, 1.1, color));
   }
 
