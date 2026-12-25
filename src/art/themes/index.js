@@ -22,8 +22,8 @@ import { thanksgiving } from './thanksgiving.js';
  *   door      ({ width, height, locked, settings }) => { leaf, frame }  what hangs on the door of the exit and turns with it, around the
  *             lower left corner of the door, and what stays on its frame, around the middle of the doorstep
  *   scene     (settings, data) => ({ group, render })  everything else, in world metres: behind the game with a z between -8 and
- *             -2, or in front of it with one above 4. render(dt, player) is called for each frame, also in replays. dt is
- *             game time, and player is { x, y }. Everything in the group is disposed with the level.
+ *             -2, or in front of it with one above 4. render(dt, player, lights) is called for each frame, also in replays. dt is
+ *             game time, player is { x, y }, and lights is what burns, as [{ x, y, r }] (see darkness.js). Everything in the group is disposed with the level.
  *             viewPlane.js makes sheets of mist, light or darkness.
  *   costumes  { pumpkin: (art, { r, w, h, color, spec }) => render }  what crates, blocks, balls, boulders and apples can be
  *             dressed as: a level says `costume: 'pumpkin'` on one of them. art is the shape with its outline,
@@ -100,8 +100,8 @@ class Look {
     if (render) this.#renders.push(render);
   }
 
-  /** dt is game time, and player is where they are. */
-  render(dt, player) {
-    for (const render of this.#renders) render(dt, player);
+  /** dt is game time, player is where they are, and lights is what burns, as [{ x, y, r }]. isOpen tells whether the exit is. */
+  render(dt, player, lights = [], isOpen = true) {
+    for (const render of this.#renders) render(dt, player, lights, isOpen);
   }
 }

@@ -69,7 +69,7 @@ export class Sound {
       this.#play('splash', { gain: big, rate: Math.min(1.7, 1.35 - big * 0.45), bright: 0.5 + big / 2 }, { x, y });
     });
     on('douse', (at) => this.#play('sizzle', { rate: 0.85 + Math.random() * 0.4 }, at));
-    on('burnUp', (at) => (at.bang ? this.#play('bang', { gain: Math.min(1.3, 0.75 * Math.sqrt(at.bang) + 0.25), rate: 0.9 + Math.random() * 0.25 }, at) : this.#play('collapse', {}, at)));
+    on('burnUp', (at) => (at.bang ? this.#play('bang', { gain: Math.min(1.3, 0.75 * Math.sqrt(at.bang) + 0.25), rate: 0.9 + Math.random() * 0.25 }, at) : this.#play(at.smash ? 'smash' : 'collapse', at.smash ? { rate: 1.5 - Math.min(0.8, at.smash * 0.45) } : {}, at)));
     on('key', ({ x, y }) => this.#play('latch', { rate: 1.4 }, { x, y }));
     on('gate', ({ x, y }) => this.#play('door', { rate: 0.7 }, { x, y }));
     on('scale', ({ x, y, isDown }) => this.#play('latch', { rate: isDown ? 0.7 : 0.9 }, { x, y }));
@@ -305,7 +305,7 @@ export class Sound {
     const saved = this.#saved;
     // Pieces of the ground join the others once they have been cut loose.
     level.movers.forEach((mover, i) => {
-      if (saved.movers.has(mover) || mover.gone || !run.movers[i]) return;
+      if (saved.movers.has(mover) || mover.gone || mover.spook || !run.movers[i]) return;
       const thing = savedMover(mover);
       saved.movers.set(mover, { thing, track: run.movers[i], from: 0 });
       saved.knocks.push(...savedKnocks(thing, run.movers[i], 0, playback.tiltAt));

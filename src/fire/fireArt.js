@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { lineGeometry, lineMaterial, outlinedShape, subdivide } from '../art/lines.js';
 import { INK, WOOD } from '../art/palette.js';
-import { on } from '../core/events.js';
+import { page } from '../art/page.js';
+import { emit, on } from '../core/events.js';
 import { InkStrokes } from '../player/inkStrokes.js';
+import { lampArt } from '../art/lampArt.js';
 import { BangArt } from './bangArt.js';
 import { BurntArt } from './burntArt.js';
 import { FlamesArt } from './flamesArt.js';
@@ -14,6 +16,7 @@ const STEAM = 0.75; // seconds that a puff lasts
 const BLACK = new THREE.Color(INK);
 const EMBER = new THREE.Color(0xff6a1f);
 const GLOW = new THREE.Color(0xffc23c);
+const CHUNKS_FALL = 20; // metres per second squared
 const DAMP = new THREE.Color(0x7fb2dd);
 
 /**
@@ -25,6 +28,7 @@ export class FireArt {
   #sparks = [];
   #steam = [];
   #due = 0;
+  #chunks = []; // of what has burst
   #extra = []; // flames that only burn in this frame
   #bangs = null; // made for the first firecracker that goes off
   #stopListening;
@@ -33,7 +37,7 @@ export class FireArt {
     this.source = source;
     this.getWind = getWind;
     this.group = new THREE.Group();
-    for (const hearth of source.hearths) this.group.add(woodpile(hearth));
+    for (const hearth of source.hearths) this.group.add(hearth.lamp ? lampArt(hearth, () => !hearth.out) : woodpile(hearth));
     root.add(this.group);
     this.over = new THREE.Group(); // not part of the level's art, which is sketched in line by line
     root.parent.add(this.over);
@@ -43,13 +47,14 @@ export class FireArt {
     this.strokes = new InkStrokes({ capacity: 14000 });
     this.strokes.mesh.position.z = 6.4;
     this.over.add(this.strokes.mesh);
-    const stops = [on('flames', (list) => this.#extra.push(...list)), on('douse', (at) => this.#puff(at)), on('burnUp', (at) => (at.bang ? this.#bang(at) : this.#collapse(at)))];
+    const stops = [on('flames', (list) => this.#extra.push(...list)), on('douse', (at) => this.#puff(at)), on('burnUp', (at) => (at.bang ? this.#bang(at) : at.smash ? this.#burst(at) : this.#collapse(at)))];
     this.#stopListening = () => stops.forEach((stop) => stop());
   }
 
   reset() {
     this.#sparks = [];
     this.#steam = [];
+    this.#chunks = [];
     this.#extra = [];
     this.#bangs?.clear();
     this.flames.clear();
@@ -86,6 +91,15 @@ export class FireArt {
       s.x += s.vx * dt;
     }
     this.#steam = this.#steam.filter(({ age }) => age < STEAM);
+    for (const c of this.#chunks) {
+      c.age += dt;
+      c.vx += page.down.value.x * CHUNKS_FALL * dt;
+      c.vy += page.down.value.y * CHUNKS_FALL * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.turn += c.spin * dt;
+    }
+    this.#chunks = this.#chunks.filter(({ age, life }) => age < life);
   }
 
   #spark(x, y, speed) {
@@ -108,9 +122,28 @@ export class FireArt {
     for (let i = 0; i < 26; i++) this.#spark(x + (Math.random() - 0.5) * 0.9, y + (Math.random() - 0.5) * 0.9, 1 + Math.random() * 3.5);
   }
 
+  /** Something bursts into pieces of its shell, and what was in it splatters the page. */
+  #burst({ x, y, smash: r, color = 0xf08a24 }) {
+    const shell = new THREE.Color(color);
+    const count = Math.min(26, 10 + Math.round(r * 14));
+    for (let i = 0; i < count && this.#chunks.length < 160; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const v = (2.5 + Math.random() * 6) * Math.sqrt(r + 0.4);
+      const out = Math.random() * r * 0.8;
+      this.#chunks.push({ x: x + Math.cos(a) * out, y: y + Math.sin(a) * out, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, turn: a, spin: (Math.random() - 0.5) * 16, age: 0, life: 0.8 + Math.random() * 0.6, size: r * (0.22 + 0.25 * Math.random()), color: shell });
+    }
+    emit('splat', { x, y, size: Math.min(1.6, r * 1.5), color });
+  }
+
   #draw() {
     const { strokes } = this;
     strokes.begin();
+    for (const { x, y, turn, age, life, size, color } of this.#chunks) {
+      const left = Math.min(1, (life - age) * 5);
+      const curve = Array.from({ length: 6 }, (_, i) => turn + (i / 5 - 0.5) * 1.5).map((a) => ({ x: x + (Math.cos(a) - Math.cos(turn)) * size * 1.4, y: y + (Math.sin(a) - Math.sin(turn)) * size * 1.4 }));
+      strokes.line(curve, () => (size * 0.5 + 0.1) * left, BLACK);
+      strokes.line(curve, () => size * 0.5 * left, color);
+    }
     for (const { x, y, vx, vy, age, life, size } of this.#sparks) {
       const thin = 1 - (age / life) ** 2;
       const tail = { x: x - vx * 0.035, y: y - vy * 0.035 };

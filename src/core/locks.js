@@ -16,6 +16,7 @@ import { Train } from './train.js';
  *   scales: [{ x, y, w, needs, lock, wire }]   opens the gates of its lock for as long as `needs` kilograms rest on it. With
  *                                          several of the same lock, all have to be down. `wire` is a dotted line that shows
  *                                          where it leads: [[x, y], ...]
+ *   fires, and what bursts              a fire with a `lock` opens the gates while it burns, and something with `smash` and a `lock` once it has burst
  *   belts, trains                          machines that they switch on, see belt.js and train.js
  */
 export const LOCKS = {
@@ -41,7 +42,7 @@ const add = (group, geometry, color, z) => {
 };
 
 /** The shape of a lock in its color, with a black line around it. */
-function sign(lock, size) {
+export function sign(lock, size) {
   const group = new THREE.Group();
   const points = LOCKS[lock].shape.map(([x, y]) => ({ x: x * size, y: y * size }));
   add(group, fillGeometry(points), LOCKS[lock].color, 0);
@@ -211,6 +212,11 @@ class Key {
 
 /** All keys, gates and scales of a level, and the machines that run on their own or are switched on by them. */
 export class Locks {
+  /** Fires on the ground, as { lock, out }. */
+  hearths = [];
+  /** Things that can burst, as { lock, gone }. */
+  smashable = [];
+
   constructor({ gates = [], keys = [], scales = [], belts = [], trains = [] }, kit) {
     this.gates = gates.map((spec) => new Gate(spec, kit));
     this.scales = scales.map((spec) => new Scale(spec, kit));
@@ -240,14 +246,14 @@ export class Locks {
     for (const gate of this.gates) {
       const isNear = at && Math.abs(at.x - gate.x) < GATE.near && at.y > gate.y - 1 && at.y < gate.y + gate.h + 1;
       gate.used ||= Boolean(isNear) && this.keys.some(({ lock, isTaken }) => isTaken && lock === gate.lock);
-      gate.move(dt, gate.used || this.#isWeighedDown(gate.lock));
+      gate.move(dt, gate.used || this.#isDone(gate.lock));
     }
-    for (const belt of this.belts) belt.move(dt, this.#isWeighedDown(belt.lock));
+    for (const belt of this.belts) belt.move(dt, this.#isDone(belt.lock));
     for (const train of this.trains) {
       const winds = !train.used && at && train.isNear(at) && this.keys.some(({ lock, isTaken }) => isTaken && lock === train.lock);
       if (winds) emit('sound', { name: 'toot', x: at.x, y: at.y });
       train.used ||= Boolean(winds);
-      train.move(dt, !train.lock || train.used || this.#isWeighedDown(train.lock));
+      train.move(dt, !train.lock || train.used || this.#isDone(train.lock));
     }
   }
 
@@ -256,9 +262,11 @@ export class Locks {
     for (const machine of this.machines) machine.settle();
   }
 
-  #isWeighedDown(lock) {
-    const scales = this.scales.filter((scale) => scale.lock === lock);
-    return scales.length > 0 && scales.every(({ isDown }) => isDown);
+  /** Whether every scale of a color is down, every fire of it burns and all that has to burst has burst. */
+  #isDone(lock) {
+    const has = (thing) => thing.lock === lock;
+    const all = [...this.scales.filter(has).map(({ isDown }) => isDown), ...this.hearths.filter(has).map(({ out }) => !out), ...this.smashable.filter(has).map(({ gone }) => Boolean(gone))];
+    return all.length > 0 && all.every(Boolean);
   }
 
   /** Draw the keys. A key is used up once each of its gates has sunk and each of its trains has left. That is read off the artwork, which replays move too. */

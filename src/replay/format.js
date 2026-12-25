@@ -104,7 +104,7 @@ const MAX_DROPS = 2000;
 // The pose has room for these eight only.
 export const STATES = ['ground', 'air', 'wall', 'hang', 'climb', 'gone', 'rope', 'cross'];
 // Add new ones at the end. Those named in src/deaths are deaths. The player is 'gone' from that frame on.
-export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop'];
+export const EVENTS = ['land', 'jump', 'wallJump', 'grab', 'snap', 'bounce', 'burst', 'squash', 'rollOver', 'bleed', 'suffocate', 'burn', 'pop', 'haunt'];
 export const PLAYER_TRACKS = ['x', 'y', 'pose', 'speed', 'ledgeX', 'ledgeY', 'climb', 'left', 'right'];
 export const BODY_TRACKS = ['x', 'y', 'angle'];
 
@@ -367,7 +367,7 @@ export function checkLevel(level) {
   check((level.apples ?? []).every(({ gift = false, r = gift ? 0.5 : 0, w = 2 * r, h = 2 * r, to = 0 }) => r >= 0.2 && r <= 20 && w >= 0.4 && w <= 40 && h >= 0.4 && h <= 40 && Number.isInteger(to) && to >= 0 && to < 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
-  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'bowling', 'snow'].includes(kind)), 'level');
+  check((level.balls ?? []).every(({ r, kind = 'rubber' }) => r >= 0.2 && r <= 20 && ['beach', 'rubber', 'gumball', 'pumpkin', 'bowling', 'snow'].includes(kind)), 'level');
   check((level.blocks ?? []).every(({ pips }) => !pips || (list(pips, 2, 2) && pips.every((n) => Number.isInteger(n) && n >= 0 && n <= 6))), 'level');
   check((level.pinwheels ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.wheels ?? []).every(({ r, seats = 6 }) => r >= 1 && r <= 50 && Number.isInteger(seats) && seats >= 1 && seats <= 24), 'level');
@@ -426,6 +426,11 @@ export function checkLevel(level) {
   for (const fire of list(level.fires ?? [], 50)) {
     place(fire);
     check((fire.w ?? 1) >= 0.3 && (fire.w ?? 1) <= 20, 'level');
+  }
+  for (const { x, y, r = 1, path = [], speed = 1, kind = 'ghost' } of list(level.spooks ?? [], 30)) {
+    place({ x, y });
+    check(r >= 0.2 && r <= 10 && speed > 0 && speed <= 20 && ['ghost', 'bat', 'spider', 'monster'].includes(kind), 'level');
+    for (const at of list(path, 100)) place({ x: at?.[0], y: at?.[1] });
   }
   const { paper } = level;
   if (paper !== undefined) {
