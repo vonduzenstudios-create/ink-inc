@@ -6,6 +6,7 @@ const DECK = 0.36; // of its height, how high the deck is
 const KEEL = 1.7; // times the usual density, so that it rights itself
 const DENSITY = 24;
 const DEEP = 0x2c3140;
+const FOOT = { w: 1.6, h: 0.35 }; // what a mast stands on
 
 /**
  * A wooden ship to sail in: a block with `ship: true`, { x, y, w, h, density, color, angle, flip, steady, mast, flag }. (x, y) is
@@ -50,13 +51,15 @@ export function makeShip({ x, y, w, h, density = DENSITY, color = WOOD, angle = 
 
 /**
  * The mast of a wreck or a fort, which stands loose and can be shot down: a block with `mast: true`, { x, y, w, h, density, flag }. The
- * box is only the pole, and the sail with a skull on it is a picture.
+ * box is only the pole, which stands on a heavy foot, and the sail with a skull on it is a picture.
  */
 export function makeMast({ x, y, w = 0.4, h, density = 16, angle = 0, color = WOOD }, { RAPIER, world, physics }) {
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y).setRotation(angle).setCcdEnabled(true));
   world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2).setDensity(density).setFriction(0.8), body);
-  const outline = shape([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]);
-  const art = outlinedShape(shape([[-w / 2 + 0.06, -h / 2 + 0.06], [w / 2 - 0.06, -h / 2 + 0.06], [w / 2 - 0.06, h / 2 - 0.06], [-w / 2 + 0.06, h / 2 - 0.06]]), color, { movable: true, line: 0.12, inner: 0.03, gap: 0.09 });
+  world.createCollider(RAPIER.ColliderDesc.cuboid(FOOT.w / 2, FOOT.h / 2).setTranslation(0, FOOT.h / 2 - h / 2).setDensity(density * 6).setFriction(0.8), body);
+  const around = (d) => shape([[-FOOT.w / 2 + d, -h / 2 + d], [FOOT.w / 2 - d, -h / 2 + d], [FOOT.w / 2 - d, FOOT.h - h / 2 - d], [w / 2 - d, FOOT.h - h / 2 - d], [w / 2 - d, h / 2 - d], [-w / 2 + d, h / 2 - d], [-w / 2 + d, FOOT.h - h / 2 - d], [-FOOT.w / 2 + d, FOOT.h - h / 2 - d]]);
+  const outline = around(0);
+  const art = outlinedShape(around(0.06), color, { movable: true, line: 0.12, inner: 0.03, gap: 0.09 });
   const tools = brush(art);
   const [wide, top, foot] = [h * 0.3, h / 2 - 0.5, -h * 0.12];
   const cloth = [[-wide, foot], [-wide * 0.5, foot + 0.18], [0, foot + 0.05], [wide * 0.5, foot + 0.18], [wide, foot], [wide * 0.86, (top + foot) / 2], [wide, top], [-wide, top], [-wide * 0.86, (top + foot) / 2]];

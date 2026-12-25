@@ -23,11 +23,3 @@ export const ring = (x, y, rx, ry = rx, n = 24) => Array.from({ length: n }, (_,
 
 /** The outline as a flat list, for a Rapier hull. */
 export const flat = (points) => new Float32Array(points.flatMap((p) => [p.x, p.y]));
-
-/** Where a place in the world is as seen from a body. */
-export function toBody(body, { x, y }) {
-  const at = body.translation();
-  const [cos, sin] = [Math.cos(body.rotation()), Math.sin(body.rotation())];
-  const [dx, dy] = [x - at.x, y - at.y];
-  return { x: dx * cos + dy * sin, y: dy * cos - dx * sin };
-}

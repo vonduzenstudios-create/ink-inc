@@ -4,7 +4,7 @@ import { coast, reef } from './shore.js';
 const SEA = -3.4; // the whales make it 1.8 m higher
 const DOCK = 8;
 const CLIFF = { x: 34, y: 7.4 };
-const NEST = { left: 6.6, right: 10.6, y: 6.2 };
+const NEST = { left: 6.6, right: 11.8, y: 6.2 };
 const ROCK = { left: 18, right: 21.4, y: 5.2 };
 
 /** Two whales that come up for air. Their spouts are the only way up. */
