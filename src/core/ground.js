@@ -35,8 +35,11 @@ export class Ground {
   #stale = []; // colliders to take away after the next step
   #bottom;
 
-  /** @param movers the level's list of what can move, which loose pieces are added to */
-  constructor(data, { RAPIER, world, physics, root, movers }) {
+  /**
+   * @param movers the level's list of what can move, which loose pieces are added to
+   * @param tuft draws what grows on it in the place of grass (see art/themes)
+   */
+  constructor(data, { RAPIER, world, physics, root, movers, tuft = null }) {
     this.#physics = { RAPIER, world, physics };
     this.#root = root;
     this.#movers = movers;
@@ -44,7 +47,7 @@ export class Ground {
     this.#terrain = new Terrain(data);
     const isOpen = data.holiday?.indoors ? () => false : data.holiday ? openSky(data.solids) : null;
     this.#built = new Map(this.#terrain.parts.map((part) => {
-      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, { isOpen, ice: part.ice });
+      const art = new GroundArt(part.rings ?? [part.points], part.color, data.thorns, { isOpen, ice: part.ice, tuft });
       root.add(art.group);
       const glue = part.superglue ? new SuperglueArt(part.points) : null;
       if (glue) root.add(glue.group);

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { capArt, wreathArt } from '../art/holiday.js';
 import { fillGeometry, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { APPLE, DOOR, INK } from '../art/palette.js';
 import { eggSign } from './easter/eggArt.js';
@@ -23,9 +22,9 @@ export class ExitDoor {
   /**
    * @param locked whether it needs something before it opens. See `locked` below.
    * @param wants what that is: an `apple` or an `egg`, for its padlock
-   * @param festive whether it has a wreath, and snow on top if it is `snowy`
+   * @param look how the level is dressed, if it is (see art/themes)
    */
-  constructor({ x, y }, { locked = false, wants = 'apple', festive = false, snowy = true } = {}) {
+  constructor({ x, y }, { locked = false, wants = 'apple', look = null } = {}) {
     this.locked = locked;
     this.x = x;
     this.y = y;
@@ -44,12 +43,9 @@ export class ExitDoor {
     const knobArt = new THREE.Mesh(lineGeometry(knob, 0.06), lineMaterial(INK));
     knobArt.position.z = 0.03;
     leaf.add(knobArt);
-    if (festive) {
-      const wreath = wreathArt();
-      wreath.position.set(WIDTH / 2, HEIGHT * 0.7, 0.05);
-      if (!locked) leaf.add(wreath);
-      if (snowy) this.group.add(capArt(-WIDTH / 2 - 0.12, WIDTH / 2 + 0.12, HEIGHT + 0.05));
-    }
+    const dressing = look?.door({ width: WIDTH, height: HEIGHT, locked }) ?? {};
+    if (dressing.leaf) leaf.add(dressing.leaf);
+    if (dressing.frame) this.group.add(dressing.frame);
     this.#leaf.add(leaf);
     this.#leaf.position.x = -WIDTH / 2;
     this.group.add(this.#leaf);

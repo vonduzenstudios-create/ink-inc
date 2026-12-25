@@ -1,4 +1,4 @@
-import { createPaper, page } from '../art/page.js';
+import { createPaper, dyeWater, page } from '../art/page.js';
 import { INK } from '../art/palette.js';
 import { on } from '../core/events.js';
 import { PRINTED } from '../core/view.js';
@@ -53,9 +53,10 @@ export class Visuals {
     const { bounds } = level;
     this.reset();
     printPage(bounds);
-    page.night.value = level.night;
+    paintSky(level.look?.sky);
+    dyeWater(level.look?.water ?? null);
     this.knocks.world = physics.world;
-    this.doodles.place(physics, bounds, { festive: Boolean(level.holiday) });
+    this.doodles.place(physics, bounds, level.look?.doodles ?? undefined);
     // The doodles are drawn along with the level.
     level.root.add(this.doodles.root);
     const { x, y } = this.#view.camera.position;
@@ -107,6 +108,17 @@ export class Visuals {
     if (speed > 6) this.knocks.spread(x, y, speed / 15);
     if (speed > SPLAT_LANDING) this.splats.add(x, y, 1.2, INK, worn().splat);
   }
+}
+
+/** Wash the paper in the colours of the level's theme (see art/themes/index.js). */
+function paintSky({ amount, low, high, stars } = { amount: 0 }) {
+  const { sky } = page;
+  sky.amount.value = Number(amount);
+  if (!sky.amount.value) return;
+  sky.low.value.set(low);
+  sky.high.value.set(high);
+  sky.starry.value = stars === null ? 0 : 1;
+  if (stars !== null) sky.stars.value.set(stars);
 }
 
 /** Lay out the page's edges and stains. The same level always gets the same page. */
