@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import { inset, lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
-import { WOOD } from '../art/palette.js';
-import { isInBasket } from './goal.js';
+import { APPLE, INK, PAPER, WOOD } from '../art/palette.js';
+import { tagArt } from './gift.js';
 
 const WALL = 0.2;
 const LEAN = 0.18; // how much further out the rim is than the floor, on each side
 
-/** A basket that never moves. (x, y) is the middle of its floor, and w by h the room inside. */
+/**
+ * A basket that never moves. (x, y) is the middle of its floor, and w by h the room inside. With `sack: true` it is
+ * a red sack with a white rim.
+ */
 export class Basket {
   group = new THREE.Group();
 
-  constructor(spec, { RAPIER, world }) {
-    this.spec = spec;
-    const { x, y, w, h } = spec;
+  /** @param tag its number, if there are presents that only belong in this one */
+  constructor(spec, { RAPIER, world }, tag = null) {
+    const { x, y, w, h, sack = false } = spec;
+    const color = sack ? APPLE : WOOD;
     const [a, b] = [w / 2, w / 2 + LEAN];
     const side = (k) => {
       const points = [{ x: x + k * a, y }, { x: x + k * (a + WALL), y }, { x: x + k * (b + WALL), y: y + h }, { x: x + k * b, y: y + h }];
@@ -22,13 +26,13 @@ export class Basket {
     for (const wall of [side(-1), side(1)]) {
       const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(wall.flatMap((p) => [p.x, p.y])));
       world.createCollider(hull.setFriction(0.7), body);
-      const art = outlinedShape(inset(wall, 0.05), WOOD, { line: 0.1, inner: 0.03, gap: 0.08 });
+      const art = outlinedShape(inset(wall, 0.05), color, { line: 0.1, inner: 0.03, gap: 0.08 });
       art.position.z = 2;
       this.group.add(art);
     }
     // The wickerwork behind whatever is in it.
     const weave = (points, width) => {
-      const mesh = new THREE.Mesh(lineGeometry(points, width), lineMaterial(WOOD));
+      const mesh = new THREE.Mesh(lineGeometry(points, width), lineMaterial(color));
       mesh.position.z = -1;
       this.group.add(mesh);
     };
@@ -43,9 +47,20 @@ export class Basket {
       const u = (k / 6) * 2 - 1;
       weave([{ x: x + u * a, y }, { x: x + u * b, y: y + h }], 0.05);
     }
-  }
-
-  holds(at) {
-    return isInBasket(this.spec, at);
+    if (sack) {
+      for (const k of [-1, 1]) {
+        const at = { x: x + k * (b + WALL / 2), y: y + h };
+        for (const [width, tint, z] of [[0.46, INK, 2.1], [0.32, PAPER, 2.2]]) {
+          const rim = new THREE.Mesh(lineGeometry([at, { x: at.x + k * 0.02, y: at.y + 0.04 }], width), lineMaterial(tint));
+          rim.position.z = z;
+          this.group.add(rim);
+        }
+      }
+    }
+    if (tag !== null) {
+      const art = tagArt(tag, 0.34);
+      art.position.set(x - b - WALL / 2, y + h * 0.45, 2.4);
+      this.group.add(art);
+    }
   }
 }

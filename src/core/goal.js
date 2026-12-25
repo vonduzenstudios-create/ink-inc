@@ -7,6 +7,20 @@ export function isInBasket({ x, y, w, h }, at) {
   return Math.abs(at.x - x) < w / 2 && at.y > y && at.y < y + h;
 }
 
+/** Every basket of a level: its `basket`, and those in `baskets`. */
+export const basketsOf = ({ basket, baskets = [] }) => (basket ? [basket, ...baskets] : baskets);
+
+/**
+ * Whether everything is where it belongs, which opens the exit: every apple lies in a basket, and with several
+ * baskets none is empty. An apple with `to` only counts in the basket of that number.
+ * @param baskets see basketsOf
+ * @param apples [{ x, y, to }], where each one is now
+ */
+export function isDelivered(baskets, apples) {
+  const at = apples.map((apple) => baskets.findIndex((basket, i) => (apple.to ?? i) === i && isInBasket(basket, apple)));
+  return at.every((i) => i >= 0) && (baskets.length < 2 || baskets.every((_, i) => at.includes(i)));
+}
+
 /** Where a level's apples are in its list of things that can move, which starts with its blocks, crates and boulders. */
 export function appleIndexes({ blocks = [], crates = [], boulders = [], apples = [] }) {
   const before = blocks.length + crates.length + boulders.length;

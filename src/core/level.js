@@ -9,15 +9,19 @@ import { Bookmark } from './bookmark.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
 import { Fir } from './fir.js';
+import { makeGift } from './gift.js';
+import { basketsOf, isDelivered } from './goal.js';
 import { Ground } from './ground.js';
 import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
 import { Seesaw } from './seesaw.js';
+import { makeSleigh } from './sleigh.js';
 import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
 import { railsArt } from './train.js';
+import { windowArt } from './windows.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
@@ -39,7 +43,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     root.add(thing.art);
     movable.push(thing);
   };
-  for (const spec of data.blocks ?? []) addMovable(makeBlock(spec, { RAPIER, world, physics }));
+  for (const spec of data.blocks ?? []) addMovable((spec.sleigh ? makeSleigh : makeBlock)(spec, { RAPIER, world, physics }));
   for (const { x, y, size, color, steel = false, density = steel ? STEEL_DENSITY : CRATE_DENSITY } of data.crates ?? []) {
     const h = size / 2;
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y));
@@ -58,15 +62,18 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   for (const spec of data.boulders ?? []) addMovable(makeBoulder(spec, { RAPIER, world, physics }));
 
   // goal.js knows that these come last.
-  const apples = (data.apples ?? []).map((spec) => makeApple(spec, { RAPIER, world, physics }));
+  const apples = (data.apples ?? []).map((spec) => (spec.gift ? makeGift : makeApple)(spec, { RAPIER, world, physics }));
   apples.forEach(addMovable);
-  const basket = data.basket ? new Basket(data.basket, { RAPIER, world }) : null;
-  if (basket) root.add(basket.group);
+  const baskets = basketsOf(data);
+  const isSorted = apples.some(({ to }) => to !== undefined);
+  baskets.forEach((spec, i) => root.add(new Basket(spec, { RAPIER, world }, isSorted ? i : null).group));
 
   for (const rails of data.rails ?? []) root.add(railsArt(rails));
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
   const firs = (data.trees ?? []).map((spec) => new Fir(spec));
   for (const { group } of firs) root.add(group);
+
+  for (const spec of data.windows ?? []) root.add(windowArt(spec));
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
@@ -85,7 +92,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket), festive: Boolean(data.holiday) }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: baskets.length > 0, festive: Boolean(data.holiday) }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -126,11 +133,17 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     holiday,
     night: Number(data.holiday?.night ?? 0),
     /**
-     * The exit of a level with a basket is locked until every apple is in there, and again if one
-     * comes out. whereIs gives the place of something that can move.
+     * The exit of a level with baskets is locked until every apple is in one, and again if one
+     * comes out (goal.js). whereIs gives the place of something that can move.
      */
     checkApples(whereIs) {
-      if (basket && exit) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
+      if (baskets.length && exit) {
+        const places = apples.map((apple) => {
+          const { x, y } = whereIs(apple);
+          return { x, y, to: apple.to };
+        });
+        exit.locked = !isDelivered(baskets, places);
+      }
       for (const fir of firs) fir.light(!exit?.locked);
     },
     /** Put everything that can move back where it started. */
