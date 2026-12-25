@@ -89,9 +89,9 @@ test('a copy brings everything back, and never takes anything away', () => {
   assert.throws(() => other.restore('hello'));
 });
 
-test('about 100 pages buy a lot of the catalog, but not all of it', () => {
+test('all 225 pages buy a lot of the catalog, but not all of it', () => {
   const all = ITEMS.reduce((sum, { price }) => sum + price, 0);
-  const good = 100 * worthOf(850);
+  const good = 225 * worthOf(850);
   assert.ok(good > all * 0.6 && good < all * 0.95, `${good} of ${all}`);
   assert.ok(ITEMS.some(({ price }) => price <= worthOf(400)), 'the first page buys something');
 });
@@ -109,6 +109,8 @@ test('every item fits a slot and can be drawn', () => {
     const trail = new Trail();
     for (let i = 0; i < 30; i++) trail.update(1 / 60, id, { x: i * 0.12, y: 0 });
     assert.ok(trail.items.length && trail.strokes.count, id);
+    for (let i = 0; i < 90; i++) trail.update(1 / 60, id, { x: i * 0.2, y: 0 });
+    assert.ok(trail.strokes.count < trail.strokes.capacity - 100, `${id} takes ${trail.strokes.count}`);
   }
   assert.deepEqual(cleanLook({ hat: 'blue', ink: '__proto__', nothing: 'crown' }), {});
   assert.deepEqual(cleanLook(undefined), {});
@@ -129,7 +131,7 @@ test('a low roof presses hats down, and leaves the rest alone', () => {
 });
 
 test('a figure has room for the largest outfit, and its body is as black as ever', () => {
-  const vertices = (look) => {
+  const drawn = (look) => {
     const figure = new Figure(() => look);
     for (let i = 0; i < 90; i++) {
       figure.mesh.position.x += 0.1;
@@ -138,8 +140,17 @@ test('a figure has room for the largest outfit, and its body is as black as ever
     const { count, colors, capacity } = figure.strokes;
     assert.ok(count < capacity - 100, `${JSON.stringify(look)} takes ${count}`);
     const ink = new THREE.Color(0x141416).r;
-    return Array.from({ length: count }, (_, i) => colors[i * 3]).filter((r) => Math.abs(r - ink) < 1e-6).length;
+    return { count, black: Array.from({ length: count }, (_, i) => colors[i * 3]).filter((r) => Math.abs(r - ink) < 1e-6).length };
   };
-  const plain = vertices({});
-  for (const hat of Object.keys(HATS)) for (const back of Object.keys(CLOTHES)) assert.ok(vertices({ hat, back, face: 'googly', ink: 'rainbow' }) >= plain);
+  const plain = drawn({}).black;
+  // What one thing takes doesn't depend on the others, so it is enough to add each to the largest ones so far.
+  const largest = { ink: 'rainbow' };
+  for (const [slot, table] of Object.entries({ face: FACES, back: CLOTHES, hat: HATS })) {
+    const counts = Object.keys(table).map((id) => {
+      const { count, black } = drawn({ ...largest, [slot]: id });
+      assert.ok(black >= plain, id);
+      return { id, count };
+    });
+    largest[slot] = counts.sort((a, b) => b.count - a.count)[0].id;
+  }
 });
