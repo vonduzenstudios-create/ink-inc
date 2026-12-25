@@ -3,7 +3,7 @@ import { resample } from '../src/ink/geometry.js';
 import { brushesOf, dip, INKS, METRES_PER_UNIT } from '../src/ink/inks.js';
 import { Terrain } from '../src/core/terrain.js';
 import { placePart, toPoints } from '../src/replay/shapes.js';
-import { appleIndexes, isInBasket } from '../src/core/goal.js';
+import { appleIndexes, basketsOf, isDelivered } from '../src/core/goal.js';
 import { capacityOf, inkUsed } from '../src/scores/rules.js';
 
 const CENTRE = 0.8; // metres from the player's feet to the middle of their body
@@ -137,15 +137,14 @@ function checkPath({ frames, exit, player }, level) {
   }
 }
 
-/** The exit stays locked until the apples are in the basket. */
+/** The exit stays locked until the apples are in their baskets. */
 function checkApples({ exit, movers }, level) {
-  if (!level.basket) return;
-  const { x, y, w, h } = level.basket;
+  const baskets = basketsOf(level);
+  if (!baskets.length) return;
   // Replays round places to centimetres.
-  const basket = { x, y: y - 0.02, w: w + 0.04, h: h + 0.04 };
-  for (const i of appleIndexes(level)) {
-    demand(isInBasket(basket, { x: movers[i]?.x[exit] / 100, y: movers[i]?.y[exit] / 100 }), 'an apple that is not in the basket');
-  }
+  const roomy = baskets.map(({ x, y, w, h }) => ({ x, y: y - 0.02, w: w + 0.04, h: h + 0.04 }));
+  const apples = appleIndexes(level).map((i, k) => ({ x: movers[i]?.x[exit] / 100, y: movers[i]?.y[exit] / 100, to: level.apples[k].to }));
+  demand(isDelivered(roomy, apples), 'an apple that is not in the basket');
 }
 
 /** Length in metres of [x, y, x, y...] in centimetres. */

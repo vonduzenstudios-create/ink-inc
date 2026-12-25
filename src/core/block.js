@@ -1,6 +1,7 @@
 import { Mesh } from 'three';
 import { lineGeometry, lineMaterial, outlinedShape } from '../art/lines.js';
 import { DOOR, INK, PAPER } from '../art/palette.js';
+import { giftArt } from './gift.js';
 
 const LINE = 0.14;
 const THICK = 0.5; // metres; anything thinner gets thinner lines, or its color wouldn't show
@@ -23,9 +24,10 @@ const PIPS = [
  * stands upright. With `burns: true` it catches fire like a crate. `angle` turns it, in radians.
  * With `ice: true` it slides away under anything.
  * With `bang: 1` it is a firecracker, which goes off a moment after it catches fire. The number is how big the
- * bang is. With `rocket: true` as well it first flies off, the way that its top points.
+ * bang is. With `rocket: true` as well it first flies off, the way that its top points. With `gift: true` it is
+ * wrapped, with a `ribbon` of another color (gift.js). A `sleigh: true` is made in sleigh.js.
  */
-export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false, angle = 0, ice = false, bang = 0, rocket = false }, { RAPIER, world, physics }) {
+export function makeBlock({ x, y, w, h, density, color, book = false, can = false, pips = null, burns = false, angle = 0, ice = false, bang = 0, rocket = false, gift = false, ribbon }, { RAPIER, world, physics }) {
   const corners = (a, b) => [{ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b }];
   // Cans slip off each other, and dominoes tip over instead of sliding.
   const friction = ice ? 0.02 : can ? 0.2 : pips ? 1.4 : 0.6;
@@ -34,7 +36,7 @@ export function makeBlock({ x, y, w, h, density, color, book = false, can = fals
 
   const fine = Math.min(1, Math.min(w, h) / THICK);
   const [a, b] = [(w - LINE * fine) / 2, (h - LINE * fine) / 2];
-  const art = outlinedShape(rocket ? [...corners(a, b).slice(0, 2), { x: a, y: b - a * 1.5 }, { x: 0, y: b }, { x: -a, y: b - a * 1.5 }] : corners(a, b), color, { movable: true, line: LINE * fine, inner: 0.05 * fine, gap: 0.14 * fine });
+  const art = gift ? giftArt({ w, h, color, ribbon }) : outlinedShape(rocket ? [...corners(a, b).slice(0, 2), { x: a, y: b - a * 1.5 }, { x: 0, y: b }, { x: -a, y: b - a * 1.5 }] : corners(a, b), color, { movable: true, line: LINE * fine, inner: 0.05 * fine, gap: 0.14 * fine });
   const line = (points, width, tint) => {
     const mesh = new Mesh(lineGeometry(points, width), lineMaterial(tint));
     mesh.position.z = 0.015;
