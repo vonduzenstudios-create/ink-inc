@@ -46,15 +46,62 @@ const KINDS = [
   { move: 'fly', lines: [[[-0.6, 0.1], [0.65, 0.35], [-0.2, -0.45], [-0.12, -0.08], [-0.6, 0.1]], [[-0.12, -0.08], [0.65, 0.35]]] },
 ];
 
+const snowflake = [0, 1, 2].map((i) => (i * Math.PI) / 3).flatMap((t) => {
+  const at = (far, side) => [Math.cos(t) * far - Math.sin(t) * side, Math.sin(t) * far + Math.cos(t) * side];
+  return [[at(-0.6, 0), at(0.6, 0)], [at(0.52, 0.16), at(0.34, 0), at(0.52, -0.16)], [at(-0.52, 0.16), at(-0.34, 0), at(-0.52, -0.16)]];
+});
+
+const PEN_RED = 0xdc7f88;
+const PEN_GREEN = 0x74b48c;
+
+// The same for the pages of a holiday.
+const FESTIVE = [
+  {
+    move: 'hop',
+    lines: [
+      ring(0, -0.42, 0.42), ring(0, 0.24, 0.28), [[-0.3, 0.45], [0.3, 0.45]], [[-0.19, 0.46], [-0.17, 0.78], [0.17, 0.78], [0.19, 0.46]],
+      [[0, 0.22], [0.2, 0.17], [0.01, 0.15]], [[-0.38, -0.25], [-0.72, 0]], [[0.38, -0.25], [0.72, 0]], ring(0, -0.3, 0.03, 1, 5), ring(0, -0.5, 0.03, 1, 5),
+    ],
+    eyes: [[-0.1, 0.32], [0.1, 0.32]],
+  },
+  { move: 'spin', lines: snowflake },
+  {
+    move: 'sway',
+    color: PEN_GREEN,
+    lines: [
+      [[-0.09, -0.75], [-0.09, -0.52], [-0.52, -0.52], [-0.22, -0.14], [-0.38, -0.14], [-0.13, 0.22], [-0.24, 0.22], [0, 0.6], [0.24, 0.22], [0.13, 0.22], [0.38, -0.14], [0.22, -0.14], [0.52, -0.52], [0.09, -0.52], [0.09, -0.75], [-0.09, -0.75]],
+      ring(-0.14, -0.35, 0.06, 1, 8), ring(0.14, -0.2, 0.06, 1, 8), ring(-0.02, 0.1, 0.06, 1, 8),
+    ],
+  },
+  {
+    move: 'sway',
+    color: PEN_RED,
+    lines: [
+      [[0.12, -0.7], [0.12, 0.3], [0.05, 0.5], [-0.12, 0.58], [-0.3, 0.5], [-0.37, 0.3], [-0.37, 0.18], [-0.19, 0.18], [-0.19, 0.3], [-0.12, 0.4], [-0.06, 0.3], [-0.06, -0.7], [0.12, -0.7]],
+      ...[-0.5, -0.25, 0, 0.22].map((y) => [[-0.06, y], [0.12, y + 0.14]]), [[-0.32, 0.44], [-0.17, 0.36]],
+    ],
+  },
+  {
+    move: 'hop',
+    color: PEN_RED,
+    lines: [
+      [[-0.48, -0.5], [0.48, -0.5], [0.48, 0.14], [-0.48, 0.14], [-0.48, -0.5]], [[-0.55, 0.14], [0.55, 0.14], [0.55, 0.32], [-0.55, 0.32], [-0.55, 0.14]],
+      [[-0.08, -0.5], [-0.08, 0.32]], [[0.08, -0.5], [0.08, 0.32]], [[0, 0.32], [-0.32, 0.6], [-0.38, 0.38], [0, 0.32], [0.32, 0.6], [0.38, 0.38], [0, 0.32]],
+    ],
+  },
+  { move: 'spin', lines: [star] },
+];
+
 /** Idle scribbles in the background that react when the player comes near. */
 export class Doodles {
   #items = [];
   root = new THREE.Group();
 
   /** Scatter doodles over the open parts of a level, a little above the ground. */
-  place({ RAPIER, world }, bounds) {
+  place({ RAPIER, world }, bounds, { festive = false } = {}) {
     this.clear();
-    let kind = Math.abs(Math.round(bounds.right)) % KINDS.length;
+    const kinds = festive ? FESTIVE : KINDS;
+    let kind = Math.abs(Math.round(bounds.right)) % kinds.length;
     for (let x = bounds.left + 5.5; x < bounds.right - 2; x += SPACING) {
       const ray = new RAPIER.Ray({ x, y: bounds.top - 1 }, { x: 0, y: -1 });
       const hit = world.castRay(ray, bounds.top - bounds.bottom, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
@@ -62,16 +109,16 @@ export class Doodles {
       const y = bounds.top - 1 - hit.timeOfImpact + 1.9 + 1.1 * Math.abs(Math.sin(x * 1.7));
       const room = new RAPIER.Ball(0.9);
       if (world.intersectionWithShape({ x, y }, 0, room, RAPIER.QueryFilterFlags.ONLY_FIXED)) continue;
-      this.#add(KINDS[kind++ % KINDS.length], x, y);
+      this.#add(kinds[kind++ % kinds.length], x, y);
     }
   }
 
-  #add({ move, lines, eyes = [] }, x, y) {
+  #add({ move, lines, eyes = [], color = PEN_BLUE }, x, y) {
     const group = new THREE.Group();
     group.position.set(x, y, -8);
     const draw = (points, width) => {
       const line = subdivide(points.map(([px, py]) => ({ x: px, y: py })), 0.2, false);
-      const mesh = new THREE.Mesh(lineGeometry(line, width), lineMaterial(PEN_BLUE));
+      const mesh = new THREE.Mesh(lineGeometry(line, width), lineMaterial(color));
       group.add(mesh);
       return mesh;
     };

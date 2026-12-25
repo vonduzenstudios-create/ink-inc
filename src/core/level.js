@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HolidayArt } from '../art/holiday.js';
 import { outlinedShape } from '../art/lines.js';
 import { makeApple } from './apple.js';
 import { makeBall } from './ball.js';
@@ -7,6 +8,7 @@ import { makeBlock } from './block.js';
 import { Bookmark } from './bookmark.js';
 import { makeBoulder } from './boulder.js';
 import { ExitDoor } from './exitDoor.js';
+import { Fir } from './fir.js';
 import { Ground } from './ground.js';
 import { Locks } from './locks.js';
 import { Pinwheel } from './pinwheel.js';
@@ -15,6 +17,7 @@ import { Stain } from './stain.js';
 import { rivets } from './steelArt.js';
 import { Swing } from './swing.js';
 import { Thorns } from './thorns.js';
+import { railsArt } from './train.js';
 
 const CRATE_DENSITY = 30; // kg per square metre
 const STEEL_DENSITY = 50;
@@ -27,6 +30,9 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   /** Everything that can move, as { body, outline, art }. Pieces cut out of the ground come last. */
   const movers = [];
   const ground = new Ground(data, { RAPIER, world, physics, root, movers });
+
+  const holiday = data.holiday ? new HolidayArt(data.holiday) : null;
+  if (holiday) root.add(holiday.group);
 
   const movable = [];
   const addMovable = (thing) => {
@@ -57,7 +63,10 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
   const basket = data.basket ? new Basket(data.basket, { RAPIER, world }) : null;
   if (basket) root.add(basket.group);
 
+  for (const rails of data.rails ?? []) root.add(railsArt(rails));
   for (const cloud of data.clouds ?? []) root.add(cloudArt(cloud));
+  const firs = (data.trees ?? []).map((spec) => new Fir(spec));
+  for (const { group } of firs) root.add(group);
 
   const seesaws = (data.seesaws ?? []).map((spec) => new Seesaw(spec, { RAPIER, world, physics }));
   for (const seesaw of seesaws) root.add(seesaw.base, seesaw.plank);
@@ -76,7 +85,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
 
   const thorns = (data.thorns ?? []).map((bed) => new Thorns(bed));
   for (const bed of thorns) root.add(bed.group);
-  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket) }) : null;
+  const exit = data.exit ? new ExitDoor(data.exit, { locked: Boolean(basket), festive: Boolean(data.holiday) }) : null;
   if (exit) root.add(exit.group);
   const bookmarks = (data.bookmarks ?? []).map((spec) => new Bookmark(spec));
   for (const { group } of bookmarks) root.add(group);
@@ -101,7 +110,7 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** What is left of them now, as [{ points, color }]. */
     solids: ground.solids,
     exit,
-    /** Keys, gates and scales. */
+    /** Keys, gates and scales, belts and trains. */
     locks,
     /** Where the player starts over once they have been there. */
     bookmarks,
@@ -113,12 +122,16 @@ export function buildLevel(data, { RAPIER, world, physics, scene }) {
     /** Take a crate that burned out of the world. It keeps its place in the list of movers, which replays go by. */
     burnUp,
     rain: data.rain ?? 0,
+    /** Snow and lights, or null. The night is how dark its sky is, from 0 to 1. */
+    holiday,
+    night: Number(data.holiday?.night ?? 0),
     /**
      * The exit of a level with a basket is locked until every apple is in there, and again if one
      * comes out. whereIs gives the place of something that can move.
      */
     checkApples(whereIs) {
       if (basket && exit) exit.locked = !apples.every((apple) => basket.holds(whereIs(apple)));
+      for (const fir of firs) fir.light(!exit?.locked);
     },
     /** Put everything that can move back where it started. */
     reset() {

@@ -352,8 +352,9 @@ export function checkLevel(level) {
     });
   }
   check(outline <= 5000, 'level');
-  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels']) list(level[kind] ?? [], 100).forEach(place);
+  for (const kind of ['blocks', 'crates', 'seesaws', 'stains', 'clouds', 'boulders', 'apples', 'balls', 'swings', 'pinwheels', 'trees']) list(level[kind] ?? [], 100).forEach(place);
   check((level.boulders ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
+  check(list(level.trees ?? [], 10).every(({ h, tiers = 3 }) => h >= 2 && h <= 60 && Number.isInteger(tiers) && tiers >= 1 && tiers <= 20), 'level');
   check((level.apples ?? []).every(({ r }) => r >= 0.2 && r <= 20), 'level');
   check((level.blocks ?? []).every(({ w, h }) => w >= 0.2 && w <= 100 && h >= 0.2 && h <= 100), 'level');
   check((level.blocks ?? []).every(({ bang = 1, angle = 0 }) => bang > 0 && bang <= 4 && Math.abs(angle) <= 7), 'level');
@@ -376,6 +377,18 @@ export function checkLevel(level) {
     if (wire) outline += list(wire, 50, 2).reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - wire[i - 1][0], p[1] - wire[i - 1][1]) : 0), 0);
   }
   check(outline <= 5000, 'level');
+  for (const { x, y, w, speed, angle = 0, lock = 'red' } of list(level.belts ?? [], 20)) {
+    place({ x, y });
+    check(w >= 1 && w <= 200 && Math.abs(speed) >= 0.1 && Math.abs(speed) <= 20 && Math.abs(angle) <= 1 && known(lock), 'level');
+  }
+  for (const { x, y, wagons = 1, speed = 1, lock = 'red' } of list(level.trains ?? [], 5)) {
+    place({ x, y });
+    check(Number.isInteger(wagons) && wagons >= 0 && wagons <= 6 && Math.abs(speed) <= 20 && known(lock), 'level');
+  }
+  for (const { x, y, w } of list(level.rails ?? [], 20)) {
+    place({ x, y });
+    check(w >= 1 && w <= 200, 'level');
+  }
   if (level.basket !== undefined) {
     place(level.basket);
     check(level.basket.w >= 0.2 && level.basket.w <= 100 && level.basket.h >= 0.2 && level.basket.h <= 100, 'level');
