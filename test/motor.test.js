@@ -1,6 +1,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier2d-compat';
+import { ICY } from '../src/core/slippery.js';
 import { Motor } from '../src/player/motor.js';
 import { BODY, MOVE } from '../src/player/tuning.js';
 
@@ -396,4 +397,23 @@ test('a light thing tips over when the player hangs from it', () => {
   assert.ok(s.has('grab'));
   s.run(2);
   assert.ok(Math.abs(s.extra.rotation()) > 1, `turned ${s.extra.rotation()}`);
+});
+
+test('on ice the player gets going slowly and glides on', () => {
+  const speeds = (ice) => {
+    const s = setup(({ world, box }) => {
+      const floor = box(0, 0.25, 100, 0.5);
+      if (ice) floor.setFriction(ICY);
+      world.step();
+    }, { x: 0, y: 0.5 + REST + 0.02 });
+    s.run(0.15, { x: 1 });
+    const soon = s.motor.body.linvel().x;
+    s.run(3, { x: 1 });
+    const from = s.pos.x;
+    s.run(0.6);
+    return { soon, way: s.pos.x - from };
+  };
+  const [ice, floor] = [speeds(true), speeds(false)];
+  assert.ok(ice.soon < floor.soon * 0.7, `${ice.soon} and ${floor.soon} m/s`);
+  assert.ok(ice.way > 2 && floor.way < 1, `${ice.way} and ${floor.way} m`);
 });

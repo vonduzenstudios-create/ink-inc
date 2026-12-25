@@ -21,7 +21,7 @@ export const skiJump = {
   spawn: { x: 1.5, y: TOP + 0.85 },
   exit: { x: GATE + 6, y: DOWN },
   ink: { black: 9 },
-  par: 9,
+  par: 4,
   brushes: ['pen'],
   time: 45,
   bounds: { left: -2, right: GATE + 11, bottom: DOWN - 4, top: TOP + 10 },

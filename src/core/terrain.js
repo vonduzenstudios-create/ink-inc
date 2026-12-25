@@ -1,6 +1,7 @@
 import {
   areaFrom, boundsOf, boxArea, boxesMeet, brushArea, grow, holdsPoint, intersect, piecesLeft, sizeOf, subtract, unite,
 } from './clip.js';
+import { basketsOf } from './goal.js';
 
 export const CRUMB = 0.12; // square metres; anything smaller that comes loose is gone
 const TOUCH = 0.03; // metres between two solids that still hold on to each other
@@ -123,7 +124,7 @@ export class Terrain {
 }
 
 /** Boxes of ground that a level can't do without. */
-function neededBoxes({ spawn, exit, basket, bookmarks = [], gates = [], scales = [], seesaws = [], thorns = [] }) {
+function neededBoxes({ spawn, exit, bookmarks = [], gates = [], scales = [], seesaws = [], thorns = [], ...level }) {
   const under = (x, y, half, depth) => ({ x: x - half, y: y - depth, w: half * 2, h: depth });
   return [
     under(spawn.x, spawn.y, START_ROOM, START_DEPTH),
@@ -132,7 +133,7 @@ function neededBoxes({ spawn, exit, basket, bookmarks = [], gates = [], scales =
     // A gate also needs what it closes against, or there would be a way around it.
     ...gates.map(({ x, y, w = 0.6, h }) => ({ x: x - w / 2 - 0.3, y: y - h - 0.4, w: w + 0.6, h: 2 * h + 1.4 })),
     ...scales.map(({ x, y, w = 2.6 }) => under(x, y + 0.1, w / 2 + 0.4, 1)),
-    ...(basket ? [under(basket.x, basket.y + 0.1, basket.w / 2 + 0.4, 1)] : []),
+    ...basketsOf(level).map(({ x, y, w }) => under(x, y + 0.1, w / 2 + 0.4, 1)),
     ...seesaws.map(({ x, y, height }) => under(x, y + 0.1, height * 0.55 + 0.2, 1)),
     ...thorns.map(({ points }) => {
       const ys = points.map(({ y }) => y);

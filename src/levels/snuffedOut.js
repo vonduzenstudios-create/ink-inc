@@ -15,7 +15,7 @@ export const snuffedOut = {
   spawn: { x: 1.5, y: 0.85 },
   exit: { x: 82, y: TOP },
   ink: { black: 9 },
-  par: 9,
+  par: 4,
   brushes: ['pen'],
   time: 100,
   bounds: { left: -2, right: 88, bottom: -2, top: 17 },

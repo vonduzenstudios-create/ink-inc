@@ -145,8 +145,8 @@ export class Game {
     /** Lets the player tip the page, in levels that have `tilt`. */
     this.tilt = data.tilt ? new Tilt(data.tilt, this.physics) : null;
     this.dial = this.tilt && new TiltDial(this.tilt, this.view.stage);
-    this.weather = data.water || data.winds || data.ink.helium || data.ink.watercolor ? new Weather(data, -world.gravity.y) : null;
-    this.weatherArt = data.water || data.winds || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
+    this.weather = data.water || data.winds || data.drafts || data.ink.helium || data.ink.watercolor ? new Weather(data, -world.gravity.y) : null;
+    this.weatherArt = data.water || data.winds || data.drafts || data.rain || data.ink.watercolor ? new WeatherArt(data, this.weather, this.level.root) : null;
     this.input = new PlayerInput();
     this.player = new Player({
       RAPIER, world, scene, spawn, bottom: -Infinity,
@@ -175,6 +175,7 @@ export class Game {
     this.fire = data.fires || data.paper
       ? new Fire(data, { drawing: this.drawing, movers: this.level.movers, getWeather: () => this.weather, burnUp: (crate) => this.#burnUp(crate) })
       : null;
+    if (this.fire && this.weather?.drafts) this.weather.drafts.isLit = (i) => !this.fire.hearths[i]?.out;
     this.fireArt = this.fire ? new FireArt(this.level.root, this.fire, { getWind: ({ x, y }) => this.weather?.air?.at(x, y).x ?? 0 }) : null;
     this.#start();
     this.unlocks.point(this.bar.tools);
@@ -391,6 +392,7 @@ export class Game {
     if (this.state === 'play') this.crush.before(this.physics.world);
     this.level.locks.fixedUpdate(dt, this.state === 'play' ? this.player.motor : null);
     this.physics.step(dt);
+    this.level.locks.settle();
     this.level.ground.settle();
     for (const ball of this.level.snowballs) ball.roll(dt);
     if (this.weather?.paint) this.#flow(dt);

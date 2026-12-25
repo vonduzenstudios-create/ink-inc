@@ -14,7 +14,7 @@ export const carrotNose = {
   spawn: { x: 13, y: 0.85 },
   exit: { x: GATE + 4, y: RIGHT.y },
   ink: { black: 9 },
-  par: 9,
+  par: 4,
   brushes: ['pen'],
   time: 90,
   bounds: { left: -2, right: GATE + 9, bottom: -2, top: 15 },
