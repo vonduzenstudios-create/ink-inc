@@ -86,7 +86,7 @@ export class Visuals {
     const drain = this.#loop.targetTimeScale < 1 && !this.keepsColor ? 1 : 0;
     page.drain.value += (drain - page.drain.value) * (1 - Math.exp(-realDt * 9));
     this.knocks.update(dt);
-    this.splats.update(dt);
+    this.splats.update(Math.max(dt, realDt)); // it also dries while time stands still for drawing
     this.page.update(realDt);
     this.cursor.update();
     this.sketch.update(realDt);
